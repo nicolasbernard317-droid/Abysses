@@ -1,5 +1,5 @@
 /**
- * 4_Affichage - v3.11 - 26/12/2026
+ * 4_Affichage - v3.12 - 26/12/2026
  * Écrans, sons, commandes et mesures. Ne modifie ni la physique ni les règles.
  */
 (function () {
@@ -9,9 +9,9 @@
     $('erreur').style.display = 'block';
     $('erreur').textContent = 'Erreur : ' + message;
   };
-  F.versions.affichage = '3.11';
+  F.versions.affichage = '3.12';
   Object.keys(F.versions).forEach(function (f) {
-    if (F.versions[f] !== '3.11') throw new Error('fichier non à jour, ' + f);
+    if (F.versions[f] !== '3.12') throw new Error('fichier non à jour, ' + f);
   });
   var CLE = 'flipper-abysses-2';
   var etat = { son: true, records: {}, reglages: {}, parties: {}, aides: {}, aideFixe: {}, vue: '3d', carnet: {} };
@@ -111,7 +111,7 @@
     if (ecran === 'demo' || ecran === 'accueil' || partie.ecole || partie.enregistree || !partie.mesures.billes.length) return;
     partie.enregistree = true;
     var liste = etat.parties[partie.cle] = etat.parties[partie.cle] || [];
-    liste.push({ version: '3.11', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
+    liste.push({ version: '3.12', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
     if (liste.length > 30) liste.shift();
     etat.derniere = partie.cle;
     if (partie.score > (etat.records[partie.cle] || 0)) etat.records[partie.cle] = partie.score;
@@ -431,7 +431,7 @@
     var m = Array.prototype.filter.call(l, function (x) { return x && x.connected; })[0];
     if (!m) return;
     function tenu(i) { var b = m.buttons[i]; return !!b && (b.pressed || b.value > 0.3); }
-    var etatM = { 0: MANETTE[0].some(tenu), 1: MANETTE[1].some(tenu), a: tenu(0), y: tenu(3), start: tenu(9), haut: tenu(12), bas: tenu(13) };
+    var etatM = { 0: MANETTE[0].some(tenu), 1: MANETTE[1].some(tenu), a: tenu(0), b: tenu(1), suite: tenu(5) || tenu(7) || tenu(15), y: tenu(3), start: tenu(9), haut: tenu(12), bas: tenu(13) };
     function presse(k) { return etatM[k] && !avantM[k]; }
     function lache(k) { return !etatM[k] && avantM[k]; }
     if (['0', '1', 'a', 'y', 'start'].some(presse)) reveillerSon();
@@ -455,9 +455,9 @@
       if (presse('y')) secouer();
       if (presse('start')) mettrePause(true);
     } else {
-      // Menus : la croix ou les gâchettes changent de bouton, A valide, Start reprend la partie
+      // Menus : la croix ou les gâchettes changent de bouton, A valide, B revient, Start reprend la partie
       var ferme = !$('panneau').hidden, boutons = Array.prototype.filter.call((ferme ? $('panneau') : document).querySelectorAll('button'), function (b) { return b.offsetParent && !b.disabled; }), i = boutons.indexOf(document.activeElement);
-      if (presse('bas') || presse(1)) i++;
+      if (presse('bas') || presse('suite')) i++;
       else if (presse('haut') || presse(0)) i = Math.max(i, 0) - 1;
       else i = null;
       if (i !== null && boutons.length) {
@@ -468,6 +468,10 @@
       }
       if (presse('a') && document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.click();
       if (presse('start') && ferme) $('reprendre').click();
+      if (presse('b')) {
+        if (ferme && !$('codeQR').hidden) $('codeQR').hidden = true;
+        else $(ferme ? 'reprendre' : ecran === 'demo' ? 'menu' : ecran === 'fin' ? 'retour' : 'mesJeux').click();
+      }
     }
     avantM = etatM;
   }
@@ -594,7 +598,7 @@
       bouton.textContent = 'Mesurer mes réglages';
       return;
     }
-    try { ouvrier = new Worker('9_Ouvrier_v3.11.js'); } catch (e) {
+    try { ouvrier = new Worker('9_Ouvrier_v3.12.js'); } catch (e) {
       bouton.textContent = 'Mesure impossible ici';
       return;
     }
@@ -639,7 +643,7 @@
   }
   function texteReglages(cle) {
     var r = reglagesDe(cle);
-    return 'Abysses v3.11, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
+    return 'Abysses v3.12, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
   }
   $('copier').addEventListener('click', function () { copier(this, texteReglages(partie.cle)); });
   $('copierMesures').addEventListener('click', function () {
