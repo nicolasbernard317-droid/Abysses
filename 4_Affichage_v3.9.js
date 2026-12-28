@@ -1,5 +1,5 @@
 /**
- * 4_Affichage - v3.8 - 26/12/2026
+ * 4_Affichage - v3.9 - 26/12/2026
  * Écrans, sons, commandes et mesures. Ne modifie ni la physique ni les règles.
  */
 (function () {
@@ -9,9 +9,9 @@
     $('erreur').style.display = 'block';
     $('erreur').textContent = 'Erreur : ' + message;
   };
-  F.versions.affichage = '3.8';
+  F.versions.affichage = '3.9';
   Object.keys(F.versions).forEach(function (f) {
-    if (F.versions[f] !== '3.8') throw new Error('fichier non à jour, ' + f);
+    if (F.versions[f] !== '3.9') throw new Error('fichier non à jour, ' + f);
   });
   var CLE = 'flipper-abysses-2';
   var etat = { son: true, records: {}, reglages: {}, parties: {}, aides: {}, aideFixe: {}, vue: '3d', carnet: {} };
@@ -111,7 +111,7 @@
     if (ecran === 'demo' || ecran === 'accueil' || partie.ecole || partie.enregistree || !partie.mesures.billes.length) return;
     partie.enregistree = true;
     var liste = etat.parties[partie.cle] = etat.parties[partie.cle] || [];
-    liste.push({ version: '3.8', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
+    liste.push({ version: '3.9', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
     if (liste.length > 30) liste.shift();
     etat.derniere = partie.cle;
     if (partie.score > (etat.records[partie.cle] || 0)) etat.records[partie.cle] = partie.score;
@@ -592,7 +592,7 @@
       bouton.textContent = 'Mesurer mes réglages';
       return;
     }
-    try { ouvrier = new Worker('9_Ouvrier_v3.8.js'); } catch (e) {
+    try { ouvrier = new Worker('9_Ouvrier_v3.9.js'); } catch (e) {
       bouton.textContent = 'Mesure impossible ici';
       return;
     }
@@ -637,7 +637,7 @@
   }
   function texteReglages(cle) {
     var r = reglagesDe(cle);
-    return 'Abysses v3.8, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
+    return 'Abysses v3.9, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
   }
   $('copier').addEventListener('click', function () { copier(this, texteReglages(partie.cle)); });
   $('copierMesures').addEventListener('click', function () {

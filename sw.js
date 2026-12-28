@@ -1,9 +1,9 @@
 /**
- * sw - v3.8 - 28/12/2026
+ * sw - v3.9 - 28/12/2026
  * Garde le jeu sur l'appareil pour y jouer sans réseau. À chaque nouvelle version du jeu, changer VERSION et la liste.
  */
-var VERSION = 'abysses-v3.8';
-var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', '1_Moteur_v3.8.js', '2_Table_v3.8.js', '3_Robot_v3.8.js', '4_Affichage_v3.8.js', '6_Mesures_v3.8.js', '7_Regles_v3.8.js', '8_Dessin_v3.8.js', '9_Ouvrier_v3.8.js', '10_Dessin3D_v3.8.js', 'three-0.160.0.min.js'];
+var VERSION = 'abysses-v3.9';
+var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'jeux/manette.js', '1_Moteur_v3.9.js', '2_Table_v3.9.js', '3_Robot_v3.9.js', '4_Affichage_v3.9.js', '6_Mesures_v3.9.js', '7_Regles_v3.9.js', '8_Dessin_v3.9.js', '9_Ouvrier_v3.9.js', '10_Dessin3D_v3.9.js', 'three-0.160.0.min.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
     return c.addAll(FICHIERS.map(function (f) { return new Request(f, { cache: 'reload' }); }));

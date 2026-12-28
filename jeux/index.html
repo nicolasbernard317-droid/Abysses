@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v1.1 - 28/12/2026
+  Mes jeux - v1.2 - 28/12/2026
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : déposer son image (960 x 540) dans ce dossier, puis ajouter une ligne dans JEUX, plus bas.
 -->
@@ -43,7 +43,7 @@ footer i{font-style:normal;margin-left:auto;color:var(--entite)}
 <div id="fond"></div>
 <header><h1>Mes jeux</h1><span id="heure"></span></header>
 <main id="jeux"></main>
-<footer><span><kbd>Croix</kbd>Choisir</span><span><kbd>A</kbd>Jouer</span><span><kbd>Retour</kbd>Revenir ici depuis un jeu</span><i>v1.1</i><span id="temoin"></span></footer>
+<footer><span><kbd>Croix</kbd>Choisir</span><span><kbd>A</kbd>Jouer</span><span><kbd>Start tenu</kbd>Revenir ici depuis un jeu</span><i>v1.2</i><span id="temoin"></span></footer>
 <script>
 (function () {
   // Un jeu par ligne : nom, dossier en ligne, image, description, conseil
@@ -136,7 +136,11 @@ footer i{font-style:normal;margin-left:auto;color:var(--entite)}
   }
   window.addEventListener('pageshow', arriver);
   arriver();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+    // Prépare aussi la dernière version des jeux déjà ouverts sur cet appareil
+    navigator.serviceWorker.getRegistrations().then(function (l) { l.forEach(function (r) { r.update().catch(function () {}); }); }).catch(function () {});
+  }
 })();
 </script>
 </body>
