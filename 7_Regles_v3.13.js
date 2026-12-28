@@ -1,11 +1,11 @@
 /**
- * 7_Regles - v3.12 - 26/12/2026
+ * 7_Regles - v3.13 - 26/12/2026
  * Scénario « Abysses, le signal d'Ys » : missions, oxygène, combos, billes, difficultés. Aucun affichage.
  */
 (function (racine) {
   var F = racine.Flipper = racine.Flipper || {};
   F.versions = F.versions || {};
-  F.versions.regles = '3.12';
+  F.versions.regles = '3.13';
   F.DIFFICULTES = {
     mousse: { nom: 'Mousse', rang: 0, triton: 3, sansTilt: true, style: 'pose', billes: 4, sauvetage: 15, aide: 3, conso: 0.9, resume: '4 billes, l\'aide s\'efface peu à peu' },
     plongeur: { nom: 'Plongeur', rang: 1, triton: 2.4, sansTilt: true, style: 'equilibre', billes: 3, sauvetage: 14, aide: 1, conso: 1.4, resume: '3 billes, le vrai défi' },
