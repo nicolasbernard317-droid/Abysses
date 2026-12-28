@@ -1,8 +1,8 @@
 /**
- * 9_Ouvrier - v3.14 - 28/12/2026
+ * 9_Ouvrier - v3.15 - 28/12/2026
  * Fait jouer le robot en arrière-plan, sans ralentir la page.
  */
-importScripts('1_Moteur_v3.14.js', '2_Table_v3.14.js', '7_Regles_v3.14.js', '3_Robot_v3.14.js');
+importScripts('1_Moteur_v3.15.js', '2_Table_v3.15.js', '7_Regles_v3.15.js', '3_Robot_v3.15.js');
 onmessage = function (e) {
   var d = e.data;
   for (var k = 0; k < d.nombre; k++) {

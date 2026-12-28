@@ -1,10 +1,10 @@
 /**
- * 7_Decors - v1.0 - 28/12/2026
+ * 7_Decors - v1.1 - 28/12/2026
  * Grands décors calculés une fois : carte en relief, champs de bataille, donjon et mer.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, borner = DR.borner;
-  DR.versions['7_Decors'] = '1.0';
+  DR.versions['7_Decors'] = '1.1';
   var F = DR.Decors = {}, L = 640, H = 360, carte = null;
 
   function bruiteur(graine) {

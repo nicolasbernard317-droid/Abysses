@@ -1,10 +1,10 @@
 /**
- * 5_Son - v1.0 - 28/12/2026
+ * 5_Son - v1.1 - 28/12/2026
  * Musiques et bruitages, tous fabriqués par le jeu : aucun fichier son.
  */
 (function () {
   var DR = window.DR, ctx = null, sortie = null, musique = null, bruit = null, coupe = false, theme = '', pas = 0, prochain = 0, muet = false;
-  DR.versions['5_Son'] = '1.0';
+  DR.versions['5_Son'] = '1.1';
   var S = DR.Son = {};
   function frequence(n) { return 440 * Math.pow(2, (n - 69) / 12); }
 

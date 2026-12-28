@@ -123,7 +123,7 @@ footer span:not(#etat){display:none}
     { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Joue au flipper sous la mer !' },
     { nom: 'Les Deux Rives', lien: '../deux-rives/', image: 'deux-rives.jpg', texte: 'Vikings contre Anglais !' }
   ];
-  var VERSION = 'v2.4', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
+  var VERSION = 'v2.5', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
   function $(id) { return document.getElementById(id); }
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { memoire.sansSession = true; }
@@ -202,7 +202,7 @@ footer span:not(#etat){display:none}
   }
   var TITRES = ['Jeu', 'Début', 'Durée', 'Fluidité', 'En retard', 'Saccades', 'Délai manette', 'Erreurs'];
   function dessinerJournal() {
-    var l = parties(), t = $('journal'), lignes = journalCommun ? [['Appareil'].concat(TITRES)].concat(journalCommun.map(ligneCommune)) : [TITRES].concat(l.map(resume));
+    var l = parties(), t = $('journal'), lignes = journalCommun ? [['Appareil'].concat(TITRES)].concat(journalCommun.map(ligneCommune)) : [TITRES].concat(l.slice(0, 40).map(resume));
     t.innerHTML = '';
     lignes.forEach(function (ligne, i) {
       var tr = t.insertRow();
@@ -213,7 +213,7 @@ footer span:not(#etat){display:none}
       });
     });
     if (lignes.length < 2) t.insertRow().insertCell().textContent = 'Encore aucune partie.';
-    $('origineJournal').textContent = journalCommun ? 'Les 40 dernières parties, sur tous les appareils reliés. Le reste est dans le classeur Google.' : 'Les 6 dernières parties de chaque jeu, sur cet appareil.';
+    $('origineJournal').textContent = journalCommun ? 'Les 40 dernières parties, sur tous les appareils reliés. Le reste est dans le classeur Google.' : 'Les 40 dernières parties, sur cet appareil.';
   }
   function dessinerCommun(texte) {
     var e = window.Synchro.etat(), jeux = JEUX.filter(function (j) { return j.commun; }).map(function (j) { return j.nom; }).join(', ');

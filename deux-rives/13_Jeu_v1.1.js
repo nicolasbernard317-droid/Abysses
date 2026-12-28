@@ -1,11 +1,11 @@
 /**
- * 13_Jeu - v1.0 - 28/12/2026
+ * 13_Jeu - v1.1 - 28/12/2026
  * Boucle du jeu, sauvegardes, joueurs, médailles, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, avant, medailles }, … } }
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, S = DR.Son, R = DR.Regles, C = DR.Commandes, M = window.MesJeux;
-  DR.versions['13_Jeu'] = '1.0';
+  DR.versions['13_Jeu'] = '1.1';
   var CLE = 'deux-rives:sauvegardes', REGLAGES = 'deux-rives:reglages', toile = document.getElementById('jeu'), x = toile.getContext('2d', { alpha: false });
   var scene = null, suivante = null, fondu = 0, pause = null, dernier = 0, qualite = 1, mesure = { n: 0, t: 0 }, garde = null, robot = null;
   var J = DR.Jeu = { partie: null, joueur: null, emplacement: null, horloge: 0, reglages: ouvrirCle(REGLAGES) || {}, sauvegardes: null };
@@ -220,6 +220,7 @@
   };
   J.quitterPartie = function () {
     J.sauver();
+    M.finir('arrêté');
     J.partie = null;
     C.aDeux(false);
     J.aller('titre');

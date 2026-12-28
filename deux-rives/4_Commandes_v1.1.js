@@ -1,11 +1,11 @@
 /**
- * 4_Commandes - v1.0 - 28/12/2026
+ * 4_Commandes - v1.1 - 28/12/2026
  * Manettes, clavier et doigt, ramenés aux mêmes ordres : x, y, a, b, start et les quatre flèches.
  * Une manette par joueur à deux ; toutes les commandes servent au joueur seul.
  */
 (function () {
   var DR = window.DR;
-  DR.versions['4_Commandes'] = '1.0';
+  DR.versions['4_Commandes'] = '1.1';
   var touches = {}, neuves = {}, avant = {}, repete = [{}, {}], places = [-1, -1], deux = false;
   var doigts = {}, manche = null, tactile = false, clics = [], action = false, boutonsDoigt = { a: false, b: false };
   var GAUCHE = { KeyW: 'h', KeyZ: 'h', KeyS: 'd', KeyA: 'g', KeyQ: 'g', KeyD: 'r', Space: 'a', KeyE: 'b' };

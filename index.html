@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<!-- Abysses, flipper - v3.14 - 28/12/2026. Physique dans 1_Moteur, plan dans 2_Table, robot dans 3_Robot, écrans et sons dans 4_Affichage, règles dans 7_Regles, visuel dans 8_Dessin, mesures en arrière-plan dans 9_Ouvrier. -->
+<!-- Abysses, flipper - v3.15 - 28/12/2026. Physique dans 1_Moteur, plan dans 2_Table, robot dans 3_Robot, écrans et sons dans 4_Affichage, règles dans 7_Regles, visuel dans 8_Dessin, mesures en arrière-plan dans 9_Ouvrier. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Abysses, le flipper</title>
@@ -132,6 +132,7 @@ li em.attente{color:var(--texte-clair)}
 @media(max-height:760px){#accueil p{display:none}#accueil .lien{min-height:34px}.ecran{gap:7px;padding-top:16px}}
 @media(max-height:620px){.ecran h1{font-size:44px}.ecran{padding-top:14px}#accueil p{font-size:15px}}
 @media(prefers-reduced-motion:reduce){#feteTitre{animation:none}#annonce{transition:none}}
+@media (orientation:landscape) and (min-height:600px){.compteur{font-size:2.3vh}.compteur b{font-size:3.4vh}#mission b{font-size:2.8vh}#mission span,.ecran small,.niveaux span,.profondeur,.route small,.route span,#panneau .note,.curseur small,#mesures,li{font-size:2.3vh}}
 </style>
 </head>
 <body>
@@ -229,20 +230,20 @@ li em.attente{color:var(--texte-clair)}
       <h3>Contrôles de cette version</h3>
       <ul id="controles"></ul>
     </details>
-    <p class="note">Abysses v3.14</p>
+    <p class="note">Abysses v3.15</p>
   </aside>
 </main>
-<script src="1_Moteur_v3.14.js"></script>
-<script src="2_Table_v3.14.js"></script>
-<script src="7_Regles_v3.14.js"></script>
-<script src="3_Robot_v3.14.js"></script>
-<script src="6_Mesures_v3.14.js"></script>
-<script src="8_Dessin_v3.14.js"></script>
+<script src="1_Moteur_v3.15.js"></script>
+<script src="2_Table_v3.15.js"></script>
+<script src="7_Regles_v3.15.js"></script>
+<script src="3_Robot_v3.15.js"></script>
+<script src="6_Mesures_v3.15.js"></script>
+<script src="8_Dessin_v3.15.js"></script>
 <script src="three-0.160.0.min.js"></script>
 <script src="jeux/qrcode-2.0.4.js"></script>
 <script src="jeux/partage.js"></script>
-<script src="10_Dessin3D_v3.14.js"></script>
-<script src="4_Affichage_v3.14.js"></script>
+<script src="10_Dessin3D_v3.15.js"></script>
+<script src="4_Affichage_v3.15.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 </script>

@@ -1,5 +1,5 @@
 /**
- * robot - v1.1 - 28/12/2026
+ * robot - v1.2 - 28/12/2026
  * Joueur automatique des jeux de la bibliothèque. Chargé par manette.js, seulement quand le robot est demandé.
  * Un pilote par jeu. Les sauvegardes sont en lecture seule pendant qu'il joue.
  */
@@ -98,7 +98,6 @@
           return;
         }
         if (!relance) {
-          M.noter('Niveau ' + s.niveau.id + ' : ' + (s.vaisseau.vivant ? 'réussi' : 'perdu à ' + Math.round(s.vagues.temps) + ' s'));
           if (s.vaisseau.vivant) rang++;
         }
       }
@@ -376,7 +375,6 @@
           hasard = hasard > 6 ? 0 : hasard + 1.5;
         }
         if (chrono > 240) {
-          M.noter(s.id + ' : arrêté à ' + Math.round(100 * record / s.carte.widthInPixels) + ' %');
           rang++;
           lancer();
           return;
@@ -415,7 +413,6 @@
       }
       lacher();
       if (!relance && s.fini && chrono) {
-        M.noter(s.id + ' : réussi en ' + Math.round(chrono) + ' s, ' + s.etoiles + ' étoiles');
         rang++;
       }
       relance += dt;

@@ -1,5 +1,5 @@
 /**
- * 4_Affichage - v3.14 - 28/12/2026
+ * 4_Affichage - v3.15 - 28/12/2026
  * Écrans, sons, commandes et mesures. Ne modifie ni la physique ni les règles.
  */
 (function () {
@@ -9,9 +9,9 @@
     $('erreur').style.display = 'block';
     $('erreur').textContent = 'Erreur : ' + message;
   };
-  F.versions.affichage = '3.14';
+  F.versions.affichage = '3.15';
   Object.keys(F.versions).forEach(function (f) {
-    if (F.versions[f] !== '3.14') throw new Error('fichier non à jour, ' + f);
+    if (F.versions[f] !== '3.15') throw new Error('fichier non à jour, ' + f);
   });
   // Réglages et mesures de l'appareil dans CLE ; progression de chaque joueur dans CLE_JOUEURS
   var CLE = 'flipper-abysses-2', CLE_JOUEURS = 'abysses:sauvegardes', M = window.MesJeux;
@@ -46,7 +46,7 @@
   else prendre(habituel.id, habituel.invite);
   function nombre(v) { return v.toLocaleString('fr-FR', { maximumFractionDigits: 2 }); }
   // ecran : accueil, jeu, demo, fin
-  var ecran = 'accueil', partie, jeu, robot = null, pause = false, traces = [], touches = {}, secousse = 0, finAttente = 0;
+  var ecran = 'accueil', partie, jeu, robot = null, pause = false, traces = [], touches = {}, secousse = 0, finAttente = 0, billesVues = 0;
   function reglagesDe(cle) { return Object.assign({}, F.REGLAGES[F.DIFFICULTES[cle].style], etat.reglages[cle]); }
   function aideDe(cle) {
     var f = moi.aideFixe[cle];
@@ -57,6 +57,8 @@
     jeu = partie.jeu;
     robot = vue === 'demo' ? F.creerRobot(jeu, $('niveau').value, Math.random) : null;
     ecran = vue;
+    billesVues = 0;
+    if (vue === 'jeu') M.commencer(ecole ? 'École' : F.DIFFICULTES[cle].nom, function () { return 'mission ' + (partie.mission + 1); });
     traces = [];
     dessin.vider();
     touches = {};
@@ -166,8 +168,8 @@
     $('blocCarnet').open = true;
     $('blocCarnet').scrollIntoView();
   });
-  $('rejouer').addEventListener('click', function () { demarrer(partie.cle, 'jeu'); });
-  $('retour').addEventListener('click', function () { demarrer('plongeur', 'accueil'); });
+  $('rejouer').addEventListener('click', function () { M.avis().then(function () { demarrer(partie.cle, 'jeu'); }); });
+  $('retour').addEventListener('click', function () { M.avis().then(function () { demarrer('plongeur', 'accueil'); }); });
   /** Conseil tiré des chiffres de la partie. */
   function conseil(m) {
     var b = m.buts, tard = (b.rampeG || 0) + (b.rampeD || 0) + (b.orbiteG || 0) + (b.orbiteD || 0), tot = b.cibles || 0, billes = m.billes.map(function (x) { return x.duree; }), moyenne = billes.reduce(function (t, x) { return t + x; }, 0) / Math.max(1, billes.length), frappes = m.frappes[0] + m.frappes[1] + m.frappes[2];
@@ -184,7 +186,7 @@
     if (ecran === 'demo' || ecran === 'accueil' || partie.ecole || partie.enregistree || !partie.mesures.billes.length) return;
     partie.enregistree = true;
     var liste = mesParties()[partie.cle] = mesParties()[partie.cle] || [];
-    liste.push({ version: '3.14', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
+    liste.push({ version: '3.15', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
     if (liste.length > 30) liste.shift();
     moi.derniere = partie.cle;
     if (partie.score > (moi.records[partie.cle] || 0)) moi.records[partie.cle] = partie.score;
@@ -192,6 +194,7 @@
   }
   function terminer() {
     ecran = 'fin';
+    M.finir('fini', nombre(partie.score) + ' points');
     var ancien = moi.records[partie.cle] || 0, m = partie.missionMax;
     if (partie.score > ancien) moi.records[partie.cle] = partie.score;
     enregistrer(true);
@@ -213,6 +216,13 @@
     }).join('');
     $('fin').hidden = $('affiche').hidden = false;
     $('entete').hidden = $('air').hidden = true;
+    // « Rejouer » est choisi d'avance, après un instant : un appui de fin de partie ne saute pas les résultats
+    setTimeout(function () {
+      if (ecran !== 'fin' || document.activeElement && document.activeElement.tagName === 'BUTTON' && document.activeElement.offsetParent) return;
+      [].forEach.call($('fin').querySelectorAll('.vise'), function (b) { b.classList.remove('vise'); });
+      $('rejouer').focus({ preventScroll: true });
+      $('rejouer').classList.add('vise');
+    }, 900);
   }
 
   // Sons fabriqués par la page, sans fichier
@@ -584,6 +594,7 @@
   });
   $('quitter').addEventListener('click', function () {
     enregistrer(false);
+    M.finir('arrêté');
     demarrer('plongeur', 'accueil');
   });
   window.addEventListener('pagehide', function () { enregistrer(false); });
@@ -672,7 +683,7 @@
       bouton.textContent = 'Mesurer mes réglages';
       return;
     }
-    try { ouvrier = new Worker('9_Ouvrier_v3.14.js'); } catch (e) {
+    try { ouvrier = new Worker('9_Ouvrier_v3.15.js'); } catch (e) {
       bouton.textContent = 'Mesure impossible ici';
       return;
     }
@@ -717,7 +728,7 @@
   }
   function texteReglages(cle) {
     var r = reglagesDe(cle);
-    return 'Abysses v3.14, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
+    return 'Abysses v3.15, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
   }
   $('copier').addEventListener('click', function () { copier(this, texteReglages(partie.cle)); });
   $('copierMesures').addEventListener('click', function () {
@@ -1069,6 +1080,11 @@
       retards.push(performance.now() - appuiT);
       if (retards.length > 200) retards.shift();
       appuiT = 0;
+    }
+    // Journal : de quel côté chaque bille est perdue, et après combien de temps
+    while (ecran === 'jeu' && billesVues < partie.mesures.billes.length) {
+      var perdue = partie.mesures.billes[billesVues++];
+      M.souci('bille ' + perdue.cote, Math.round(perdue.duree) + ' s');
     }
     if (partie.finie) {
       if (ecran === 'jeu') terminer();

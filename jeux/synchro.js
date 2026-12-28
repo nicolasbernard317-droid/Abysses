@@ -1,5 +1,5 @@
 /**
- * synchro - v1.0 - 28/12/2026
+ * synchro - v1.1 - 28/12/2026
  * Avancement et journal communs à tous les appareils de la famille, par un service relié à un classeur Google.
  * - Rien ne part tant que l'appareil n'est pas relié avec le code famille, qui n'est écrit dans aucune page.
  * - Tout marche sans réseau : l'envoi attend le prochain passage par « Mes jeux ».
@@ -230,11 +230,14 @@ window.Synchro = (function () {
     Object.keys(tout).forEach(function (jeu) {
       (tout[jeu].parties || []).forEach(function (p) {
         var cle = jeu + ' ' + p.date, signe = Math.round(p.duree) + '/' + (p.resultats || []).length + '/' + p.erreurs.length;
-        signes[cle] = signe;
-        if (vus[cle] !== signe) l.push({ date: p.date, jeu: tout[jeu].nom || jeu, duree: p.duree, fluidite: p.temps ? 1000 * p.images / p.temps : '', retard: p.images ? 100 * p.lentes / p.images : '', saccades: p.longues, delai: p.appuis ? p.delais / p.appuis : '', coupures: p.coupures, resultats: (p.joueur ? p.joueur + ' : ' : '') + (p.resultats || []).join(' / '), erreurs: p.erreurs.join(' / '), ecran: p.ecran, manettes: p.manettes.join(' / '), robot: !!p.robot });
+        if (vus[cle] === signe) signes[cle] = signe;
+        else l.push({ cle: cle, signe: signe, date: p.date, jeu: tout[jeu].nom || jeu, duree: p.duree, fluidite: p.temps ? 1000 * p.images / p.temps : '', retard: p.images ? 100 * p.lentes / p.images : '', saccades: p.longues, delai: p.appuis ? p.delais / p.appuis : '', coupures: p.coupures, resultats: (p.joueur ? p.joueur + ' : ' : '') + (p.resultats || []).join(' / '), erreurs: p.erreurs.join(' / '), ecran: p.ecran, manettes: p.manettes.join(' / '), robot: !!p.robot });
       });
     });
-    return { lignes: l.slice(-40), signes: signes };
+    // 40 lignes par envoi : le reste part la fois suivante
+    l = l.slice(0, 40);
+    l.forEach(function (x) { signes[x.cle] = x.signe; });
+    return { lignes: l, signes: signes };
   }
   function echanger(jeux, options, bilan, tour) {
     var corps = { jeux: jeux }, j = null;

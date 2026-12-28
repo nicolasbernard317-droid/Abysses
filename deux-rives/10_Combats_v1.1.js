@@ -1,19 +1,22 @@
 /**
- * 10_Combats - v1.0 - 28/12/2026
+ * 10_Combats - v1.1 - 28/12/2026
  * Écrans d'action : bataille à terre, bataille navale, assaut du donjon et poursuite en mer.
  */
 (function () {
-  var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, B = DR.Bataille, N = DR.Naval, T = DR.Donjon, V = DR.Poursuite, borner = DR.borner, PAS = 1 / 60;
-  DR.versions['10_Combats'] = '1.0';
+  var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, B = DR.Bataille, N = DR.Naval, T = DR.Donjon, V = DR.Poursuite, borner = DR.borner, M = window.MesJeux, PAS = 1 / 60;
+  DR.versions['10_Combats'] = '1.1';
   var NOMS = [{ tireur: 'Haches', cavalier: 'Cavaliers', cata: 'Catapulte' }, { tireur: 'Archers', cavalier: 'Chevaliers', cata: 'Catapulte' }];
 
   /**
    * Déroulé commun : annonce, action, résultat.
-   * k : titre, sous, aides, camp, creer, pas(j, cmd, premier), dessiner(x, s), effet(e, s), bilan(j)
+   * k : titre, sous, aides, camp, creer, pas(j, cmd, premier), dessiner(x, s), effet(e, s), bilan(j),
+   * lieu, perte(e) : ce que le joueur vient de perdre, pour le journal, ou rien
    */
   function action(k, fini) {
-    var s = { j: k.creer(), p: [], phase: 'annonce', t: 0, total: 0, reste: 0, secousse: 0, k: k };
+    var s = { j: k.creer(), p: [], phase: 'annonce', t: 0, total: 0, reste: 0, secousse: 0, gel: 0, calme: 0, parti: false, k: k };
+    var e = DR.Jeu.partie, humain = [0, 1].filter(function (c) { return DR.Jeu.joueurDe(c) >= 0; });
     s.entrer = function () {
+      if (humain.length) M.commencer(k.nom + (e.joueurs === 2 ? ' à deux' : ' ' + DR.NIVEAUX[e.niveau].nom));
       S.jouer(k.theme);
       if (k.preparer) k.preparer(s);
     };
@@ -32,13 +35,23 @@
         return;
       }
       if (s.phase === 'jeu') {
+        // Arrêt bref sur un gros choc : on le sent, et aucun appui n'est perdu
+        s.calme -= cmd.dt;
+        if (s.gel > 0) {
+          s.gel -= cmd.dt;
+          cmd.garder = true;
+          return;
+        }
         s.reste = Math.min(0.1, s.reste + cmd.dt);
         var premier = true;
         while (s.reste >= PAS && !s.j.fini) {
           s.reste -= PAS;
           k.pas(s.j, cmd, premier);
           premier = false;
-          s.j.effets.forEach(function (e) { k.effet(e, s); });
+          s.j.effets.forEach(function (e) {
+            k.effet(e, s);
+            if (humain.length) ressentir(e);
+          });
           s.j.effets = [];
         }
         // Un appui arrivé entre deux étapes n'est pas perdu
@@ -47,14 +60,25 @@
           s.phase = 'fin';
           s.t = 0;
           s.bilan = k.bilan(s.j);
+          if (humain.length) M.finir(e.joueurs === 2 || k.score ? 'fini' : s.bilan.bien ? 'gagné' : 'perdu', k.lieu + (k.score ? ', ' + k.score(s.j) : ''));
           S.jouer('');
           S.effet(s.bilan.bien ? 'victoire' : 'defaite');
         }
         return;
       }
       if (s.t < 0.9) return;
-      if (s.t > 3.2 || cmd.tous.a || cmd.clics.length) fini(s.j);
+      if (s.parti || s.t <= 3.2 && !cmd.tous.a && !cmd.clics.length) return;
+      s.parti = true;
+      M.avis().then(function () { fini(s.j); });
     };
+    function ressentir(e) {
+      var p = k.perte(e, s.j);
+      if (p) M.souci(p, '');
+      if (e.type !== 'choc' && e.type !== 'coule' || s.calme > 0) return;
+      s.gel = 0.06;
+      s.calme = 0.6;
+      M.vibrer(p ? 180 : 70, p ? 0.9 : 0.4);
+    }
     s.dessiner = function (x) {
       x.save();
       if (s.secousse) x.translate((Math.random() - 0.5) * s.secousse, (Math.random() - 0.5) * s.secousse);
@@ -242,6 +266,7 @@
   DR.scenes.bataille = function (o) {
     var graine = Math.floor(Math.random() * 1e6), e = DR.Jeu.partie, lieu = DR.REGIONS[o.region], terrain = lieu.t === 'capitale' ? 'village' : lieu.t === 'port' ? (graine % 2 ? 'village' : 'marais') : lieu.t === 'ile' ? 'moulin' : B.TERRAINS[graine % 5];
     return action({
+      nom: 'Bataille', lieu: lieu.nom, perte: function (e) { return e.type === 'fuite' && DR.Jeu.joueurDe(e.camp) >= 0 ? 'troupe perdue' : ''; },
       theme: 'bataille', camp: o.attaquant, titre: o.debarquement ? 'Débarquement !' : 'Bataille !', sous: lieu.nom + ' : ' + DR.CAMPS[o.attaquant].nom + ' à l\'attaque',
       aides: [['a', 'Attaquer'], ['b', 'Changer de troupe']],
       creer: function () { return B.creer({ forces: o.forces, attaquant: o.attaquant, terrain: terrain, graine: graine, aide: DR.Jeu.aides(e) }); },
@@ -362,6 +387,7 @@
   DR.scenes.naval = function (o) {
     var graine = Math.floor(Math.random() * 1e6), e = DR.Jeu.partie;
     return action({
+      nom: 'Combat en mer', lieu: DR.REGIONS[o.region].nom, perte: function (e) { return e.type === 'coule' && DR.Jeu.joueurDe(e.camp) >= 0 ? 'navire coulé' : ''; },
       theme: 'mer', camp: o.attaquant, titre: 'Bataille navale !', sous: 'Coule la flotte ennemie pour débarquer',
       aides: [['a', 'Tirer'], ['b', 'Coup d\'éperon']],
       creer: function () { return N.creer({ forces: o.forces, attaquant: o.attaquant, graine: graine, aide: DR.Jeu.aides(e) }); },
@@ -517,6 +543,7 @@
     var c = o.attaquant, capitale = DR.REGIONS[o.region].t === 'capitale', humain = DR.Jeu.joueurDe(c) >= 0, garde = DR.Jeu.joueurDe(1 - c) >= 0, e = DR.Jeu.partie;
     var temps = (humain && garde ? 50 : humain ? [85, 62, 46][e.niveau] : 30) + (capitale ? 14 : 0) + (humain && DR.Jeu.enSerie(e) ? 15 : 0) + 8 * Math.min(3, (e.breches || {})[o.region] || 0);
     return action({
+      nom: 'Donjon', lieu: DR.REGIONS[o.region].nom, perte: function (e, j) { return e.type === 'choc' && humain ? 'rocher reçu à ' + 25 * Math.floor(4 * j.heros.y / j.sommet) + ' %' : ''; },
       theme: 'donjon', camp: c, titre: capitale ? 'Assaut de la capitale !' : 'Assaut du donjon !', sous: humain ? 'Grimpe tout en haut et souffle dans le cor' : 'Empêche l\'ennemi de grimper !',
       aides: humain ? [['a', 'Sauter, deux fois pour aller plus haut']] : [['a', 'Lâcher un rocher']],
       creer: function () { return T.creer({ attaquant: c, graine: Math.floor(Math.random() * 1e6), temps: temps, capitale: capitale }); },
@@ -583,6 +610,7 @@
   DR.scenes.poursuite = function (o) {
     var c = o.attaquant, humain = DR.Jeu.joueurDe(c) >= 0;
     return action({
+      nom: 'Poursuite', lieu: humain ? 'attaque' : 'défense', score: function (j) { return j.pris + ' coffres'; }, perte: function (e) { return e.type === 'choc' && humain ? 'récif' : ''; },
       theme: 'mer', camp: c, titre: 'À l\'abordage !', sous: humain ? 'Ramasse les coffres du navire marchand' : 'Ton navire marchand est poursuivi !',
       aides: humain ? [['a', 'Accélérer']] : [['a', 'Tirer une flèche enflammée']],
       creer: function () { return V.creer({ attaquant: c, graine: Math.floor(Math.random() * 1e6) }); },

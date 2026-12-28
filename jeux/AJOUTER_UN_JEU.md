@@ -34,6 +34,14 @@ Pour des enfants : mêmes touches partout, rien à garder appuyé, jamais de sor
 
 `manette.js` note pour chaque partie la durée, la fluidité, le délai de la manette et les erreurs. Lecture : « Mes jeux », « Parents » (touche Y), puis « Envoyer le journal à mon téléphone ».
 
+Pour chaque niveau, le jeu raconte ce qui se passe :
+
+- `MesJeux.commencer('1-2 Facile', function () { return '40 %'; })` : le niveau commence ; la fonction donne l'endroit actuel
+- `MesJeux.souci('chute')` : coup reçu, chute, bille perdue, à cet endroit
+- `MesJeux.finir('gagné', '12 étoiles')` : ou « perdu », « arrêté », « fini ». Un niveau quitté sans fin est noté « arrêté »
+- `MesJeux.avis()` : entre deux niveaux, avant de passer à la suite. Une promesse, toujours tenue ; la question ne vient qu'une fois par jour
+- `MesJeux.vibrer(80, 0.5)` : manette ou téléphone
+
 ## Joueurs et parties
 
 Les joueurs sont les mêmes partout : Maé, Lenny, Tiphanie, Nicolas, et un invité qui tape son prénom. `manette.js` fournit les écrans :

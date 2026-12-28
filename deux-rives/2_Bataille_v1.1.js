@@ -1,11 +1,11 @@
 /**
- * 2_Bataille - v1.0 - 28/12/2026
+ * 2_Bataille - v1.1 - 28/12/2026
  * Bataille en direct : escouades, tirs, charges, rochers et cerveau de l'ordinateur. Aucun affichage ici.
  * Personne n'est blessé : un soldat découragé rentre chez lui.
  */
 (function (monde) {
   var DR = monde.DR;
-  DR.versions['2_Bataille'] = '1.0';
+  DR.versions['2_Bataille'] = '1.1';
   var COMPO = { 1: [5, 2, 1], 2: [8, 4, 1], 3: [11, 6, 2] }, COURAGE = { tireur: 2, cavalier: 3, cata: 4 }, TYPES = ['tireur', 'cavalier', 'cata'];
   var HAUT = 215, BAS = 665, GAUCHE = 45, DROITE = 1235, DUREE = 80;
   var PORTEE_TIR = 440;

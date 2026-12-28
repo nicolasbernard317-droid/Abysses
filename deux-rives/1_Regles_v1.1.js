@@ -1,11 +1,11 @@
 /**
- * 1_Regles - v1.0 - 28/12/2026
+ * 1_Regles - v1.1 - 28/12/2026
  * Règles de la conquête : régions, tours, écus, surprises et adversaire. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR = monde.DR || {};
-  DR.VERSION = '1.0';
-  DR.versions = { '1_Regles': '1.0' };
+  DR.VERSION = '1.1';
+  DR.versions = { '1_Regles': '1.1' };
 
   var PRIX_ARMEE = 8, FORCE_MAX = 3, TOURS_MAX = 25, ILE = 14;
   DR.CAMPS = [{ nom: 'Vikings', clair: '#7fe6e0', vif: '#159a9c', fonce: '#0a4a50' }, { nom: 'Anglais', clair: '#ffb0a0', vif: '#c8283c', fonce: '#6a1020' }];
