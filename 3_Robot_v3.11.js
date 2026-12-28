@@ -1,11 +1,11 @@
 /**
- * 3_Robot - v3.10 - 26/12/2026
+ * 3_Robot - v3.11 - 26/12/2026
  * Robot testeur : joue sans affichage avec le même moteur que le jeu et mesure le comportement de la bille.
  */
 (function (racine) {
   var F = racine.Flipper = racine.Flipper || {};
   F.versions = F.versions || {};
-  F.versions.robot = '3.10';
+  F.versions.robot = '3.11';
   F.hasard = function (graine) {
     var s = graine >>> 0;
     return function () {

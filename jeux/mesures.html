@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Mesures du flipper - v1.0 - 28/12/2026. Affiche les mesures reçues par le code scanné sur le téléviseur. Rien n'est envoyé sans appui. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#00205b">
+<title>Mesures du flipper</title>
+<link rel="icon" type="image/png" href="icone-192.png">
+<style>
+:root{--bandeau:#00205b;--entite:#7cc4fa;--accent:#005596;--fond:#e9edf2;--carte:#fff;--bordure:#cbd2d9;--texte:#102a43;--texte-clair:#52667a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.45 "Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--bandeau);color:#fff;padding:14px 16px;border-bottom:3px solid var(--entite)}
+h1{margin:0;font-size:22px}
+main{padding:16px;max-width:720px;margin:auto}
+button,a.bouton{display:block;width:100%;min-height:50px;margin:0 0 10px;padding:12px;border:1px solid var(--accent);border-radius:8px;background:var(--carte);color:var(--accent);font:700 17px/1.4 inherit;font-family:inherit;text-align:center;text-decoration:none}
+button.plein{background:var(--accent);color:#fff}
+p{margin:0 0 14px;color:var(--texte-clair)}
+pre{margin:0;padding:12px;background:var(--carte);border:1px solid var(--bordure);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 inherit;font-family:inherit;user-select:text}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>Mesures du flipper</h1></header>
+<main>
+  <div id="actions" hidden>
+    <button class="plein" id="copier">Copier les mesures</button>
+    <a class="bouton" id="git" target="_blank" rel="noopener">Envoyer dans git</a>
+    <p>« Envoyer dans git » ouvre GitHub avec le texte déjà rempli : il reste à valider. Le dépôt est public, ces mesures aussi.</p>
+  </div>
+  <pre id="texte">Lecture du code…</pre>
+</main>
+<script>
+(function () {
+  var zone = document.getElementById('texte'), h = location.hash.slice(1);
+  function montrer(t) {
+    zone.textContent = t;
+    document.getElementById('git').href = 'https://github.com/nicolasbernard317-droid/Abysses/issues/new?title=' + encodeURIComponent('Mesures du ' + new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })) + '&body=' + encodeURIComponent(t);
+    document.getElementById('actions').hidden = false;
+  }
+  function rate() { zone.textContent = 'Aucune mesure lisible. Sur le téléviseur : flipper, « Mesures et robot testeur », « Envoyer à mon téléphone », puis scanne le code.'; }
+  document.getElementById('copier').addEventListener('click', function () {
+    var b = this;
+    function fait(ok) {
+      if (!ok) getSelection().selectAllChildren(zone);
+      b.textContent = ok ? 'Copié' : 'Copie le texte sélectionné';
+    }
+    try { navigator.clipboard.writeText(zone.textContent).then(function () { fait(true); }, function () { fait(false); }); } catch (e) { fait(false); }
+  });
+  try {
+    var o = Uint8Array.from(atob(h.slice(1).replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); });
+    if (!o.length) rate();
+    else if (h[0] === 'z') new Response(new Blob([o]).stream().pipeThrough(new DecompressionStream('deflate'))).text().then(montrer).catch(rate);
+    else montrer(new TextDecoder().decode(o));
+  } catch (e) { rate(); }
+})();
+</script>
+</body>
+</html>

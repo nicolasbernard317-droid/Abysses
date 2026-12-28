@@ -1,5 +1,5 @@
 /**
- * 4_Affichage - v3.10 - 26/12/2026
+ * 4_Affichage - v3.11 - 26/12/2026
  * Écrans, sons, commandes et mesures. Ne modifie ni la physique ni les règles.
  */
 (function () {
@@ -9,9 +9,9 @@
     $('erreur').style.display = 'block';
     $('erreur').textContent = 'Erreur : ' + message;
   };
-  F.versions.affichage = '3.10';
+  F.versions.affichage = '3.11';
   Object.keys(F.versions).forEach(function (f) {
-    if (F.versions[f] !== '3.10') throw new Error('fichier non à jour, ' + f);
+    if (F.versions[f] !== '3.11') throw new Error('fichier non à jour, ' + f);
   });
   var CLE = 'flipper-abysses-2';
   var etat = { son: true, records: {}, reglages: {}, parties: {}, aides: {}, aideFixe: {}, vue: '3d', carnet: {} };
@@ -111,7 +111,7 @@
     if (ecran === 'demo' || ecran === 'accueil' || partie.ecole || partie.enregistree || !partie.mesures.billes.length) return;
     partie.enregistree = true;
     var liste = etat.parties[partie.cle] = etat.parties[partie.cle] || [];
-    liste.push({ version: '3.10', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
+    liste.push({ version: '3.11', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
     if (liste.length > 30) liste.shift();
     etat.derniere = partie.cle;
     if (partie.score > (etat.records[partie.cle] || 0)) etat.records[partie.cle] = partie.score;
@@ -545,6 +545,7 @@
     $('panneau').hidden = false;
     $('blocRobot').open = true;
     $('blocRobot').scrollIntoView();
+    $('codeMesures').focus({ preventScroll: true });
   });
   $('controles').innerHTML = F.MESURES.controles.map(function (c) {
     return '<li><em class="' + (c.ok ? '' : 'non') + '">' + (c.ok ? 'Réussi' : 'Échec') + '</em><b>' + c.nom + '</b>' + c.texte + '</li>';
@@ -593,7 +594,7 @@
       bouton.textContent = 'Mesurer mes réglages';
       return;
     }
-    try { ouvrier = new Worker('9_Ouvrier_v3.10.js'); } catch (e) {
+    try { ouvrier = new Worker('9_Ouvrier_v3.11.js'); } catch (e) {
       bouton.textContent = 'Mesure impossible ici';
       return;
     }
@@ -638,7 +639,7 @@
   }
   function texteReglages(cle) {
     var r = reglagesDe(cle);
-    return 'Abysses v3.10, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
+    return 'Abysses v3.11, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
   }
   $('copier').addEventListener('click', function () { copier(this, texteReglages(partie.cle)); });
   $('copierMesures').addEventListener('click', function () {
@@ -647,6 +648,43 @@
     copier(this, texteReglages($('mesureNiveau').value) + '\nRobot : ' + $('niveau').value + '\nMesure | robot origine | robot mes réglages | moi\n' + LIGNES.map(function (l) {
       return l[0] + ' | ' + c.map(function (s) { return s && s.n ? l[1](s) : '-'; }).join(' | ');
     }).join('\n') + '\n' + $('appareil').textContent + '\n' + texteCommandes($('mesureNiveau').value));
+  });
+  /** Mesures du joueur seul, sans les lignes vides, pour tenir dans un code à scanner. */
+  function texteCourt() {
+    var cle = $('mesureNiveau').value, s = colonnes()[2], q = relief ? relief.qualite() : null;
+    dessinerMesures();
+    return texteReglages(cle) + '\n' + LIGNES.map(function (l) { return [l[0], s && s.n ? l[1](s) : '-']; }).filter(function (l) { return l[1] !== '-'; }).map(function (l) { return l.join(' : '); }).join('\n') + '\n' + $('appareil').textContent + '\n' + texteCommandes(cle) +
+      '\nÉcran ' + window.innerWidth + ' x ' + window.innerHeight + ' (x' + nombre(window.devicePixelRatio || 1) + '), vue ' + (etat.vue === '3d' ? 'relief' : 'à plat') + (q ? ', finesse ' + q.niveau + ', ' + nombre(q.points) + ' points' : '') + ', ' + (/Chrome\/\d+/.exec(navigator.userAgent) || ['navigateur inconnu'])[0] + (window.TVBro ? ', TV Bro' : '');
+  }
+  function enBase64(octets) {
+    var t = '';
+    new Uint8Array(octets).forEach(function (o) { t += String.fromCharCode(o); });
+    return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function tracerCode(marque, octets) {
+    var code = window.qrcode(0, 'L'), c = $('codeImage'), g = c.getContext('2d'), n, x, y;
+    code.addData('https://nicolasbernard317-droid.github.io/Abysses/jeux/mesures.html#' + marque + enBase64(octets));
+    code.make();
+    n = code.getModuleCount();
+    c.width = c.height = (n + 8) * 6;
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#000';
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) if (code.isDark(y, x)) g.fillRect((x + 4) * 6, (y + 4) * 6, 6, 6);
+    $('codeQR').hidden = false;
+    $('codeQR').scrollIntoView({ block: 'center' });
+  }
+  $('codeMesures').addEventListener('click', function () {
+    var octets = new TextEncoder().encode(texteCourt()), bouton = this;
+    function echec() { bouton.textContent = 'Code impossible ici'; }
+    function simple() {
+      try { tracerCode('t', octets); } catch (e) { echec(); }
+    }
+    if (!window.CompressionStream) {
+      simple();
+      return;
+    }
+    new Response(new Blob([octets]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer().then(function (b) { tracerCode('z', b); }).catch(simple);
   });
   $('effacer').addEventListener('click', function () {
     var cle = $('mesureNiveau').value;

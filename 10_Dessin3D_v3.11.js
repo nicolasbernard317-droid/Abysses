@@ -1,10 +1,10 @@
 /**
- * 10_Dessin3D - v3.10 - 26/12/2026
+ * 10_Dessin3D - v3.11 - 26/12/2026
  * Rendu en relief de la table, façon flipper de bar. Lit la partie, ne la modifie jamais.
  */
 (function () {
   var F = window.Flipper, T = window.THREE;
-  F.versions.dessin3d = '3.10';
+  F.versions.dessin3d = '3.11';
   var X0 = 250, Y0 = 440;
   var calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Couleurs du plateau : plus riches que celles des menus, comme sur une vraie machine
@@ -1005,7 +1005,7 @@
     }
     // Allègement : nombre de points dessinés selon ce que l'appareil supporte
     var POINTS = [450000, 850000, 1500000, 2300000], mesure = { n: -5, t: 0, lentes: 0, avant: 0 };
-    qualite = qualite0 === undefined ? 3 : qualite0;
+    qualite = qualite0 === undefined ? (window.TVBro ? 1 : 3) : qualite0;
     /** Mesure le vrai temps entre deux images et allège vite, en une demi-seconde de jeu. */
     function surveiller() {
       var a = performance.now(), d = a - mesure.avant;
@@ -1015,7 +1015,7 @@
       mesure.t += d;
       mesure.lentes += d > 25 ? 1 : 0;
       if (mesure.n < 40 && (mesure.t < 1000 || mesure.n < 5)) return;
-      var moyen = mesure.t / mesure.n, lent = mesure.lentes > mesure.n * 0.5;
+      var moyen = mesure.t / mesure.n, lent = mesure.lentes > mesure.n * (window.TVBro ? 0.2 : 0.5);
       mesure = { n: 0, t: 0, lentes: 0, avant: a };
       if (!lent) return;
       if (qualite > 0) {

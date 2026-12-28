@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v1.3 - 28/12/2026
+  Mes jeux - v1.4 - 28/12/2026
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : déposer son image (960 x 540) dans ce dossier, puis ajouter une ligne dans JEUX, plus bas.
 -->
@@ -43,7 +43,7 @@ footer i{font-style:normal;margin-left:auto;color:var(--entite)}
 <div id="fond"></div>
 <header><h1>Mes jeux</h1><span id="heure"></span></header>
 <main id="jeux"></main>
-<footer><span><kbd>Croix</kbd>Choisir</span><span><kbd>A</kbd>Jouer</span><span><kbd>Start tenu</kbd>Revenir ici depuis un jeu</span><i>v1.3</i><span id="temoin"></span></footer>
+<footer><span><kbd>Croix</kbd>Choisir</span><span><kbd>A</kbd>Jouer</span><span><kbd>Start tenu</kbd>Revenir ici depuis un jeu</span><i>v1.4</i><span id="temoin"></span></footer>
 <script>
 (function () {
   // Un jeu par ligne : nom, dossier en ligne, image, description, conseil
@@ -127,6 +127,20 @@ footer i{font-style:normal;margin-left:auto;color:var(--entite)}
     temoin();
   }
   requestAnimationFrame(lire);
+  /** Sur téléviseur, une page peut revenir agrandie : elle est alors ramenée à la partie visible de l'écran. */
+  function recadrer() {
+    var v = window.visualViewport, s = document.body.style, agrandie = v && v.scale > 1.02;
+    if (!window.TVBro || !v) return;
+    s.position = agrandie ? 'fixed' : '';
+    s.width = agrandie ? v.width * v.scale + 'px' : '';
+    s.height = agrandie ? v.height * v.scale + 'px' : '';
+    s.left = s.top = agrandie ? '0' : '';
+    s.transformOrigin = '0 0';
+    s.transform = agrandie ? 'translate(' + v.offsetLeft + 'px,' + v.offsetTop + 'px) scale(' + 1 / v.scale + ')' : '';
+  }
+  if (window.visualViewport) ['resize', 'scroll'].forEach(function (n) { visualViewport.addEventListener(n, recadrer); });
+  window.addEventListener('pageshow', recadrer);
+  recadrer();
   function heure() { document.getElementById('heure').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
   heure();
   setInterval(heure, 10000);
