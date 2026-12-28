@@ -1,0 +1,17 @@
+{
+  "name": "Abysses, le flipper",
+  "short_name": "Abysses",
+  "description": "Flipper sous-marin : descends à 11 000 m et réveille la cité d'Ys.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#00205b",
+  "theme_color": "#00205b",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

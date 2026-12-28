@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<!-- Abysses, flipper - v3.8 - 26/12/2026. Physique dans 1_Moteur, plan dans 2_Table, robot dans 3_Robot, écrans et sons dans 4_Affichage, règles dans 7_Regles, visuel dans 8_Dessin, mesures en arrière-plan dans 9_Ouvrier. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Abysses, le flipper</title>
+<meta name="theme-color" content="#00205b">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<style>
+:root{
+  --bandeau:#00205b; --bandeau-clair:#0077c8; --entite:#7cc4fa; --pastille:#163a7a; --pastille-bord:#3d65a8;
+  --accent:#005596; --survol:#e8f1fb;
+  --fond:#e9edf2; --carte:#ffffff; --bordure:#cbd2d9; --texte:#102a43; --texte-clair:#52667a;
+  --rouge:#c62828; --rouge-fond:#fdecea; --vert:#2e7d32; --vert-fond:#e8f5e9;
+  --orange:#a85400; --orange-vif:#e07a00; --orange-fond:#fff4e5;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;background:var(--bandeau);color:var(--texte);font:16px/1.45 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,select{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--bordure);border-radius:8px;background:var(--carte);padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--orange-vif);outline-offset:2px}
+#erreur{display:none;background:var(--rouge);color:#fff;padding:8px 14px;font-size:14px}
+#dmd{position:static;flex:1;min-width:0;max-width:480px;margin:0 auto;border:2px solid #3a2a1a;border-radius:5px;background:#140a06;width:100%;aspect-ratio:150/29;height:auto}
+.lu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+header{display:flex;align-items:center;gap:8px;padding:5px 6px;background:#05060f;color:#fff;flex:none}
+#mission{flex:1;line-height:1.15;overflow:hidden}
+#mission b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mission span{font-size:14px;color:var(--entite)}
+#menu{background:var(--pastille);border-color:var(--pastille-bord);color:#fff;min-height:38px}
+#air{height:8px;background:var(--pastille);flex:none}
+#air i{display:block;height:100%;width:100%;background:var(--entite);transform-origin:left}
+#air.bas i{background:var(--orange-vif)}
+main{flex:1;min-height:0;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+#scene{position:absolute;inset:0;overflow:hidden}
+canvas{position:absolute;inset:0;margin:auto;display:block}
+.compteur{position:absolute;top:4px;font-size:13px;line-height:1.2;color:var(--entite);pointer-events:none;z-index:1}
+.compteur b{display:block;font-size:20px;color:#fff}
+#gauche{left:8px}
+#droite{right:8px;text-align:right}
+#annonce{position:absolute;left:46.5%;top:60%;transform:translate(-50%,-50%);width:min(300px,78%);text-align:center;color:#fff;pointer-events:none;z-index:1;opacity:0;transition:opacity .2s;text-shadow:0 2px 8px var(--bandeau),0 0 3px var(--bandeau)}
+#annonce.vu{opacity:1}
+#annonce b{display:block;font-size:26px;line-height:1.1}
+#annonce span{font-size:16px;line-height:1.3;display:block;margin-top:4px}
+#fete{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;pointer-events:none;color:#fff;padding:0 10px 90px;background:radial-gradient(ellipse at 50% 42%,rgba(10,4,40,.6) 0,rgba(10,4,40,.2) 45%,transparent 74%)}
+#fete.niveau3{justify-content:flex-end;padding-bottom:22%;background:linear-gradient(transparent 48%,rgba(10,4,40,.72) 70%)}
+#feteTitre{font-size:min(12.5vw,76px);line-height:.95;font-weight:900;letter-spacing:-1px;color:#ffd24a;-webkit-text-stroke:2px #7a1c00;paint-order:stroke fill;text-shadow:0 4px 0 #7a1c00,0 0 26px #ff7a00;animation:surgir .55s cubic-bezier(.2,1.7,.4,1) both,battre .5s .6s ease-in-out infinite alternate}
+#feteNom{font-size:22px;font-weight:700;text-shadow:0 2px 8px #000}
+#fetePoints{font-size:42px;line-height:1.1;font-weight:900;text-shadow:0 3px 0 #1a0838,0 0 18px #12c8d8}
+#feteReste{width:150px;height:5px;margin-top:8px;border-radius:3px;background:#fff;opacity:.85;animation:vider 2.6s linear both}
+@keyframes vider{to{transform:scaleX(0)}}
+@keyframes surgir{from{transform:scale(3.4) rotate(-9deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes battre{to{transform:scale(1.07)}}
+#choix{position:absolute;inset:0;z-index:2;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;align-content:center;gap:12px;padding:12px;color:#fff;background:rgba(6,8,40,.72)}
+#choix h2{grid-column:1/-1;margin:0 0 4px;text-align:center;font-size:22px;color:#ffd24a;text-shadow:0 2px 0 #7a1c00}
+.route{display:flex;flex-direction:column;gap:8px;padding:14px 12px;border-radius:14px;background:var(--pastille);border:2px solid var(--entite);max-width:330px;width:100%;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#route0{justify-self:end}
+#route1{border-color:var(--orange-vif)}
+.route b{font-size:21px;line-height:1.15}
+.route span{font-size:15px;line-height:1.35;flex:1}
+.route small{font-size:13px;color:var(--entite);font-weight:700}
+.route .neuve{color:#ffd24a}
+.route i{font-style:normal;font-weight:700;text-align:center;padding:9px 4px;border-radius:24px;background:var(--entite);color:var(--bandeau)}
+#route1 i{background:var(--orange-vif)}
+.vise{outline:4px solid var(--orange-vif);outline-offset:2px}
+#lancer{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);width:170px;min-height:48px;border:0;border-radius:30px;background:var(--orange-vif);color:var(--bandeau);font-size:22px;font-weight:700;z-index:2;overflow:hidden;touch-action:none}
+#lancer i{position:absolute;inset:0;background:#fff;opacity:.55;transform:scaleX(0);transform-origin:left}
+#lancer span{position:relative}
+#affiche{z-index:3;width:100%;height:100%}
+.ecran{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;gap:10px;padding:26px max(20px,calc(50% - 230px)) 14px;color:#fff;overflow:auto;touch-action:pan-y;cursor:default}
+#accueil h1,#accueil h2,#accueil p{text-shadow:0 2px 12px var(--bandeau)}
+#accueil .niveaux{margin-top:auto}
+#fin #retour{background:var(--pastille);border-color:var(--pastille-bord);color:#fff}
+#fin #rejouer{background:var(--orange-vif);border-color:var(--orange-vif);color:var(--bandeau);font-size:20px;min-height:54px}
+#ecole{background:rgba(255,255,255,.14);border-color:var(--entite);color:#fff;font-weight:700}
+#fin{padding-top:14px}
+#finConseil{background:rgba(255,255,255,.12);border-radius:8px;padding:8px 12px}
+#finProgres{display:flex;align-items:flex-end;gap:5px;height:54px}
+#finProgres i{flex:1;max-width:34px;background:var(--entite);border-radius:3px 3px 0 0}
+#finProgres .ici{background:var(--orange-vif)}
+#fin{background:rgba(0,32,91,.72);justify-content:center}
+.lien{background:none;border:0;color:#fff;text-decoration:underline;min-height:40px}
+.ecran h1{font-size:62px;line-height:.95;margin:0;font-weight:900;letter-spacing:-1px}
+.ecran h2{font-size:22px;font-weight:700;margin:0;color:var(--orange-fond)}
+.ecran p{margin:0}
+.ecran small{font-size:14px;color:var(--entite)}
+.niveaux{display:grid;gap:8px}
+.niveaux button{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;padding:9px 16px;background:var(--pastille);border-color:var(--pastille-bord);color:#fff;align-items:center}
+.niveaux button.conseil{background:var(--orange-vif);border-color:var(--orange-vif);color:var(--bandeau)}
+.niveaux b{font-size:20px;line-height:1.2}
+.niveaux span{grid-column:1/-1;font-size:14px}
+.gros{font-size:44px;font-weight:800;line-height:1}
+.profondeur{display:grid;gap:4px;font-size:15px}
+.profondeur div{display:flex;justify-content:space-between;border-bottom:1px solid var(--pastille-bord);padding:3px 0;color:var(--entite)}
+.profondeur .fait{color:#fff;font-weight:700}
+#panneau{position:absolute;left:0;right:0;bottom:0;max-height:90%;max-width:620px;margin:auto;z-index:5;background:var(--fond);overflow:auto;padding:14px;border-radius:14px 14px 0 0;touch-action:pan-y;cursor:default}
+#panneau h2{font-size:19px;margin:0 0 8px}
+#panneau h3{font-size:16px;margin:18px 0 6px}
+#panneau p{margin:0 0 10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.actions button{flex:1 1 40%}
+.plein{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+details{border-top:1px solid var(--bordure);padding:4px 0}
+summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}
+.curseur{display:block;background:var(--carte);border:1px solid var(--bordure);border-radius:8px;padding:8px 12px;margin-bottom:8px}
+.curseur span{display:flex;justify-content:space-between}
+.curseur small,.note{color:var(--texte-clair);font-size:14px}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--accent);touch-action:pan-y}
+select{min-height:44px;border:1px solid var(--bordure);border-radius:8px;background:var(--carte);padding:0 10px;font-size:16px}
+ul{list-style:none;margin:0;padding:0}
+li{background:var(--carte);border:1px solid var(--bordure);border-radius:8px;padding:8px 12px;margin-bottom:6px;font-size:14px}
+li b{display:block;font-size:15px}
+li em{font-style:normal;font-weight:700;color:var(--vert);float:right}
+li em.non{color:var(--rouge)}
+li em.attente{color:var(--texte-clair)}
+#texteReglages{width:100%;font-size:16px}
+#mesures{width:100%;border-collapse:collapse;font-size:13px;background:var(--carte);margin-bottom:10px}
+#mesures th,#mesures td{padding:6px 5px;border-bottom:1px solid var(--bordure);text-align:right}
+#mesures th:first-child{text-align:left;font-weight:400}
+#mesures tr:first-child th{color:var(--accent);font-weight:700;vertical-align:bottom}
+#mesures td:last-child{font-weight:700}
+@media(max-height:620px){.ecran h1{font-size:44px}.ecran{padding-top:14px}#accueil p{font-size:15px}}
+@media(prefers-reduced-motion:reduce){#feteTitre{animation:none}#annonce{transition:none}}
+</style>
+</head>
+<body>
+<div id="erreur" role="alert"></div>
+<header id="entete">
+  <canvas id="dmd" aria-hidden="true"></canvas>
+  <div id="mission" class="lu"><b id="missionNom">Abysses</b><span id="missionBut">Le signal d'Ys</span></div>
+  <button id="menu" aria-expanded="false">Menu</button>
+</header>
+<div id="air" role="img" aria-label="Jauge d'oxygène"><i id="airBarre"></i></div>
+<main id="jeu">
+  <div id="scene"><canvas id="table" aria-label="Table de flipper"></canvas><canvas id="table3d" hidden></canvas></div>
+  <div class="compteur" id="gauche"><b id="fond">Surface</b>profondeur</div>
+  <div class="compteur" id="droite"><b id="bille">1/3</b>bille</div>
+  <div id="annonce" aria-live="polite"><b id="annonceTitre"></b><span id="annonceTexte"></span></div>
+  <div id="fete" hidden><b id="feteTitre"></b><span id="feteNom"></span><strong id="fetePoints"></strong><i id="feteReste"></i></div>
+  <div id="choix" hidden>
+    <h2 id="choixTitre"></h2>
+    <div class="route" id="route0"></div><div class="route" id="route1"></div>
+  </div>
+  <button id="lancer" hidden><i id="force"></i><span>Lancer</span></button>
+  <canvas id="affiche" aria-hidden="true"></canvas>
+  <div class="ecran" id="accueil">
+    <h1>Abysses</h1>
+    <h2>Le signal d'Ys</h2>
+    <p>La cloche d'Ys, la cité engloutie, sonne de nouveau. Descends à 11 000 m, passe le kraken, réveille la ville.</p>
+    <div class="niveaux" id="niveaux"></div>
+<button id="ecole">École de plongée : apprendre à viser</button>
+    <button class="lien" id="ouvrirCarnet"></button>
+    <button class="lien" id="ouvrirMesures">Mesures et robot testeur</button>
+  </div>
+  <div class="ecran" id="fin" hidden>
+    <h2 id="finTitre"></h2>
+    <div class="gros" id="finScore"></div>
+    <p id="finRecord"></p>
+    <p id="finConseil"></p>
+    <div id="finProgres" role="img" aria-label="Tes derniers scores"></div>
+    <p id="finAide"></p>
+    <div class="profondeur" id="finMissions"></div>
+    <button class="plein" id="rejouer">Rejouer</button>
+    <button id="retour">Changer de difficulté</button>
+  </div>
+  <aside id="panneau" hidden>
+    <h2>Pause</h2>
+    <div class="actions">
+      <button class="plein" id="reprendre">Reprendre</button>
+      <button id="leconSuivante" hidden>Leçon suivante</button>
+      <button id="son">Son : oui</button>
+      <button id="vue">Vue : relief</button>
+      <button id="quitter">Quitter la partie</button>
+    </div>
+    <label class="curseur"><span>Aide</span><select id="aide" style="width:100%"><option value="">Automatique</option><option value="0">Sans aide</option><option value="1">Légère</option><option value="2">Moyenne</option><option value="3">Forte</option></select><small>Ralentit le jeu, pardonne plus et sauve davantage. S'applique à la prochaine partie.</small></label>
+    <details open><summary>Comment jouer</summary>
+      <p>Entre deux missions, choisis ta route avec le bouton gauche ou droit. La flèche qui clignote montre quoi viser. La barre sous le titre est ton oxygène.</p>
+      <p><b>Lancement :</b> appui bref, la bille part à fond. Appui long, tu doses la force pour viser le couloir allumé (+5 000).</p>
+      <p><b>Combo :</b> enchaîne rampes, orbites et porte en moins de 5 secondes, jusqu'à x5.</p>
+      <p><b>Secouer :</b> fais un grand geste vif vers le haut. En Abysses, au sixième coup en 5 secondes, c'est le tilt : les batteurs sont coupés jusqu'à la prochaine bille.</p>
+      <p><b>Épave :</b> quand la bille y tombe, choisis ton trésor avec les batteurs.</p>
+      <p><b>Triton :</b> pendant la mission de la porte, il attrape la bille venue de l'orbite gauche. Appuie à droite quand sa visée est verte.</p>
+      <p><b>Geysers :</b> lampes allumées sur les côtés, ils renvoient en jeu une bille perdue par là. Recharge : les trois couloirs du haut, ou six perles.</p>
+      <p><b>Perles :</b> les coquillages des deux bords. Six perles font un collier (+25 000).</p>
+      <p><b>Tir chargé :</b> une bille qui redescend par un couloir de retour double ton prochain grand tir, pendant 8 secondes.</p>
+      <p><b>Naufrage :</b> trois passages dans l'épave lancent une multibille.</p>
+      <p><b>Défi éclair :</b> abats les trois cibles du centre, puis réussis vite le tir demandé.</p>
+      <p class="note">Clavier : flèches gauche et droite, Espace pour lancer, flèche haut pour secouer, P pour la pause.</p>
+      <p class="note">Manette : gâchettes gauche et droite pour les batteurs, A pour lancer (garde appuyé pour doser), Y pour secouer, Start pour la pause. Dans les menus : croix, puis A.</p>
+    </details>
+    <details id="blocCarnet"><summary>Carnet de plongée</summary>
+      <p class="note">Trois missions par étape. Le jeu te propose d'abord celles que tu n'as pas encore réussies.</p>
+      <div id="carnet"></div>
+    </details>
+    <details><summary>Réglages de la table</summary>
+      <p class="note">Ils s'appliquent à cette difficulté, tout de suite.</p>
+      <div id="curseurs"></div>
+      <div class="actions"><button id="origine">Réglages d'origine</button><button id="copier">Copier mes réglages</button></div>
+      <textarea id="texteReglages" rows="4" readonly hidden></textarea>
+    </details>
+    <details id="blocRobot"><summary>Mesures et robot testeur</summary>
+      <p class="note">Le robot joue des parties entières avec le même moteur que toi. Compare, change un réglage, mesure à nouveau.</p>
+      <div class="actions">
+        <select id="mesureNiveau" aria-label="Difficulté mesurée"><option value="mousse">Mousse</option><option value="plongeur" selected>Plongeur</option><option value="abysses">Abysses</option></select>
+        <select id="niveau" aria-label="Niveau du robot"><option value="novice" selected>Robot novice</option><option value="debutant">Robot débutant</option><option value="moyen">Robot moyen</option><option value="expert">Robot expert</option></select>
+        <button class="plein" id="mesurer">Mesurer mes réglages</button>
+        <button id="copierMesures">Copier les mesures</button>
+        <button id="demo">Regarder le robot jouer</button>
+        <button id="effacer">Effacer mes parties</button>
+      </div>
+      <table id="mesures"></table>
+      <p id="appareil"></p>
+      <p class="note" id="commandes" style="white-space:pre-line"></p>
+      <h3>Contrôles de cette version</h3>
+      <ul id="controles"></ul>
+    </details>
+    <p class="note">Abysses v3.8</p>
+  </aside>
+</main>
+<script src="1_Moteur_v3.8.js"></script>
+<script src="2_Table_v3.8.js"></script>
+<script src="7_Regles_v3.8.js"></script>
+<script src="3_Robot_v3.8.js"></script>
+<script src="6_Mesures_v3.8.js"></script>
+<script src="8_Dessin_v3.8.js"></script>
+<script src="three-0.160.0.min.js"></script>
+<script src="10_Dessin3D_v3.8.js"></script>
+<script src="4_Affichage_v3.8.js"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+</script>
+</body>
+</html>
