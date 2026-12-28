@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v2.0 - 28/12/2026
+  Mes jeux - v2.1 - 28/12/2026
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : suivre AJOUTER_UN_JEU.md, dans ce dossier.
 -->
@@ -67,6 +67,9 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   <h3>Journal des jeux</h3>
   <p>Les 6 dernières parties de chaque jeu, gardées sur cet appareil seulement.</p>
   <div class="large"><table id="journal"></table></div>
+  <h3>Regarder le robot jouer</h3>
+  <div id="robots"></div>
+  <p>Il ne change rien aux sauvegardes. Une touche ou un appui l'arrête.</p>
   <h3>État</h3>
   <p id="details"></p>
 </section>
@@ -80,10 +83,11 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
     { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'orbite-zero.jpg', texte: 'Pilote ton vaisseau !' },
     { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Joue au flipper sous la mer !' }
   ];
-  var VERSION = 'v2.0', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
+  var VERSION = 'v2.1', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
   function $(id) { return document.getElementById(id); }
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { memoire.sansSession = true; }
+  try { sessionStorage.removeItem('mj-robot'); } catch (e) { memoire.sansSession = true; }
 
   JEUX.forEach(function (j, i) {
     var a = document.createElement('a');
@@ -105,6 +109,16 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
       setTimeout(arriver, 9000);
     });
     $('jeux').appendChild(a);
+    var r = document.createElement('button');
+    r.type = 'button';
+    r.textContent = j.nom;
+    r.addEventListener('click', function () {
+      try { sessionStorage.setItem('mj-robot', 'oui'); } catch (x) { return; }
+      parti = true;
+      $('depart').hidden = false;
+      location.href = j.lien;
+    });
+    $('robots').appendChild(r);
   });
   var cartes = [].slice.call($('jeux').children);
   function rang() { return Math.max(0, cartes.indexOf(document.activeElement)); }
@@ -128,7 +142,7 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   function duree(s) { return s < 60 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min ' + ('0' + Math.round(s % 60)).slice(-2); }
   function parties() {
     var j = lireJournal(), l = [];
-    Object.keys(j).forEach(function (k) { j[k].parties.forEach(function (p) { l.push({ nom: j[k].nom || k, p: p }); }); });
+    Object.keys(j).forEach(function (k) { j[k].parties.forEach(function (p) { l.push({ nom: (j[k].nom || k) + (p.robot ? ' (robot)' : ''), p: p }); }); });
     return l.sort(function (a, b) { return b.p.date - a.p.date; });
   }
   function resume(x) {
@@ -168,7 +182,7 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
     var l = parties();
     return 'Mes jeux ' + VERSION + ', ' + new Date().toLocaleString('fr-FR') + '\n' + navigator.userAgent.slice(0, 160) + (window.TVBro ? ' TV Bro' : '') + '\n' + l.map(function (x) {
       var p = x.p, r = resume(x);
-      return '\n' + r[0] + ', ' + r[1] + '\n' + TITRES.slice(2, 7).map(function (n, i) { return n + ' ' + r[i + 2]; }).join(', ') + '\nÉcran ' + p.ecran + ', écran commun ouvert ' + p.menus + ' fois, manette perdue ' + p.coupures + ' fois\nManettes : ' + (p.manettes.map(function (m) { return m.slice(0, 50); }).join(' / ') || 'aucune') + (p.erreurs.length ? '\nErreurs : ' + p.erreurs.join(' / ') : '');
+      return '\n' + r[0] + ', ' + r[1] + '\n' + TITRES.slice(2, 7).map(function (n, i) { return n + ' ' + r[i + 2]; }).join(', ') + '\nÉcran ' + p.ecran + ', écran commun ouvert ' + p.menus + ' fois, manette perdue ' + p.coupures + ' fois\nManettes : ' + (p.manettes.map(function (m) { return m.slice(0, 50); }).join(' / ') || 'aucune') + (p.resultats && p.resultats.length ? '\nRésultats : ' + p.resultats.join(' / ') : '') + (p.erreurs.length ? '\nErreurs : ' + p.erreurs.join(' / ') : '');
     }).join('\n');
   }
   $('ouvrirParents').addEventListener('click', ouvrirParents);
@@ -203,8 +217,9 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
       return;
     }
     var l = boutonsParents(), i = l.indexOf(document.activeElement);
-    if (vertical) $('parents').scrollBy(0, sens * innerHeight * 0.4);
-    else l[(i + sens + l.length) % l.length].focus();
+    i = (i + sens + l.length) % l.length;
+    l[i].focus({ preventScroll: true });
+    l[i].scrollIntoView({ block: 'center' });
   }
   document.addEventListener('keydown', function (e) {
     var f = { ArrowLeft: [-1, false], ArrowRight: [1, false], ArrowUp: [-1, true], ArrowDown: [1, true] }[e.key];

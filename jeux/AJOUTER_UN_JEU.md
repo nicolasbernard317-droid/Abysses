@@ -32,3 +32,7 @@ Pour des enfants : mêmes touches partout, rien à garder appuyé, jamais de sor
 ## Journal
 
 `manette.js` note pour chaque partie la durée, la fluidité, le délai de la manette et les erreurs. Lecture : « Mes jeux », « Parents » (touche Y), puis « Envoyer le journal à mon téléphone ».
+
+## Robot
+
+`robot.js` joue aux jeux, depuis « Parents », « Regarder le robot jouer ». Pour un nouveau jeu : y ajouter un pilote, qui reçoit `MesJeux.manetteVirtuelle({...})` pour appuyer sur les touches et `MesJeux.noter('...')` pour écrire ses résultats dans le journal. Les sauvegardes sont en lecture seule pendant qu'il joue.
