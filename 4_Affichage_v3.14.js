@@ -1,5 +1,5 @@
 /**
- * 4_Affichage - v3.13 - 26/12/2026
+ * 4_Affichage - v3.14 - 28/12/2026
  * Écrans, sons, commandes et mesures. Ne modifie ni la physique ni les règles.
  */
 (function () {
@@ -9,29 +9,51 @@
     $('erreur').style.display = 'block';
     $('erreur').textContent = 'Erreur : ' + message;
   };
-  F.versions.affichage = '3.13';
+  F.versions.affichage = '3.14';
   Object.keys(F.versions).forEach(function (f) {
-    if (F.versions[f] !== '3.13') throw new Error('fichier non à jour, ' + f);
+    if (F.versions[f] !== '3.14') throw new Error('fichier non à jour, ' + f);
   });
-  var CLE = 'flipper-abysses-2';
-  var etat = { son: true, records: {}, reglages: {}, parties: {}, aides: {}, aideFixe: {}, vue: '3d', carnet: {} };
-  try {
-    var garde = JSON.parse(localStorage.getItem(CLE));
-    if (garde) etat = { son: garde.son !== false, records: garde.records || {}, reglages: garde.reglages || {}, parties: garde.parties || {}, aides: garde.aides || {}, aideFixe: garde.aideFixe || {}, vue: garde.vue || '3d', derniere: garde.derniere, appareil: garde.appareil, qualite: garde.qualite, carnet: garde.carnet || {} };
-  } catch (e) { etat.records = {}; }
+  // Réglages et mesures de l'appareil dans CLE ; progression de chaque joueur dans CLE_JOUEURS
+  var CLE = 'flipper-abysses-2', CLE_JOUEURS = 'abysses:sauvegardes', M = window.MesJeux;
+  var etat = { son: true, reglages: {}, parties: {}, vue: '3d' }, joueurs = { jeu: 'abysses', version: 2, emplacements: {} }, moi, ecrit = '';
+  function lireFichier(cle) {
+    try { return JSON.parse(localStorage.getItem(cle)); } catch (e) { return null; }
+  }
+  var garde = lireFichier(CLE), gardes = lireFichier(CLE_JOUEURS);
+  if (garde) etat = { son: garde.son !== false, reglages: garde.reglages || {}, parties: garde.parties || {}, vue: garde.vue || '3d', appareil: garde.appareil, qualite: garde.qualite, anciens: garde.anciens };
+  if (gardes && gardes.emplacements) joueurs = gardes;
+  // Avant la v3.14, une seule progression pour tout le monde : elle attend d'être donnée à un joueur
+  if (garde && garde.records) {
+    if (Object.keys(garde.records).length || Object.keys(garde.carnet || {}).length) etat.anciens = { records: garde.records, carnet: garde.carnet || {}, aides: garde.aides || {}, aideFixe: garde.aideFixe || {}, derniere: garde.derniere, parties: etat.parties };
+    etat.parties = {};
+  }
+  /** Prend la progression d'un joueur, créée vide à sa première visite. */
+  function prendre(id, nom) {
+    moi = joueurs.emplacements[id] = joueurs.emplacements[id] || { id: id, nom: nom, records: {}, carnet: {}, aides: {}, aideFixe: {}, modifie: '' };
+    ecrit = JSON.stringify(moi);
+  }
+  function mesParties() { return etat.parties[moi.id] = etat.parties[moi.id] || {}; }
   function garder() {
+    if (JSON.stringify(moi) !== ecrit) {
+      moi.modifie = new Date().toISOString();
+      ecrit = JSON.stringify(moi);
+      try { localStorage.setItem(CLE_JOUEURS, JSON.stringify(joueurs)); } catch (e) { etat.pleine = true; }
+    }
     try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) { return; }
   }
+  var habituel = M.dernierJoueur(), connu = M.JOUEURS.filter(function (j) { return j.id === habituel.id; })[0];
+  if (connu || !habituel.id) prendre((connu || M.JOUEURS[0]).id, (connu || M.JOUEURS[0]).nom);
+  else prendre(habituel.id, habituel.invite);
   function nombre(v) { return v.toLocaleString('fr-FR', { maximumFractionDigits: 2 }); }
   // ecran : accueil, jeu, demo, fin
   var ecran = 'accueil', partie, jeu, robot = null, pause = false, traces = [], touches = {}, secousse = 0, finAttente = 0;
   function reglagesDe(cle) { return Object.assign({}, F.REGLAGES[F.DIFFICULTES[cle].style], etat.reglages[cle]); }
   function aideDe(cle) {
-    var f = etat.aideFixe[cle];
-    return f !== undefined && f !== null ? f : etat.aides[cle] !== undefined ? etat.aides[cle] : F.DIFFICULTES[cle].aide;
+    var f = moi.aideFixe[cle];
+    return f !== undefined && f !== null ? f : moi.aides[cle] !== undefined ? moi.aides[cle] : F.DIFFICULTES[cle].aide;
   }
   function demarrer(cle, vue, ecole) {
-    partie = F.creerPartie(cle, null, { aide: ecole ? 3 : aideDe(cle), reglages: reglagesDe(cle), ecole: ecole, carnet: etat.carnet, interactif: vue === 'jeu' });
+    partie = F.creerPartie(cle, null, { aide: ecole ? 3 : aideDe(cle), reglages: reglagesDe(cle), ecole: ecole, carnet: moi.carnet, interactif: vue === 'jeu' });
     jeu = partie.jeu;
     robot = vue === 'demo' ? F.creerRobot(jeu, $('niveau').value, Math.random) : null;
     ecran = vue;
@@ -52,26 +74,77 @@
       partie.annonces.length = 0;
       dessinerNiveaux();
       dessinerCarnet();
+      $('joueur').textContent = moi.nom + ' joue. Changer de joueur';
       $('annonce').classList.remove('vu');
     }
   }
   /** Carnet de plongée : missions déjà réussies, toutes parties confondues. */
   function dessinerCarnet() {
-    var faites = F.TOUTES.filter(function (m) { return etat.carnet[m.id]; }).length;
+    var faites = F.TOUTES.filter(function (m) { return moi.carnet[m.id]; }).length;
     $('ouvrirCarnet').textContent = 'Carnet de plongée : ' + faites + ' missions sur ' + F.TOUTES.length;
     $('carnet').innerHTML = F.MISSIONS.map(function (e, i) {
       return '<h3>' + (i + 1) + '. ' + e.etape + '</h3><ul>' + e.variantes.map(function (m) {
-        var n = etat.carnet[m.id];
+        var n = moi.carnet[m.id];
         return '<li><em class="' + (n ? '' : 'attente') + '">' + (n ? 'Réussie ' + n + ' fois' : 'À découvrir') + '</em><b>' + m.nom + '</b>' + m.recit + '</li>';
       }).join('') + '</ul>';
     }).join('');
   }
   function dessinerNiveaux() {
     $('niveaux').innerHTML = Object.keys(F.DIFFICULTES).map(function (k) {
-      var d = F.DIFFICULTES[k], r = etat.records[k];
+      var d = F.DIFFICULTES[k], r = moi.records[k];
       return '<button data-niveau="' + k + '"' + (k === 'plongeur' ? ' class="conseil"' : '') + '><b>' + d.nom + '</b>' + (r ? '<small style="color:inherit">Record ' + nombre(r) + '</small>' : '') + '<span>' + d.resume + '</span></button>';
     }).join('');
   }
+  function meilleur(p) {
+    var r = p ? Object.keys(p.records).map(function (k) { return p.records[k]; }) : [];
+    return r.length ? 'Record ' + nombre(Math.max.apply(null, r)) : 'Nouvelle partie';
+  }
+  /** « Qui joue ? » : un invité tape son prénom, et retrouve sa progression s'il est déjà venu. */
+  function choisirJoueur() {
+    var dernier = M.dernierJoueur(), invite = dernier.invite ? joueurs.emplacements[M.idJoueur(dernier.invite)] : null;
+    var choix = M.JOUEURS.map(function (j) { return { nom: j.nom, detail: meilleur(joueurs.emplacements[j.id]) }; }).concat({ nom: 'Invité', detail: dernier.invite ? dernier.invite + ', ' + meilleur(invite).toLowerCase() : 'Tape ton prénom' });
+    var rang = M.JOUEURS.map(function (j) { return j.id; }).indexOf(moi.id);
+    function jouer(id, nom) {
+      prendre(id, nom);
+      M.retenirJoueur(id, moi.nom);
+      demarrer('plongeur', 'accueil');
+      // Une seule touche suffit ensuite pour rejouer comme la dernière fois
+      var habituelle = document.querySelector('[data-niveau="' + (moi.derniere || 'plongeur') + '"]');
+      habituelle.focus();
+      habituelle.classList.add('vise');
+    }
+    return M.demander({ titre: 'Qui joue ?', choix: choix, colonnes: window.innerWidth > window.innerHeight ? 5 : 1, choisi: rang < 0 ? 4 : rang }).then(function (i) {
+      if (i < 0) return null;
+      if (i < 4) return jouer(M.JOUEURS[i].id, M.JOUEURS[i].nom);
+      return M.nommer({ initial: dernier.invite }).then(function (nom) {
+        var id = nom && M.idJoueur(nom), famille = M.JOUEURS.filter(function (j) { return j.id === id; })[0];
+        if (!nom) return choisirJoueur();
+        return jouer(id, famille ? famille.nom : nom);
+      });
+    });
+  }
+  /** Progression d'avant les joueurs : on demande une fois à qui elle est. */
+  function donnerAnciens() {
+    var a = etat.anciens, libres = M.JOUEURS.filter(function (j) { return !joueurs.emplacements[j.id] || !joueurs.emplacements[j.id].modifie; });
+    if (!a) return Promise.resolve();
+    function donner(id, nom) {
+      prendre(id, nom);
+      ['records', 'carnet', 'aides', 'aideFixe', 'derniere'].forEach(function (k) { if (a[k]) moi[k] = a[k]; });
+      etat.parties[id] = a.parties;
+      delete etat.anciens;
+      M.retenirJoueur(id, nom);
+      garder();
+    }
+    return M.demander({ titre: 'À qui est cette partie ?', texte: meilleur(a) + ', ' + Object.keys(a.carnet).length + ' missions réussies.', choix: libres.map(function (j) { return j.nom; }).concat('À un invité', 'Plus tard'), colonnes: 2, choisi: libres.length + 1 }).then(function (i) {
+      if (libres[i]) donner(libres[i].id, libres[i].nom);
+      if (i !== libres.length) return null;
+      return M.nommer().then(function (nom) {
+        var id = nom && M.idJoueur(nom);
+        if (nom && !(joueurs.emplacements[id] && joueurs.emplacements[id].modifie)) donner(id, nom);
+      });
+    });
+  }
+  $('joueur').addEventListener('click', choisirJoueur);
   $('niveaux').addEventListener('click', function (e) {
     var b = e.target.closest('[data-niveau]');
     if (!b) return;
@@ -105,26 +178,26 @@
     return 'Conseil : enchaîne deux grands tirs en moins de 5 secondes, le combo rapporte beaucoup plus.';
   }
   /** Parties du joueur avec les règles actuelles ; les plus anciennes restent gardées à part. */
-  function mesPartiesDe(cle) { return (etat.parties[cle] || []).filter(function (x) { return /^3/.test(x.version || ''); }); }
+  function mesPartiesDe(cle) { return (mesParties()[cle] || []).filter(function (x) { return /^3/.test(x.version || ''); }); }
   /** Enregistre la partie une seule fois, même quittée en route, dès qu'une bille a été jouée. */
   function enregistrer(finie) {
     if (ecran === 'demo' || ecran === 'accueil' || partie.ecole || partie.enregistree || !partie.mesures.billes.length) return;
     partie.enregistree = true;
-    var liste = etat.parties[partie.cle] = etat.parties[partie.cle] || [];
-    liste.push({ version: '3.13', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
+    var liste = mesParties()[partie.cle] = mesParties()[partie.cle] || [];
+    liste.push({ version: '3.14', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
     if (liste.length > 30) liste.shift();
-    etat.derniere = partie.cle;
-    if (partie.score > (etat.records[partie.cle] || 0)) etat.records[partie.cle] = partie.score;
+    moi.derniere = partie.cle;
+    if (partie.score > (moi.records[partie.cle] || 0)) moi.records[partie.cle] = partie.score;
     garder();
   }
   function terminer() {
     ecran = 'fin';
-    var ancien = etat.records[partie.cle] || 0, m = partie.missionMax;
-    if (partie.score > ancien) etat.records[partie.cle] = partie.score;
+    var ancien = moi.records[partie.cle] || 0, m = partie.missionMax;
+    if (partie.score > ancien) moi.records[partie.cle] = partie.score;
     enregistrer(true);
     var liste = mesPartiesDe(partie.cle);
-    var avantAide = partie.cran, apres = F.ajusterAide(partie.cle, avantAide, partie), fixe = etat.aideFixe[partie.cle];
-    if (fixe === undefined || fixe === null) etat.aides[partie.cle] = apres;
+    var avantAide = partie.cran, apres = F.ajusterAide(partie.cle, avantAide, partie), fixe = moi.aideFixe[partie.cle];
+    if (fixe === undefined || fixe === null) moi.aides[partie.cle] = apres;
     $('finConseil').textContent = conseil(partie.mesures);
     $('finAide').textContent = fixe !== undefined && fixe !== null ? 'Aide fixée sur : ' + F.AIDES[fixe].nom + '.' : apres < avantAide ? 'Tu progresses : l\'aide passe de ' + F.AIDES[avantAide].nom + ' à ' + F.AIDES[apres].nom + '.' : apres > avantAide ? 'On remet un peu d\'aide : ' + F.AIDES[apres].nom + '.' : 'Aide : ' + F.AIDES[apres].nom + '.';
     var maxi = Math.max.apply(null, liste.map(function (x) { return x.score; }).concat(1)), recents = liste.slice(-10);
@@ -492,7 +565,7 @@
       $('mesureNiveau').value = partie.cle;
       $('leconSuivante').hidden = !partie.ecole;
       $('aide').options[0].textContent = 'Automatique (en ce moment : ' + F.AIDES[partie.cran].nom.toLowerCase() + ')';
-      $('aide').value = etat.aideFixe[partie.cle] === undefined || etat.aideFixe[partie.cle] === null ? '' : etat.aideFixe[partie.cle];
+      $('aide').value = moi.aideFixe[partie.cle] === undefined || moi.aideFixe[partie.cle] === null ? '' : moi.aideFixe[partie.cle];
       dessinerReglages();
       dessinerMesures();
       dessinerCarnet();
@@ -544,7 +617,7 @@
   $('demo').addEventListener('click', function () { demarrer($('mesureNiveau').value, 'demo'); });
   $('mesJeux').addEventListener('click', function () { window.close(); });
   $('ouvrirMesures').addEventListener('click', function () {
-    if (etat.derniere) $('mesureNiveau').value = etat.derniere;
+    if (moi.derniere) $('mesureNiveau').value = moi.derniere;
     dessinerReglages();
     dessinerMesures();
     $('panneau').hidden = false;
@@ -599,7 +672,7 @@
       bouton.textContent = 'Mesurer mes réglages';
       return;
     }
-    try { ouvrier = new Worker('9_Ouvrier_v3.13.js'); } catch (e) {
+    try { ouvrier = new Worker('9_Ouvrier_v3.14.js'); } catch (e) {
       bouton.textContent = 'Mesure impossible ici';
       return;
     }
@@ -644,7 +717,7 @@
   }
   function texteReglages(cle) {
     var r = reglagesDe(cle);
-    return 'Abysses v3.13, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
+    return 'Abysses v3.14, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
   }
   $('copier').addEventListener('click', function () { copier(this, texteReglages(partie.cle)); });
   $('copierMesures').addEventListener('click', function () {
@@ -675,7 +748,7 @@
       this.textContent = 'Effacer pour de bon ?';
       return;
     }
-    delete etat.parties[cle];
+    delete mesParties()[cle];
     this.dataset.sur = '';
     this.textContent = 'Effacer mes parties';
     garder();
@@ -762,7 +835,7 @@
     $('choixTitre').textContent = 'Étape ' + (q.etape + 1) + ' : ' + e.etape + '. Choisis ta route';
     q.choix.forEach(function (v, i) {
       var m = e.variantes[v];
-      $('route' + i).innerHTML = (etat.carnet[m.id] ? '<small>Réussie ' + etat.carnet[m.id] + ' fois</small>' : '<small class="neuve">Nouvelle</small>') + '<b>' + m.nom + '</b><span>' + m.recit + '</span><i>' + (i ? 'Bouton droit' : 'Bouton gauche') + '</i>';
+      $('route' + i).innerHTML = (moi.carnet[m.id] ? '<small>Réussie ' + moi.carnet[m.id] + ' fois</small>' : '<small class="neuve">Nouvelle</small>') + '<b>' + m.nom + '</b><span>' + m.recit + '</span><i>' + (i ? 'Bouton droit' : 'Bouton gauche') + '</i>';
     });
     $('choix').hidden = false;
     touches = {};
@@ -781,7 +854,7 @@
     partie.annonces.forEach(function (a) {
       if (a.type === 'reussite') {
         if (ecran === 'jeu') {
-          etat.carnet[a.id] = (etat.carnet[a.id] || 0) + 1;
+          moi.carnet[a.id] = (moi.carnet[a.id] || 0) + 1;
           garder();
         }
         feter(a.mission === 3 || a.mission === 5 ? 3 : 2, a);
@@ -1015,10 +1088,13 @@
     garder();
   });
   $('aide').addEventListener('change', function () {
-    etat.aideFixe[partie.cle] = this.value === '' ? null : +this.value;
+    moi.aideFixe[partie.cle] = this.value === '' ? null : +this.value;
     garder();
   });
   F.vue = function () { return partie; };
   F.rendu = function () { return dessin.qualite ? dessin.qualite() : null; };
   requestAnimationFrame(image);
+  var avecRobot = false;
+  try { avecRobot = sessionStorage.getItem('mj-robot') === 'oui'; } catch (e) { avecRobot = false; }
+  if (!avecRobot) donnerAnciens().then(choisirJoueur);
 })();

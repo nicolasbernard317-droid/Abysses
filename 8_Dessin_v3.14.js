@@ -1,10 +1,10 @@
 /**
- * 8_Dessin - v3.13 - 26/12/2026
+ * 8_Dessin - v3.14 - 28/12/2026
  * Tout ce qui se voit : table, kraken, cité d'Ys, effets, affiche d'accueil. Lit la partie, ne la modifie jamais.
  */
 (function () {
   var F = window.Flipper;
-  F.versions.dessin = '3.13';
+  F.versions.dessin = '3.14';
   var css = getComputedStyle(document.documentElement);
   function teinte(nom) { return css.getPropertyValue('--' + nom).trim(); }
   var C = {

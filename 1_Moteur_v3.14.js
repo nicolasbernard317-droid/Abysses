@@ -1,12 +1,12 @@
 /**
- * 1_Moteur - v3.13 - 26/12/2026
+ * 1_Moteur - v3.14 - 28/12/2026
  * Moteur physique du flipper : bille, murs, batteurs, bumpers, rampe. Aucun affichage.
  * Unités : 1 unité = 1 mm environ, secondes, y vers le bas.
  */
 (function (racine) {
   var F = racine.Flipper = racine.Flipper || {};
   F.versions = F.versions || {};
-  F.versions.moteur = '3.13';
+  F.versions.moteur = '3.14';
   F.PAS = 1 / 1000;
   F.VITESSE_MAX = 4500;
   F.MATIERES = {

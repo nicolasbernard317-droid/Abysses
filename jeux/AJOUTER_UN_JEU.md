@@ -33,6 +33,21 @@ Pour des enfants : mêmes touches partout, rien à garder appuyé, jamais de sor
 
 `manette.js` note pour chaque partie la durée, la fluidité, le délai de la manette et les erreurs. Lecture : « Mes jeux », « Parents » (touche Y), puis « Envoyer le journal à mon téléphone ».
 
+## Joueurs et parties
+
+Les joueurs sont les mêmes partout : Maé, Lenny, Tiphanie, Nicolas, et un invité qui tape son prénom. `manette.js` fournit les écrans :
+
+- `MesJeux.JOUEURS`, `MesJeux.dernierJoueur()`, `MesJeux.retenirJoueur(id, prenom)`, `MesJeux.idJoueur(prenom)`
+- `MesJeux.demander({ titre, texte, choix, colonnes, choisi })` : une question, réponse par une promesse
+- `MesJeux.nommer({ titre, initial, bouton, refus })` : un nom tapé à la manette, au clavier ou au doigt
+- `MesJeux.choisirPartie({ joueur, prenom, parties })` : reprendre une partie, ou en créer une nouvelle avec un nom
+
+Sauvegarde attendue : `{ version: 2, emplacements: { "lenny": { modifie, nom, partie, … }, "lenny~partie-2": { … } } }`. `modifie` est une date ISO, vide pour une place libre.
+
+## Partie commune entre appareils
+
+`synchro.js` échange les sauvegardes et le journal avec le classeur Google « Mes jeux - parties de la famille » (script : `service/1_Partage_v1.gs`). Le code famille n'est écrit dans aucune page. Pour partager un nouveau jeu : l'ajouter à `JEUX` dans `synchro.js` avec `actif: true`, ajouter `commun: true` dans `JEUX` de `index.html`, et son nom dans `JEUX` du script, à remettre en ligne.
+
 ## Robot
 
 `robot.js` joue aux jeux, depuis « Parents », « Regarder le robot jouer ». Pour un nouveau jeu : y ajouter un pilote, qui reçoit `MesJeux.manetteVirtuelle({...})` pour appuyer sur les touches et `MesJeux.noter('...')` pour écrire ses résultats dans le journal. Les sauvegardes sont en lecture seule pendant qu'il joue.

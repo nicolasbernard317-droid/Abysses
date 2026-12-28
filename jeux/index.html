@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v2.2 - 28/12/2026
+  Mes jeux - v2.3 - 28/12/2026
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : suivre AJOUTER_UN_JEU.md, dans ce dossier.
 -->
@@ -24,7 +24,7 @@ body{display:flex;flex-direction:column;min-height:100%;color:#fff;background:va
 header{display:flex;align-items:center;gap:16px;padding:clamp(16px,3.4vh,40px) clamp(16px,4vw,72px) 0}
 h1{margin:0;font-size:clamp(28px,4.4vw,64px);line-height:1.1;letter-spacing:-.5px}
 #ouvrirParents{margin-left:auto;min-height:44px;padding:8px 18px;border:1px solid var(--pastille-bord);border-radius:30px;color:#fff;background:var(--pastille);font-family:inherit;font-weight:600;font-size:clamp(16px,1.3vw,22px);cursor:pointer}
-main{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));align-content:center;gap:clamp(18px,2.6vw,44px);padding:clamp(18px,3vh,40px) clamp(16px,4vw,72px)}
+main{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-content:center;gap:clamp(18px,2.6vw,44px);padding:clamp(18px,3vh,40px) clamp(16px,4vw,72px)}
 .jeu{display:flex;flex-direction:column;color:#fff;text-decoration:none;background:var(--bandeau);border-radius:18px;outline:3px solid var(--pastille-bord);transition:transform .16s;overflow:hidden;-webkit-tap-highlight-color:transparent}
 .jeu img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
 .jeu div{padding:clamp(12px,1.4vw,24px);display:flex;flex-direction:column;gap:6px}
@@ -43,9 +43,36 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
 #parents th,#parents td{padding:8px 10px;border-bottom:1px solid var(--bordure);text-align:left;font-variant-numeric:tabular-nums}
 #parents button{min-height:48px;margin:0 8px 8px 0;padding:8px 20px;border:1px solid var(--accent);border-radius:8px;color:var(--accent);background:var(--carte);font-family:inherit;font-weight:700;font-size:1em;cursor:pointer}
 #parents button:focus{outline:5px solid var(--orange-vif);outline-offset:2px}
+#relier{position:fixed;inset:0;z-index:7;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(10px,2.2vmin,22px);padding:16px;color:var(--texte);background:var(--fond);text-align:center;font-size:clamp(16px,2.6vmin,26px)}
+#relier h2,#relier p{margin:0}
+#relier h2{font-size:clamp(24px,4.6vmin,48px)}
+#affichage{font-size:clamp(34px,7vmin,72px);font-weight:700;letter-spacing:.12em;color:var(--accent);font-variant-numeric:tabular-nums;min-height:1.2em}
+#touches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.6vmin,16px);width:min(92vw,max(320px,66vmin))}
+#touches.noms{grid-template-columns:repeat(2,minmax(0,1fr));width:min(92vw,max(340px,90vmin))}
+#relier button{min-height:clamp(52px,10vmin,96px);padding:6px 10px;border:2px solid var(--bordure);border-radius:12px;color:var(--texte);background:var(--carte);font:700 clamp(20px,4vmin,40px) "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
+#relier button:focus{outline:6px solid var(--orange-vif);outline-offset:2px}
 #code{text-align:center}
 #code canvas{width:min(66vh,92vw);image-rendering:pixelated;border-radius:8px}
 .large{overflow-x:auto}
+/* Téléphone debout : une ligne par jeu, tout tient sur l'écran */
+@media(orientation:portrait) and (max-width:700px){
+main{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px 16px}
+.jeu{flex-direction:row;align-items:stretch;border-radius:14px}
+.jeu img{width:44%;height:clamp(84px,calc((100dvh - 150px)/3 - 14px),150px);aspect-ratio:auto}
+.jeu div{flex:1;justify-content:center;min-width:0;padding:8px 14px}
+.jeu:focus{transform:none;outline-width:5px}
+}
+/* Téléphone couché : trois colonnes basses */
+@media(orientation:landscape) and (max-height:480px){
+header{padding:10px 18px 0}
+main{gap:14px;padding:10px 18px}
+.jeu img{height:calc(100dvh - 190px);aspect-ratio:auto}
+.jeu div{padding:8px 12px;gap:2px}
+}
+@media(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:480px){
+footer{padding-bottom:10px}
+footer span:not(#etat){display:none}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -59,13 +86,18 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   <h2>Coin des parents</h2>
   <div><button type="button" id="fermer">Retour aux jeux</button><button type="button" id="copier">Copier le journal</button><button type="button" id="envoyer">Envoyer le journal à mon téléphone</button><button type="button" id="maj">Mettre à jour les jeux</button><button type="button" id="effacer">Effacer le journal</button></div>
   <div id="code" hidden><canvas id="dessinCode"></canvas><p>Scanne ce code avec l'appareil photo de ton téléphone.</p></div>
+  <div id="commun" hidden>
+    <h3>Partie commune à tous les appareils</h3>
+    <p id="etatCommun" aria-live="polite"></p>
+    <div><button type="button" id="ouvrirRelier">Relier cet appareil</button><button type="button" id="delier">Ne plus partager ici</button></div>
+  </div>
   <h3>Les touches, dans tous les jeux</h3>
   <p><kbd>Croix</kbd>choisir <kbd>A</kbd>oui <kbd>B</kbd>retour dans les menus <kbd>Start</kbd>pause <kbd>Select</kbd>continuer ou changer de jeu</p>
   <p>Pas de touche Select ? Garder Start appuyé fait la même chose.</p>
   <h3>Sur la télé, si une flèche s'affiche à la place de la manette</h3>
   <p>Ferme la barre d'adresse, garde A appuyé une seconde, appuie sur Bas, puis valide. À refaire après un appui sur Retour de la télécommande.</p>
   <h3>Journal des jeux</h3>
-  <p>Les 6 dernières parties de chaque jeu, gardées sur cet appareil seulement.</p>
+  <p id="origineJournal"></p>
   <div class="large"><table id="journal"></table></div>
   <h3>Regarder le robot jouer</h3>
   <div id="robots"></div>
@@ -73,6 +105,13 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   <h3>État</h3>
   <p id="details"></p>
 </section>
+<section id="relier" role="dialog" aria-modal="true" hidden>
+  <h2 id="titreRelier"></h2>
+  <div id="affichage"></div>
+  <p id="aideRelier" aria-live="polite"></p>
+  <div id="touches"></div>
+</section>
+<script src="synchro.js"></script>
 <script src="qrcode-2.0.4.js"></script>
 <script src="partage.js"></script>
 <script>
@@ -80,10 +119,10 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   // Un jeu par ligne : nom, adresse, image, phrase courte
   var JEUX = [
     { nom: 'Super pain d\'épices', lien: '../../super-pain-d-epices/', image: 'super-pain-d-epices.jpg', texte: 'Sauve les animaux !' },
-    { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'orbite-zero.jpg', texte: 'Pilote ton vaisseau !' },
+    { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'orbite-zero.jpg', texte: 'Pilote ton vaisseau !', commun: true },
     { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Joue au flipper sous la mer !' }
   ];
-  var VERSION = 'v2.2', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
+  var VERSION = 'v2.3', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
   function $(id) { return document.getElementById(id); }
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { memoire.sansSession = true; }
@@ -105,8 +144,13 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
       memoire.dernier = i;
       try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (x) { memoire.sansGarde = true; }
       $('depart').hidden = false;
+      // Échange en cours : le jeu attend la fin, 4 secondes au plus
+      if (j.commun && window.Synchro.occupe()) {
+        e.preventDefault();
+        Promise.race([window.Synchro.occupe(), new Promise(function (f) { setTimeout(f, 4000); })]).then(function () { location.href = j.lien; });
+      }
       // Page restée sur place (réseau coupé) : on rend la main
-      setTimeout(arriver, 9000);
+      setTimeout(arriver, 13000);
     });
     $('jeux').appendChild(a);
     var r = document.createElement('button');
@@ -140,6 +184,12 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
     try { return JSON.parse(localStorage.getItem(JOURNAL)) || {}; } catch (e) { return {}; }
   }
   function duree(s) { return s < 60 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min ' + ('0' + Math.round(s % 60)).slice(-2); }
+  var journalCommun = null;
+  function ligneCommune(p) {
+    function n(v, unite) { return v === '' ? '-' : v + unite; }
+    return [p.appareil, p.jeu + (p.robot ? ' (robot)' : ''), quand(p.date), duree(p.duree), n(p.fluidite, ' images/s'), n(p.retard, ' %'), p.saccades, n(p.delai, ' ms'), p.erreurs ? p.erreurs.split(' / ').length : 'aucune'];
+  }
+  function quand(d) { return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
   function parties() {
     var j = lireJournal(), l = [];
     Object.keys(j).forEach(function (k) { j[k].parties.forEach(function (p) { l.push({ nom: (j[k].nom || k) + (p.robot ? ' (robot)' : ''), p: p }); }); });
@@ -147,13 +197,13 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   }
   function resume(x) {
     var p = x.p;
-    return [x.nom, new Date(p.date).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), duree(p.duree), p.temps ? Math.round(1000 * p.images / p.temps) + ' images/s' : '-', p.images ? Math.round(100 * p.lentes / p.images) + ' %' : '-', p.longues, p.appuis ? Math.round(p.delais / p.appuis) + ' ms' : '-', p.erreurs.length || 'aucune'];
+    return [x.nom, quand(p.date), duree(p.duree), p.temps ? Math.round(1000 * p.images / p.temps) + ' images/s' : '-', p.images ? Math.round(100 * p.lentes / p.images) + ' %' : '-', p.longues, p.appuis ? Math.round(p.delais / p.appuis) + ' ms' : '-', p.erreurs.length || 'aucune'];
   }
   var TITRES = ['Jeu', 'Début', 'Durée', 'Fluidité', 'En retard', 'Saccades', 'Délai manette', 'Erreurs'];
-  function ouvrirParents() {
-    var l = parties(), t = $('journal');
+  function dessinerJournal() {
+    var l = parties(), t = $('journal'), lignes = journalCommun ? [['Appareil'].concat(TITRES)].concat(journalCommun.map(ligneCommune)) : [TITRES].concat(l.map(resume));
     t.innerHTML = '';
-    [TITRES].concat(l.map(resume)).forEach(function (ligne, i) {
+    lignes.forEach(function (ligne, i) {
       var tr = t.insertRow();
       ligne.forEach(function (v) {
         var c = document.createElement(i ? 'td' : 'th');
@@ -161,7 +211,101 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
         tr.appendChild(c);
       });
     });
-    if (!l.length) t.insertRow().insertCell().textContent = 'Encore aucune partie.';
+    if (lignes.length < 2) t.insertRow().insertCell().textContent = 'Encore aucune partie.';
+    $('origineJournal').textContent = journalCommun ? 'Les 40 dernières parties, sur tous les appareils reliés. Le reste est dans le classeur Google.' : 'Les 6 dernières parties de chaque jeu, sur cet appareil.';
+  }
+  function dessinerCommun(texte) {
+    var e = window.Synchro.etat(), jeux = JEUX.filter(function (j) { return j.commun; }).map(function (j) { return j.nom; }).join(', ');
+    $('commun').hidden = !window.Synchro.disponible();
+    $('delier').hidden = !e.code;
+    $('ouvrirRelier').textContent = e.code ? 'Retaper le code' : 'Relier cet appareil';
+    $('ouvrirRelier').hidden = !!e.code && !e.refus;
+    $('etatCommun').textContent = texte || (!e.code ? 'Pas encore relié. Avec le code famille, la partie suit d\'un appareil à l\'autre (' + jeux + ').' : e.refus ? 'Le code famille a changé : il faut le retaper.' : e.appareil + ', relié. Dernier échange : ' + (e.dernier ? quand(e.dernier) : 'pas encore') + '. Jeux partagés : ' + jeux + '.');
+  }
+  /** Échange l'avancement et le journal, sans gêner l'écran affiché. */
+  function echanger() {
+    return window.Synchro.synchroniser({ journal: true, lireJournal: true }).then(function (b) {
+      if (b.journal) journalCommun = b.journal;
+      if (!$('parents').hidden) {
+        dessinerJournal();
+        dessinerCommun(b.erreur === 'reseau' ? 'Pas de réseau. L\'échange se fera plus tard.' : '');
+      }
+      return b;
+    });
+  }
+
+  // Relier un appareil : un clavier de chiffres, puis le nom de l'appareil
+  var NOMS = ['Téléphone', 'Tablette', 'Télé du salon', 'Shield', 'Ordinateur'], saisie = '';
+  function nomProbable() {
+    if (/SHIELD/i.test(navigator.userAgent)) return 'Shield';
+    if (window.TVBro) return 'Télé du salon';
+    if (!window.matchMedia('(pointer: coarse)').matches) return 'Ordinateur';
+    return Math.min(screen.width, screen.height) < 600 ? 'Téléphone' : 'Tablette';
+  }
+  function poserTouches(noms, libelles, action) {
+    $('touches').className = noms ? 'noms' : '';
+    $('touches').innerHTML = '';
+    libelles.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t;
+      b.addEventListener('click', function () { action(t); });
+      $('touches').appendChild(b);
+    });
+  }
+  function montrerCode() { $('affichage').textContent = (saisie + '········').slice(0, 8).replace(/(.{4})/, '$1 '); }
+  function ouvrirRelier() {
+    saisie = '';
+    $('titreRelier').textContent = 'Code famille';
+    $('aideRelier').textContent = 'Il est dans l\'onglet Accueil du classeur Google « Mes jeux ».';
+    poserTouches(false, ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Effacer', '0', 'Fermer'], function (t) {
+      if (t === 'Fermer') fermerRelier();
+      else if (t === 'Effacer') saisie = saisie.slice(0, -1);
+      else if (saisie.length < 8) saisie += t;
+      montrerCode();
+      if (saisie.length === 8) choisirNom();
+    });
+    montrerCode();
+    $('relier').hidden = false;
+    $('touches').children[4].focus();
+  }
+  function choisirNom() {
+    var probable = nomProbable();
+    $('titreRelier').textContent = 'Quel est cet appareil ?';
+    $('aideRelier').textContent = '';
+    poserTouches(true, NOMS.concat('Corriger le code'), function (t) {
+      if (t === 'Corriger le code') {
+        ouvrirRelier();
+        return;
+      }
+      $('aideRelier').textContent = 'On relie…';
+      window.Synchro.relier(saisie, t).then(function (b) {
+        fermerRelier();
+        if (b.journal) journalCommun = b.journal;
+        dessinerJournal();
+        dessinerCommun(!b.ok ? 'Relié, mais l\'échange n\'est pas fini. Il reprendra tout seul.' : 'Relié. Rien n\'a été effacé, la partie suit maintenant d\'un appareil à l\'autre.');
+      }, function (x) {
+        if (x.message === 'code') {
+          ouvrirRelier();
+          $('aideRelier').textContent = 'Ce code n\'est pas le bon. Réessaie.';
+        } else $('aideRelier').textContent = 'Pas de réponse. Vérifie le réseau, puis choisis de nouveau.';
+      });
+    });
+    $('touches').children[NOMS.indexOf(probable)].focus();
+  }
+  function fermerRelier() {
+    $('relier').hidden = true;
+    $('fermer').focus();
+  }
+  /** Touche voisine sur le clavier affiché. */
+  function voisine(sens, vertical) {
+    var l = [].slice.call($('touches').children), i = Math.max(0, l.indexOf(document.activeElement)), n = i + sens * (vertical ? ($('touches').className ? 2 : 3) : 1);
+    if (l[n]) l[n].focus();
+  }
+  function ouvrirParents() {
+    dessinerJournal();
+    dessinerCommun('');
+    echanger();
     $('code').hidden = true;
     $('parents').hidden = false;
     $('fermer').focus();
@@ -174,6 +318,12 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   function dessinerDetails(jeux) {
     $('details').textContent = ['Mes jeux ' + VERSION, 'Manettes : ' + (Object.keys(vus).join(', ') || 'aucune vue')].concat(jeux).join(' · ');
   }
+  function reculer() {
+    if (!$('relier').hidden) {
+      if ($('touches').className) ouvrirRelier();
+      else fermerRelier();
+    } else if (!$('parents').hidden) fermerParents();
+  }
   function fermerParents() {
     $('parents').hidden = true;
     arriver();
@@ -185,6 +335,21 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
       return '\n' + r[0] + ', ' + r[1] + '\n' + TITRES.slice(2, 7).map(function (n, i) { return n + ' ' + r[i + 2]; }).join(', ') + '\nÉcran ' + p.ecran + ', écran commun ouvert ' + p.menus + ' fois, manette perdue ' + p.coupures + ' fois\nManettes : ' + (p.manettes.map(function (m) { return m.slice(0, 50); }).join(' / ') || 'aucune') + (p.resultats && p.resultats.length ? '\nRésultats : ' + p.resultats.join(' / ') : '') + (p.erreurs.length ? '\nErreurs : ' + p.erreurs.join(' / ') : '');
     }).join('\n');
   }
+  $('ouvrirRelier').addEventListener('click', ouvrirRelier);
+  $('delier').addEventListener('click', function () {
+    if (this.dataset.sur !== 'oui') {
+      this.dataset.sur = 'oui';
+      this.textContent = 'Arrêter le partage ici ?';
+      return;
+    }
+    window.Synchro.delier();
+    journalCommun = null;
+    this.dataset.sur = '';
+    this.textContent = 'Ne plus partager ici';
+    dessinerJournal();
+    dessinerCommun('');
+    $('fermer').focus();
+  });
   $('ouvrirParents').addEventListener('click', ouvrirParents);
   $('fermer').addEventListener('click', fermerParents);
   // Sur téléphone, le journal se copie ; sur téléviseur, il passe par le code à scanner
@@ -224,6 +389,10 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
 
   function aller(sens, vertical) {
     if (parti) return;
+    if (!$('relier').hidden) {
+      voisine(sens, vertical);
+      return;
+    }
     if ($('parents').hidden) {
       bouger(sens, vertical);
       return;
@@ -235,7 +404,12 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   }
   document.addEventListener('keydown', function (e) {
     var f = { ArrowLeft: [-1, false], ArrowRight: [1, false], ArrowUp: [-1, true], ArrowDown: [1, true] }[e.key];
-    if (e.key === 'Escape' && !$('parents').hidden) fermerParents();
+    if (!$('relier').hidden && /^(\d|Backspace)$/.test(e.key) && !$('touches').className) {
+      e.preventDefault();
+      $('touches').children[e.key === 'Backspace' ? 9 : e.key === '0' ? 10 : +e.key - 1].click();
+      return;
+    }
+    if (e.key === 'Escape') reculer();
     if (!f) return;
     e.preventDefault();
     if (performance.now() - parManette > 250) aller(f[0], f[1]);
@@ -254,7 +428,7 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
       if (k === 'a' || k === 'b' || k === 'y') {
         if (avant[k]) return;
         if (k === 'a' && document.activeElement !== document.body) document.activeElement.click();
-        if (k === 'b' && !$('parents').hidden) fermerParents();
+        if (k === 'b') reculer();
         if (k === 'y' && $('parents').hidden) ouvrirParents();
         return;
       }
@@ -305,6 +479,8 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
   }
   window.addEventListener('pageshow', arriver);
   arriver();
+  window.addEventListener('pageshow', echanger);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) echanger(); });
 
   /** Prépare la dernière version de la bibliothèque et des jeux déjà ouverts ici. */
   function mettreAJour() {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<!-- Abysses, flipper - v3.13 - 26/12/2026. Physique dans 1_Moteur, plan dans 2_Table, robot dans 3_Robot, écrans et sons dans 4_Affichage, règles dans 7_Regles, visuel dans 8_Dessin, mesures en arrière-plan dans 9_Ouvrier. -->
+<!-- Abysses, flipper - v3.14 - 28/12/2026. Physique dans 1_Moteur, plan dans 2_Table, robot dans 3_Robot, écrans et sons dans 4_Affichage, règles dans 7_Regles, visuel dans 8_Dessin, mesures en arrière-plan dans 9_Ouvrier. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Abysses, le flipper</title>
@@ -79,6 +79,7 @@ canvas{position:absolute;inset:0;margin:auto;display:block}
 #accueil .niveaux{margin-top:auto}
 #fin #retour{background:var(--pastille);border-color:var(--pastille-bord);color:#fff}
 #fin #rejouer{background:var(--orange-vif);border-color:var(--orange-vif);color:var(--bandeau);font-size:20px;min-height:54px}
+#joueur{align-self:flex-start;min-height:44px;padding:8px 18px;border-radius:24px;background:var(--bandeau);border-color:var(--entite);color:#fff;font-weight:700}
 #ecole{background:rgba(255,255,255,.14);border-color:var(--entite);color:#fff;font-weight:700}
 #fin{padding-top:14px}
 #finConseil{background:rgba(255,255,255,.12);border-radius:8px;padding:8px 12px}
@@ -128,6 +129,7 @@ li em.attente{color:var(--texte-clair)}
 #mesures th:first-child{text-align:left;font-weight:400}
 #mesures tr:first-child th{color:var(--accent);font-weight:700;vertical-align:bottom}
 #mesures td:last-child{font-weight:700}
+@media(max-height:760px){#accueil p{display:none}#accueil .lien{min-height:34px}.ecran{gap:7px;padding-top:16px}}
 @media(max-height:620px){.ecran h1{font-size:44px}.ecran{padding-top:14px}#accueil p{font-size:15px}}
 @media(prefers-reduced-motion:reduce){#feteTitre{animation:none}#annonce{transition:none}}
 </style>
@@ -156,6 +158,7 @@ li em.attente{color:var(--texte-clair)}
     <h1>Abysses</h1>
     <h2>Le signal d'Ys</h2>
     <p>La cloche d'Ys, la cité engloutie, sonne de nouveau. Descends à 11 000 m, passe le kraken, réveille la ville.</p>
+    <button id="joueur"></button>
     <div class="niveaux" id="niveaux"></div>
 <button id="ecole">École de plongée : apprendre à viser</button>
     <button class="lien" id="ouvrirCarnet"></button>
@@ -226,20 +229,20 @@ li em.attente{color:var(--texte-clair)}
       <h3>Contrôles de cette version</h3>
       <ul id="controles"></ul>
     </details>
-    <p class="note">Abysses v3.13</p>
+    <p class="note">Abysses v3.14</p>
   </aside>
 </main>
-<script src="1_Moteur_v3.13.js"></script>
-<script src="2_Table_v3.13.js"></script>
-<script src="7_Regles_v3.13.js"></script>
-<script src="3_Robot_v3.13.js"></script>
-<script src="6_Mesures_v3.13.js"></script>
-<script src="8_Dessin_v3.13.js"></script>
+<script src="1_Moteur_v3.14.js"></script>
+<script src="2_Table_v3.14.js"></script>
+<script src="7_Regles_v3.14.js"></script>
+<script src="3_Robot_v3.14.js"></script>
+<script src="6_Mesures_v3.14.js"></script>
+<script src="8_Dessin_v3.14.js"></script>
 <script src="three-0.160.0.min.js"></script>
 <script src="jeux/qrcode-2.0.4.js"></script>
 <script src="jeux/partage.js"></script>
-<script src="10_Dessin3D_v3.13.js"></script>
-<script src="4_Affichage_v3.13.js"></script>
+<script src="10_Dessin3D_v3.14.js"></script>
+<script src="4_Affichage_v3.14.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 </script>
