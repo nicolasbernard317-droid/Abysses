@@ -1,0 +1,26 @@
+/**
+ * sw - v1.0 - 28/12/2026
+ * Garde la bibliothèque sur l'appareil. La version en ligne passe toujours d'abord, la copie sert sans réseau.
+ */
+var VERSION = 'bibliotheque-v1.0';
+var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'abysses.jpg', 'orbite-zero.jpg', 'super-pain-d-epices.jpg'];
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FICHIERS); }).then(function () { return self.skipWaiting(); }));
+});
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (noms) {
+    return Promise.all(noms.filter(function (n) { return n.indexOf('bibliotheque-') === 0 && n !== VERSION; }).map(function (n) { return caches.delete(n); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+self.addEventListener('fetch', function (e) {
+  if (e.request.method !== 'GET' || e.request.url.indexOf(self.registration.scope) !== 0) return;
+  e.respondWith(fetch(e.request).then(function (r) {
+    if (r.ok) {
+      var copie = r.clone();
+      e.waitUntil(caches.open(VERSION).then(function (c) { return c.put(e.request, copie); }));
+    }
+    return r;
+  }).catch(function () {
+    return caches.open(VERSION).then(function (c) { return c.match(e.request, { ignoreSearch: true }); }).then(function (r) { return r || Response.error(); });
+  }));
+});

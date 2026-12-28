@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<!--
+  Mes jeux - v1.0 - 28/12/2026
+  Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
+  Ajouter un jeu : déposer son image (960 x 540) dans ce dossier, puis ajouter une ligne dans JEUX, plus bas.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#00205b">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Mes jeux</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<style>
+:root{--bandeau:#00205b;--bandeau-clair:#0077c8;--entite:#7cc4fa;--pastille:#163a7a;--pastille-bord:#3d65a8;--orange-vif:#e07a00}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;min-height:100%;color:#fff;background:var(--bandeau);font-family:"Segoe UI",Roboto,Arial,sans-serif;overflow-x:hidden}
+#fond{position:fixed;inset:-60px;z-index:-1;background-size:cover;background-position:center;filter:blur(38px) brightness(.45) saturate(1.2);transition:opacity .4s}
+header{display:flex;align-items:baseline;gap:16px;padding:clamp(16px,3.4vh,40px) clamp(16px,4vw,72px) 0}
+h1{margin:0;font-size:clamp(28px,4.4vw,64px);line-height:1.1;letter-spacing:-.5px}
+#heure{margin-left:auto;font-size:clamp(18px,2vw,30px);font-variant-numeric:tabular-nums}
+main{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));align-content:center;gap:clamp(18px,2.6vw,44px);padding:clamp(18px,3vh,40px) clamp(16px,4vw,72px)}
+.jeu{display:flex;flex-direction:column;color:#fff;text-decoration:none;background:var(--bandeau);border-radius:16px;outline:3px solid var(--pastille-bord);transition:transform .16s,outline-color .16s;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.jeu img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.jeu div{padding:clamp(12px,1.3vw,22px);display:flex;flex-direction:column;gap:6px;flex:1}
+.jeu b{font-size:clamp(21px,1.9vw,32px);line-height:1.15}
+.jeu span{font-size:clamp(16px,1.25vw,21px);line-height:1.35;color:#dcebfb}
+.jeu small{margin-top:auto;padding-top:6px;font-size:clamp(14px,1.05vw,18px);color:var(--entite)}
+.jeu:focus{transform:scale(1.045);outline:6px solid var(--orange-vif)}
+.jeu.part{transform:scale(1.1);opacity:.6}
+footer{padding:0 clamp(16px,4vw,72px) clamp(14px,2.6vh,30px);font-size:clamp(14px,1.15vw,20px);color:#dcebfb;display:flex;flex-wrap:wrap;gap:6px 26px}
+footer kbd{font:inherit;font-weight:700;color:var(--bandeau);background:var(--entite);border-radius:20px;padding:1px 10px;margin-right:6px}
+footer i{font-style:normal;margin-left:auto;color:var(--entite)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="fond"></div>
+<header><h1>Mes jeux</h1><span id="heure"></span></header>
+<main id="jeux"></main>
+<footer><span><kbd>Croix</kbd>Choisir</span><span><kbd>A</kbd>Jouer</span><span><kbd>Retour</kbd>Revenir ici depuis un jeu</span><i>v1.0</i></footer>
+<script>
+(function () {
+  // Un jeu par ligne : nom, dossier en ligne, image, description, conseil
+  var JEUX = [
+    { nom: 'Super pain d\'épices', lien: '../../super-pain-d-epices/', image: 'super-pain-d-epices.jpg', texte: 'Aide Super Pitch à sauver les animaux du dragon Rock Star.', conseil: 'Plateforme, de Maé, Lenny et Papa' },
+    { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'orbite-zero.jpg', texte: 'Aux commandes du dernier vaisseau, repousse la Nuée.', conseil: 'Tir spatial' },
+    { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Descends à 11 000 m et réveille la cité d\'Ys.', conseil: 'Flipper, écran en hauteur' }
+  ];
+  var CLE = 'bibliotheque-jeux', memoire = {}, zone = document.getElementById('jeux'), fond = document.getElementById('fond');
+  try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
+  JEUX.forEach(function (j, i) {
+    var a = document.createElement('a');
+    a.className = 'jeu';
+    a.href = j.lien;
+    a.innerHTML = '<img alt="" src="' + j.image + '"><div><b>' + j.nom + '</b><span>' + j.texte + '</span><small>' + j.conseil + '</small></div>';
+    a.addEventListener('focus', function () { fond.style.backgroundImage = 'url(' + j.image + ')'; });
+    a.addEventListener('mouseenter', function () { a.focus({ preventScroll: true }); });
+    a.addEventListener('click', function () {
+      memoire.dernier = i;
+      try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { return; }
+      a.classList.add('part');
+    });
+    zone.appendChild(a);
+  });
+  var cartes = [].slice.call(zone.children);
+  function rang() { return Math.max(0, cartes.indexOf(document.activeElement)); }
+  function viser(i) {
+    cartes[i].focus();
+    cartes[i].scrollIntoView({ block: 'nearest' });
+  }
+  /** Passe à la carte voisine, en ligne ou en colonne selon la largeur de l'écran. */
+  function bouger(sens, vertical) {
+    var i = rang(), a = cartes[i].getBoundingClientRect(), parLigne = cartes.filter(function (c) { return Math.abs(c.getBoundingClientRect().top - a.top) < 9; }).length, n = i + sens * (vertical ? parLigne : 1);
+    if (cartes[n]) viser(n);
+    else if (!vertical) viser((n + cartes.length) % cartes.length);
+  }
+  document.addEventListener('keydown', function (e) {
+    var f = { ArrowLeft: [-1, false], ArrowRight: [1, false], ArrowUp: [-1, true], ArrowDown: [1, true] }[e.key];
+    if (!f) return;
+    e.preventDefault();
+    bouger(f[0], f[1]);
+  });
+  // Manette : une action par appui, répétée si la croix reste tenue. Un bouton déjà tenu à l'arrivée est ignoré.
+  var avant = null, repete = 0;
+  function lire(t) {
+    requestAnimationFrame(lire);
+    var l;
+    try { l = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return; }
+    var m = [].filter.call(l, function (x) { return x && x.connected; })[0];
+    if (!m || document.hidden) {
+      avant = null;
+      return;
+    }
+    function b(i) { return !!m.buttons[i] && m.buttons[i].pressed; }
+    var x = m.axes[0] || 0, y = m.axes[1] || 0;
+    var e = { g: b(14) || x < -0.6, d: b(15) || x > 0.6, h: b(12) || y < -0.6, v: b(13) || y > 0.6, a: b(0) || b(9) };
+    if (avant) {
+      ['g', 'd', 'h', 'v'].forEach(function (k) {
+        if (!e[k] || avant[k] && t < repete) return;
+        repete = t + (avant[k] ? 220 : 420);
+        bouger(k === 'g' || k === 'h' ? -1 : 1, k === 'h' || k === 'v');
+      });
+      if (e.a && !avant.a) cartes[rang()].click();
+    }
+    avant = e;
+  }
+  requestAnimationFrame(lire);
+  function heure() { document.getElementById('heure').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+  heure();
+  setInterval(heure, 10000);
+  function arriver() {
+    cartes.forEach(function (c) { c.classList.remove('part'); });
+    avant = null;
+    viser(cartes[memoire.dernier] ? memoire.dernier : 0);
+  }
+  window.addEventListener('pageshow', arriver);
+  arriver();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>

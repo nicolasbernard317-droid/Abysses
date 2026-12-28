@@ -1,0 +1,15 @@
+{
+  "name": "Mes jeux",
+  "short_name": "Mes jeux",
+  "description": "La bibliothèque des jeux de la famille.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#00205b",
+  "theme_color": "#00205b",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
