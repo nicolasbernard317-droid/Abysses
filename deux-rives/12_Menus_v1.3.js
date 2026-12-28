@@ -1,11 +1,11 @@
 /**
- * 12_Menus - v1.1 - 28/12/2026
+ * 12_Menus - v1.3 - 28/12/2026
  * Titre, mode, camp, difficulté, aide, options, médailles, pause et fin de partie.
  * « Qui joue ? », les parties et les noms viennent du socle commun (manette.js).
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles;
-  DR.versions['12_Menus'] = '1.1';
+  DR.versions['12_Menus'] = '1.3';
   DR.NIVEAUX = [
     { nom: 'Écuyer', texte: 'L\'ennemi est lent, tes troupes t\'aident beaucoup' },
     { nom: 'Chevalier', texte: 'L\'ennemi vise bien et protège sa capitale' },
@@ -13,7 +13,8 @@
   ];
   DR.MEDAILLES = {
     victoire: ['Conquérant', 'Gagner une partie'], naval: ['Loup de mer', 'Gagner une bataille navale'], debarquement: ['Pied à terre', 'Réussir un débarquement'], donjon: ['Grimpeur', 'Prendre un donjon'],
-    tresor: ['Pirate', 'Voler 4 écus d\'un coup'], eclair: ['Éclair', 'Gagner en 8 tours'], maitre: ['Maître du pays', 'Finir avec 12 régions'], legende: ['Légende', 'Gagner en Légende']
+    tresor: ['Pirate', 'Voler 4 écus d\'un coup'], eclair: ['Éclair', 'Gagner en 8 tours'], maitre: ['Maître du pays', 'Finir avec 12 régions'], legende: ['Légende', 'Gagner en Légende'],
+    detective: ['Détective', 'Démasquer un coupable'], limier: ['Fin limier', 'Démasquer les trois coupables'], prise: ['Bonne prise', 'Capturer un chef ennemi'], chevre: ['Ami des chèvres', 'Un secret passe sur la carte…']
   };
 
   function fond(x, t) {
@@ -110,7 +111,7 @@
     return ecran({ titre: 'Quelle difficulté ?', options: DR.NIVEAUX.map(function (n, i) { return { t: n.nom, s: n.texte, f: function () { aller('histoire', { niveau: i, humain: o.humain, joueurs: o.joueurs }); } }; }), choix: Math.min(2, DR.Jeu.reglages.niveau || 0), zone: { x: 260, y: 190, l: 760, h: 120, ecart: 24 }, retour: function () { aller('camp'); } });
   };
   DR.scenes.histoire = function (o) {
-    var textes = ['Un grand fleuve coupe le pays en deux.', 'À l\'ouest, les Vikings. À l\'est, les Anglais.', 'Au milieu, l\'île aux Corbeaux et ses pierres magiques.', 'Qui réunira les deux rives ?'], s = { t: 0 };
+    var textes = ['À l\'ouest, les Vikings. À l\'est, les Anglais.', 'Chaque année, ils soufflaient ensemble dans le Grand Cor.', 'Un matin, le Grand Cor a disparu !', 'Il reste une lettre : « C\'est l\'autre rive. Signé : un ami. »'], s = { t: 0 };
     s.entrer = function () { S.jouer('carte'); };
     s.maj = function (cmd) {
       s.t += cmd.dt;
@@ -213,7 +214,8 @@
     var pages = [
       ['Conquiers la capitale ennemie', [['Choisis une armée, puis où elle va.'], ['Les ports rapportent beaucoup d\'écus.'], ['8 écus : une nouvelle armée arrive toute seule.'], ['L\'île permet d\'attaquer le navire marchand.']]],
       ['La bataille', [['A : ta troupe attaque. B : tu en changes.'], ['Haches et arcs : tirent loin, frappent de près.'], ['Cavaliers : A lance une charge.'], ['Catapulte : gauche et droite règlent la distance.']]],
-      ['En mer et sur les tours', [['Le fleuve se traverse seulement en bateau.'], ['A tire, B donne un coup d\'éperon.'], ['Gagne en mer, puis débarque et bats la garnison.'], ['Donjon : saute deux fois, évite les rochers.']]]
+      ['En mer et sur les tours', [['Le fleuve se traverse seulement en bateau.'], ['A tire, B donne un coup d\'éperon.'], ['Gagne en mer, puis débarque et bats la garnison.'], ['Donjon : saute deux fois, évite les rochers.']]],
+      ['Les chefs', [['Olga et Prudence : troupes plus rapides.'], ['Bjorn et Latasse : troupes plus solides.'], ['Armée battue : son chef est capturé.'], ['Il revient après 3 tours, ou contre 4 écus.']]]
     ], n = 0, s = { t: 0 };
     s.entrer = function () {};
     s.maj = function (cmd) {
@@ -239,6 +241,7 @@
         if (n === 0) [function () { D.poser(x, D.soldat('tireur', 0, 'pose', 0), a, y + 36, 1, 0.9); }, function () { D.poser(x, D.objet('port'), a, y + 26, 1, 1.4); }, function () { O.ecu(x, a, y, 30); }, function () { D.poser(x, D.objet('ile'), a, y + 30, 1, 1.4); }][i]();
         if (n === 1) [function () { O.panneau(x, a - 34, y - 34, 68, 68, { r: 34, fond: '#0077c8' }); O.texte(x, 'A', a, y + 2, { taille: 44, titre: true }); }, function () { D.poser(x, D.soldat('tireur', 1, 'vise', 0), a, y + 38, 1, 0.95); }, function () { D.poser(x, D.soldat('cavalier', 0, 'charge', 1), a, y + 40, 1, 0.85); }, function () { D.poser(x, D.soldat('cata', 1, 'pose', 0), a, y + 38, 1, 0.9); }][i]();
         if (n === 2) [function () { D.poser(x, D.navire(0, 0), a, y + 36, 1, 0.42); }, function () { D.poser(x, D.navire(1, 0), a, y + 36, 1, 0.42); }, function () { D.poser(x, D.soldat('tireur', 0, 'coup', 0), a, y + 38, 1, 0.95); }, function () { D.poser(x, D.grimpeur(1, 'saut', 0), a, y + 40, 1, 0.95); }][i]();
+        if (n === 3) DR.Histoire.dessinerPersonnage(x, ['olga', 'bjorn', 'latasse', 'prudence'][i], a, y + 46, 1, 0.31);
         O.texte(x, l[0], 280, y, { taille: 35, aligne: 'left', max: 870 });
       });
       O.aides(x, [['a', n < pages.length - 1 ? 'Suite' : 'Compris !'], ['b', 'Revenir']], 640, 654);
@@ -255,8 +258,8 @@
       } };
     }
     return ecran({
-      titre: 'Options', options: [bascule('Musique', 'musique'), bascule('Bruitages', 'sons'), { t: 'Exporter les parties', f: DR.Jeu.exporter }, { t: 'Importer des parties', f: DR.Jeu.importer }, { t: 'Effacer une partie', f: DR.Jeu.choisirEffacement }, { t: 'Retour', f: function () { aller(o.retour); } }],
-      zone: { x: 370, y: 150, l: 540, h: 70, ecart: 16 }, retour: function () { aller(o.retour); }
+      titre: 'Options', options: [bascule('Musique', 'musique'), bascule('Bruitages', 'sons'), bascule('Histoire', 'histoire'), { t: 'Exporter les parties', f: DR.Jeu.exporter }, { t: 'Importer des parties', f: DR.Jeu.importer }, { t: 'Effacer une partie', f: DR.Jeu.choisirEffacement }, { t: 'Retour', f: function () { aller(o.retour); } }],
+      zone: { x: 370, y: 136, l: 540, h: 64, ecart: 12 }, retour: function () { aller(o.retour); }
     });
   };
 
@@ -272,13 +275,13 @@
       O.voile(x, 0.55);
       O.grandTitre(x, 'Médailles de ' + DR.Jeu.joueur.nom, 640, 76, 56);
       Object.keys(DR.MEDAILLES).forEach(function (k, i) {
-        var a = 90 + (i % 2) * 560, y = 150 + Math.floor(i / 2) * 118, oui = acquis.indexOf(k) >= 0;
+        var a = 90 + (i % 2) * 560, y = 128 + Math.floor(i / 2) * 86, oui = acquis.indexOf(k) >= 0;
         x.globalAlpha = oui ? 1 : 0.55;
-        O.panneau(x, a, y, 540, 100, { bord: oui ? '#ffd15c' : undefined });
-        D.rond(x, a + 54, y + 50, 33, 33, oui ? '#ffd15c' : '#5f7396', 3);
-        O.texte(x, oui ? '★' : '?', a + 54, y + 53, { taille: 42, couleur: '#7a3410' });
-        O.texte(x, DR.MEDAILLES[k][0], a + 106, y + 34, { taille: 33, titre: true, aligne: 'left' });
-        O.texte(x, DR.MEDAILLES[k][1], a + 106, y + 70, { taille: 25, aligne: 'left', couleur: '#dcebfb', max: 415 });
+        O.panneau(x, a, y, 540, 76, { bord: oui ? '#ffd15c' : undefined });
+        D.rond(x, a + 54, y + 38, 27, 27, oui ? '#ffd15c' : '#5f7396', 3);
+        O.texte(x, oui ? '★' : '?', a + 54, y + 41, { taille: 35, couleur: '#7a3410' });
+        O.texte(x, DR.MEDAILLES[k][0], a + 100, y + 26, { taille: 30, titre: true, aligne: 'left' });
+        O.texte(x, DR.MEDAILLES[k][1], a + 100, y + 55, { taille: 24, aligne: 'left', couleur: '#dcebfb', max: 415 });
         x.globalAlpha = 1;
       });
       O.aides(x, [['a', 'Continuer']], 640, 672);
@@ -343,6 +346,10 @@
         O.texte(x, l[1], 590, 256 + i * 54, { taille: 34, titre: true, aligne: 'right', couleur: '#ffd15c' });
       });
       if (o.nouvelles.length) O.texte(x, 'Nouvelle médaille : ' + o.nouvelles.map(function (k) { return DR.MEDAILLES[k][0]; }).join(', '), 960, 270, { taille: 32, titre: true, couleur: '#ffd15c', contour: '#3b1608', max: 560 });
+      if (!bien && o.retour && DR.Jeu.raconte()) {
+        DR.Histoire.dessinerPersonnage(x, 'cornelius', 690, 330, 1, 0.42);
+        DR.Histoire.bulle(x, 'Psst. Pour un biscuit, je te ramène trois tours en arrière.', '', 760, 206, 470, 29);
+      }
       O.dessinerMenu(x, s.menu);
     };
     return s;

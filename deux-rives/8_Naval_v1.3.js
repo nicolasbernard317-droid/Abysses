@@ -1,15 +1,15 @@
 /**
- * 8_Naval - v1.1 - 28/12/2026
+ * 8_Naval - v1.3 - 28/12/2026
  * Bataille navale : flottes de 1 à 3 navires, volées enflammées, éperon et récifs. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR, borner = DR.borner;
-  DR.versions['8_Naval'] = '1.1';
+  DR.versions['8_Naval'] = '1.3';
   var N = DR.Naval = { DUREE: 80, VIE: 15 }, HAUT = 250, BAS = 655, PORTEE = 470;
 
-  /** Le camp 0 est toujours à gauche. forces : navires de chaque camp. */
+  /** Le camp 0 est toujours à gauche. forces : navires de chaque camp, chefs : [[noms], [noms]]. */
   N.creer = function (o) {
-    var h = DR.tirage(o.graine), b = { temps: N.DUREE, t: 0, forces: o.forces, attaquant: o.attaquant, aide: o.aide || [0, 0], navires: [], recifs: [], tirs: [], effets: [], tete: [null, null], fini: null, hasard: h, cerveaux: [{ t: 0, x: 0, y: 0 }, { t: 0, x: 0, y: 0 }] };
+    var h = DR.tirage(o.graine), b = { temps: N.DUREE, t: 0, forces: o.forces, attaquant: o.attaquant, aide: o.aide || [0, 0], dons: [0, 1].map(function (c) { return DR.Bataille.dons(o.chefs && o.chefs[c], true); }), navires: [], recifs: [], tirs: [], effets: [], tete: [null, null], fini: null, hasard: h, cerveaux: [{ t: 0, x: 0, y: 0 }, { t: 0, x: 0, y: 0 }] };
     var ys = h() < 0.5 ? [330, 560] : [380, 600];
     [[440, ys[0]], [500, ys[1]]].forEach(function (p) {
       var dx = (h() - 0.5) * 80;
@@ -31,6 +31,11 @@
   }
   function blesser(b, n, degats) {
     if (n.etat !== 'ok') return;
+    if (b.dons[n.camp].solide && b.hasard() < b.dons[n.camp].solide) {
+      n.touche = 0.3;
+      b.effets.push({ type: 'solide', x: n.x, y: n.y - 60, camp: n.camp });
+      return;
+    }
     n.vie -= degats;
     n.touche = 0.3;
     b.effets.push({ type: 'touche', x: n.x, y: n.y - 40, camp: n.camp });
@@ -87,7 +92,7 @@
         if (Math.abs(x) > 0.3) n.sens = Math.sign(x);
         if (o.a && !n.recharge && !n.sonne) {
           volee(b, n, flottes[1 - c], chef ? 34 : 120);
-          n.recharge = chef ? 1.7 : [4, 3.2, 2.6][b.aide[c]] || 4;
+          n.recharge = (chef ? 1.7 : [4, 3.2, 2.6][b.aide[c]] || 4) * b.dons[c].vite;
         }
         if (chef && o.b && !n.eperon && !n.sonne) eperon(b, n, x, y);
         n.x = borner(n.x + n.vx * dt, 80, 1200);

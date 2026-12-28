@@ -1,14 +1,16 @@
 /**
- * 2_Bataille - v1.1 - 28/12/2026
+ * 2_Bataille - v1.3 - 28/12/2026
  * Bataille en direct : escouades, tirs, charges, rochers et cerveau de l'ordinateur. Aucun affichage ici.
  * Personne n'est blessé : un soldat découragé rentre chez lui.
  */
 (function (monde) {
   var DR = monde.DR;
-  DR.versions['2_Bataille'] = '1.1';
+  DR.versions['2_Bataille'] = '1.3';
   var COMPO = { 1: [5, 2, 1], 2: [8, 4, 1], 3: [11, 6, 2] }, COURAGE = { tireur: 2, cavalier: 3, cata: 4 }, TYPES = ['tireur', 'cavalier', 'cata'];
   var HAUT = 215, BAS = 665, GAUCHE = 45, DROITE = 1235, DUREE = 80;
-  var PORTEE_TIR = 440;
+  var PORTEE_TIR = 440, VIE_CHEF = 5;
+  // Dons des chefs : [à terre, en mer]. Réglés pour qu'un chef gagne environ deux fois sur trois contre une armée sans chef
+  var SOLIDE = [0.04, 0.12], VITE = [0.96, 0.9];
   function borner(v, a, b) { return Math.max(a, Math.min(b, v)); }
   /** Hasard reproductible, pour retrouver le même terrain. */
   function tirage(graine) {
@@ -33,10 +35,15 @@
   };
 
   var B = DR.Bataille = { COMPO: COMPO, COURAGE: COURAGE, DUREE: DUREE, TERRAINS: Object.keys(TERRAINS), HAUT: HAUT, BAS: BAS };
+  /** Avantages donnés par des chefs : chance de ne rien sentir, et durée des recharges. */
+  B.dons = function (chefs, mer) {
+    function a(don) { return (chefs || []).some(function (k) { return DR.CHEFS[k].don === don; }); }
+    return { solide: a('solide') ? SOLIDE[mer ? 1 : 0] : 0, vite: a('vite') ? VITE[mer ? 1 : 0] : 1 };
+  };
 
   /**
    * Prépare une bataille. Le camp 0 est toujours à gauche.
-   * @param {Object} o forces [gauche, droite], attaquant (0 ou 1), terrain, graine, aide [oui, non]
+   * @param {Object} o forces [gauche, droite], attaquant (0 ou 1), terrain, graine, aide [oui, non], chefs [[noms], [noms]]
    */
   B.creer = function (o) {
     var b = { temps: DUREE, forces: o.forces, attaquant: o.attaquant, terrain: o.terrain, graine: o.graine, camps: [], tirs: [], rochers: [], obstacles: [], effets: [], fini: null, hasard: tirage(o.graine), aide: o.aide || [0, 0], t: 0 };
@@ -45,9 +52,11 @@
     });
     if (o.terrain === 'moulin') b.obstacles.push({ type: 'moulin', x: 640, y: 420, r: 58 });
     [0, 1].forEach(function (c) {
-      var sens = c ? -1 : 1, bord = c ? 1280 : 0, camp = { escouades: [], actif: 0, sens: sens, depart: 0, attente: 0 };
+      var sens = c ? -1 : 1, bord = c ? 1280 : 0, chefs = o.chefs && o.chefs[c] || [], camp = { escouades: [], actif: 0, sens: sens, depart: 0, attente: 0, dons: B.dons(chefs), chefs: chefs };
       COMPO[o.forces[c]].forEach(function (n, k) {
         var type = TYPES[k], esc = { type: type, camp: c, x: bord + sens * [225, 130, 75][k], y: 440, unites: [], recharge: k * 0.4, charge: 0, dir: sens, portee: 520, ordre: 0 };
+        // Les chefs prennent la place de cavaliers, au milieu de la pointe
+        var meneurs = type === 'cavalier' ? chefs : [], debut = Math.floor((n - meneurs.length) / 2);
         for (var i = 0; i < n; i++) {
           // Tireurs en groupe lâche, cavaliers en pointe, catapultes espacées
           var rang = i - (n - 1) / 2, col = i % 3, ligne = Math.floor(i / 3) - (Math.ceil(n / 3) - 1) / 2, ox = -sens * Math.abs(rang) * 26, oy = rang * (type === 'cata' ? 170 : 52);
@@ -56,12 +65,17 @@
             oy = ligne * 66 + (col === 1 ? 26 : 0) + (b.hasard() - 0.5) * 14;
           }
           var u = { type: type, camp: c, ox: ox, oy: oy, vie: COURAGE[type], etat: 'ok', anim: b.hasard() * 6, tir: 0, coup: 0, sonne: 0, vx: 0, vy: 0, touches: [], sens: sens, touche: 0 };
+          var chef = meneurs[i - debut];
+          if (chef) {
+            u.chef = chef;
+            u.vie = VIE_CHEF;
+          }
+          camp.depart += u.vie;
           u.x = esc.x + u.ox;
           u.y = borner(esc.y + u.oy, HAUT, BAS);
           esc.unites.push(u);
         }
         camp.escouades.push(esc);
-        camp.depart += n * COURAGE[type];
       });
       b.camps.push(camp);
     });
@@ -78,6 +92,12 @@
 
   function toucher(b, u, degats, force) {
     if (u.etat !== 'ok') return;
+    var solide = b.camps[u.camp].dons.solide;
+    if (solide && b.hasard() < solide) {
+      u.touche = 0.25;
+      b.effets.push({ type: 'solide', x: u.x, y: u.y - 30, camp: u.camp });
+      return;
+    }
     u.vie -= degats;
     u.touche = 0.25;
     if (force) {
@@ -167,7 +187,7 @@
     }
   };
   function conduire(b, camp, esc, o, ennemis, dt) {
-    var c = esc.camp, l = debout(esc);
+    var c = esc.camp, l = debout(esc), vite = camp.dons.vite;
     esc.recharge = Math.max(0, esc.recharge - dt);
     if (!l.length) return;
     var x = o ? o.x || 0 : 0, y = o ? o.y || 0 : 0, n = Math.sqrt(x * x + y * y), vitesse = { tireur: 105, cavalier: 185, cata: 80 }[esc.type];
@@ -198,15 +218,15 @@
     if (o && o.a && !esc.recharge) {
       if (esc.type === 'tireur') {
         tirer(b, esc, ennemis);
-        esc.recharge = 1.25;
+        esc.recharge = 1.25 * vite;
       } else if (esc.type === 'cata') {
         lancer(b, esc, 26);
-        esc.recharge = 2.6;
+        esc.recharge = 2.6 * vite;
       } else {
         var v = ennemis.length ? proche(ennemis, esc.x, esc.y) : null;
         if (Math.abs(x) < 0.3 && v) esc.dir = Math.sign(v.x - esc.x) || esc.dir;
         esc.charge = 1.15;
-        esc.recharge = 3.4;
+        esc.recharge = 3.4 * vite;
         l.forEach(function (u) { u.touches = []; });
         b.effets.push({ type: 'charge', x: esc.x, y: esc.y });
       }
@@ -215,12 +235,12 @@
       var cible = proche(ennemis, esc.x, esc.y), lent = [1, 0.7, 0.55][b.aide[c]] || 1;
       if (esc.type === 'tireur' && Math.abs(cible.x - esc.x) < PORTEE_TIR - 30 && Math.abs(cible.y - esc.y) < 130) {
         tirer(b, esc, ennemis);
-        esc.recharge = 2.7 * lent;
+        esc.recharge = 2.7 * lent * vite;
       } else if (esc.type === 'cata') {
         esc.portee = borner(Math.abs(cible.x - esc.x), 190, 1080);
         esc.y += borner(cible.y - esc.y, -40, 40);
         lancer(b, esc, 190);
-        esc.recharge = 6.5 * lent;
+        esc.recharge = 6.5 * lent * vite;
       }
     }
   }

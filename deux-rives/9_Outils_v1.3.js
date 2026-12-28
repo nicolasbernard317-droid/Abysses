@@ -1,10 +1,10 @@
 /**
- * 9_Outils - v1.1 - 28/12/2026
+ * 9_Outils - v1.3 - 28/12/2026
  * Textes, panneaux, menus, particules et bandeaux communs à tous les écrans.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin;
-  DR.versions['9_Outils'] = '1.1';
+  DR.versions['9_Outils'] = '1.3';
   var MARINE = '#00205b', CIEL = '#7cc4fa', ORANGE = '#e07a00', PASTILLE = '#163a7a', BORD = '#3d65a8', TITRE = '"Lilita One","Segoe UI",sans-serif', TEXTE = 'Nunito,"Segoe UI",Roboto,sans-serif';
   var O = DR.Outils = { MARINE: MARINE, CIEL: CIEL, ORANGE: ORANGE };
 
@@ -189,8 +189,8 @@
     x.globalAlpha = 1;
   };
   /** Bandeau de début ou de fin de manche, avec une apparition souple. */
-  O.bandeau = function (x, titre, sous, t, camp) {
-    var k = Math.min(1, t / 0.25), h = 170 * (1 - Math.pow(1 - k, 3)), c = camp >= 0 ? DR.CAMPS[camp] : null;
+  O.bandeau = function (x, titre, sous, t, camp, blague) {
+    var k = Math.min(1, t / 0.25), h = (blague ? 216 : 170) * (1 - Math.pow(1 - k, 3)), c = camp >= 0 ? DR.CAMPS[camp] : null;
     x.fillStyle = c ? c.fonce : MARINE;
     x.globalAlpha = 0.94;
     x.fillRect(0, 330 - h / 2, 1280, h);
@@ -199,8 +199,10 @@
     x.fillRect(0, 330 - h / 2, 1280, 6);
     x.fillRect(0, 324 + h / 2, 1280, 6);
     if (k < 0.6) return;
-    O.grandTitre(x, titre, 640, sous ? 305 : 330, 66);
-    if (sous) O.texte(x, sous, 640, 372, { taille: 32, max: 1180 });
+    var haut = blague ? 24 : 0;
+    O.grandTitre(x, titre, 640, sous ? 305 - haut : 330, 66);
+    if (sous) O.texte(x, sous, 640, 372 - haut, { taille: 32, max: 1180 });
+    if (blague) O.texte(x, blague, 640, 398, { taille: 32, max: 1180, couleur: '#ffe27a' });
   };
   O.jauge = function (x, a, b, l, h, v, couleur, droite) {
     D.boite(x, a, b, l, h, h / 2);

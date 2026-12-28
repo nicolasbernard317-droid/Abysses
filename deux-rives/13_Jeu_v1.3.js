@@ -1,11 +1,11 @@
 /**
- * 13_Jeu - v1.1 - 28/12/2026
+ * 13_Jeu - v1.3 - 28/12/2026
  * Boucle du jeu, sauvegardes, joueurs, médailles, robot et démarrage.
- * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, avant, medailles }, … } }
+ * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, avant, medailles, coupables }, … } }
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, S = DR.Son, R = DR.Regles, C = DR.Commandes, M = window.MesJeux;
-  DR.versions['13_Jeu'] = '1.1';
+  DR.versions['13_Jeu'] = '1.3';
   var CLE = 'deux-rives:sauvegardes', REGLAGES = 'deux-rives:reglages', toile = document.getElementById('jeu'), x = toile.getContext('2d', { alpha: false });
   var scene = null, suivante = null, fondu = 0, pause = null, dernier = 0, qualite = 1, mesure = { n: 0, t: 0 }, garde = null, robot = null;
   var J = DR.Jeu = { partie: null, joueur: null, emplacement: null, horloge: 0, reglages: ouvrirCle(REGLAGES) || {}, sauvegardes: null };
@@ -92,6 +92,7 @@
     var p = J.sauvegardes.emplacements[cle];
     J.emplacement = cle;
     J.partie = JSON.parse(JSON.stringify(p.etat));
+    R.installer(J.partie);
     C.aDeux(J.partie.joueurs === 2);
     J.aller(J.partie.joueurs === 2 ? 'deux' : 'carte', { reprise: true });
   };
@@ -106,7 +107,10 @@
   };
   J.remonter = function () {
     var p = J.sauvegardes.emplacements[J.emplacement];
+    var histoire = J.partie && J.partie.histoire;
     J.partie = JSON.parse(p.avant[0]);
+    R.installer(J.partie);
+    if (histoire) J.partie.histoire = histoire;
     J.partie.serie = 2;
     p.avant = p.avant.slice(0, 1);
     J.sauver();
@@ -174,12 +178,17 @@
     return [0, 1].map(function (c) { return robot ? 0 : J.joueurDe(c) < 0 ? (e.niveau === 2 ? 2 : 0) : e.joueurs === 2 ? 1 : Math.min(2, [2, 1, 0][e.niveau] + (J.enSerie(e) ? 1 : 0)); });
   };
   J.joue = function (quoi) { return !!J.partie[quoi]; };
-  /** Médailles d'un joueur, toutes parties réunies. */
-  J.medaillesDe = function (id) {
+  /** Ce qu'un joueur a gagné, toutes parties réunies. */
+  function reunir(id, quoi) {
     var e = J.sauvegardes.emplacements, l = [];
-    Object.keys(e).forEach(function (k) { if (k === id || k.indexOf(id + '~') === 0) l = l.concat(e[k].medailles || []); });
+    Object.keys(e).forEach(function (k) { if (k === id || k.indexOf(id + '~') === 0) l = l.concat(e[k][quoi] || []); });
     return l;
-  };
+  }
+  J.medaillesDe = function (id) { return reunir(id, 'medailles'); };
+  /** Coupables déjà démasqués par le joueur. */
+  J.coupables = function () { return robot || !J.joueur ? [] : reunir(J.joueur.id, 'coupables'); };
+  /** Faut-il montrer les scènes d'histoire ? */
+  J.raconte = function () { return !robot && J.reglages.histoire !== false; };
   var neuves = [];
   J.medaille = function (nom, camp) {
     if (robot || J.partie.joueurs === 2 || J.joueurDe(camp) < 0) return;
@@ -197,6 +206,17 @@
       robot.suite();
       return;
     }
+    var recits = [], secret = false;
+    if (bien && e.fini.raison === 'capitale' && e.joueurs === 1 && p && J.raconte()) {
+      var qui = DR.Histoire.de(e).coupable;
+      if (J.coupables().indexOf(qui) < 0) {
+        p.coupables = (p.coupables || []).concat(qui);
+        secret = J.coupables().length === 3;
+      }
+      J.medaille('detective', g);
+      if (secret) J.medaille('limier', g);
+    }
+    recits = DR.Histoire.deFin(e, bien, secret);
     if (bien) {
       J.medaille('victoire', g);
       if (e.tour <= 8) J.medaille('eclair', g);
@@ -211,7 +231,9 @@
       p.modifie = new Date().toISOString();
     }
     ecrire();
-    J.aller('fin', { gagnant: g, bien: bien, retour: !bien && p && (p.avant || []).length > 0, texte: e.fini.raison === 'capitale' ? DR.REGIONS[R.capitale[1 - g]].nom + ' est tombée, les deux rives sont réunies' : 'Le plus grand royaume l\'emporte au tour ' + R.TOURS_MAX, lignes: [['Tours', String(Math.min(e.tour, R.TOURS_MAX))], ['Régions', R.regions(e, g) + ' / 15'], ['Batailles gagnées', String(e.gagnees[g])]], nouvelles: neuves.splice(0) });
+    var fin = { gagnant: g, bien: bien, retour: !bien && p && (p.avant || []).length > 0, texte: e.fini.raison === 'capitale' ? DR.REGIONS[R.capitale[1 - g]].nom + ' est tombée, les deux rives sont réunies' : 'Le plus grand royaume l\'emporte au tour ' + R.TOURS_MAX, lignes: [['Tours', String(Math.min(e.tour, R.TOURS_MAX))], ['Régions', R.regions(e, g) + ' / 15'], ['Batailles gagnées', String(e.gagnees[g])]], nouvelles: neuves.splice(0) };
+    if (recits.length) J.aller('recit', { scenes: recits, suite: function () { J.aller('fin', fin); } });
+    else J.aller('fin', fin);
   };
   J.regler = function () {
     S.regler(J.reglages.musique === false, J.reglages.sons === false || !!robot);
@@ -291,6 +313,7 @@
       garde = null;
     }
     if (cmd.tous.a || cmd.tous.b || cmd.clics.length || cmd.pause) S.reveiller();
+    else if (S.bloque() && navigator.userActivation && navigator.userActivation.hasBeenActive && !M.fige()) S.reveiller();
     S.suivre();
     if (suivante && !pause) changer();
     if (cmd.pause) basculerPause();
@@ -311,6 +334,7 @@
       D.membre(x, [px + 43, py + 16, px + 43, py + 40], '#fff', 5);
       if (cmd.clics.some(function (p) { return p.x > px - 10 && p.x < px + 76 && p.y > py - 10 && p.y < py + 66; })) basculerPause();
     }
+    if (S.bloque() && !robot && C.derniere === 'manette') O.texte(x, 'Pas de son ? Touche l\'écran ou le clavier une fois', 640, J.ecran === 'carte' ? 88 : 18, { taille: 22, contour: '#00205b' });
     if (pause) DR.dessinerPause(x, pause);
     if (fondu > 0) {
       fondu = Math.max(0, fondu - dt * 3.6);

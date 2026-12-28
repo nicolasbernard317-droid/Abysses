@@ -1,10 +1,10 @@
 /**
- * 11_Carte - v1.1 - 28/12/2026
+ * 11_Carte - v1.3 - 28/12/2026
  * Écran de conquête : choix d'une armée, déplacement, tour de l'ordinateur et enchaînement des combats.
  */
 (function () {
-  var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles, borner = DR.borner;
-  DR.versions['11_Carte'] = '1.1';
+  var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles, borner = DR.borner, H = DR.Histoire;
+  DR.versions['11_Carte'] = '1.3';
   var FIN = { x: 1010, y: 664, l: 250, h: 48 };
   var SURPRISES = {
     banquet: ['Banquet !', 'Cette armée a trop mangé, elle ne bouge pas'],
@@ -14,7 +14,7 @@
   function place(region) { return { x: DR.REGIONS[region].x, y: DR.REGIONS[region].y + 22 }; }
 
   DR.scenes.carte = function (o) {
-    var e = DR.Jeu.partie, s = { t: 0, total: 0, phase: 'debut', arme: null, vise: null, annonce: null, p: [], voyage: null, menu: null, conseil: '' }, voile = null;
+    var e = DR.Jeu.partie, s = { t: 0, total: 0, phase: 'debut', arme: null, vise: null, annonce: null, p: [], voyage: null, menu: null, conseil: '', bele: 0 }, voile = null;
     s.entrer = function () {
       S.jouer('carte');
       F.carte();
@@ -25,7 +25,7 @@
     };
     function repeindre() { voile = F.couleurs(e.prop); }
     function humain() { return DR.Jeu.joueurDe(e.camp) >= 0; }
-    function annoncer(titre, sous, camp) { s.annonce = { titre: titre, sous: sous, camp: camp === undefined ? -1 : camp, t: 0 }; }
+    function annoncer(titre, sous, camp, blague) { s.annonce = { titre: titre, sous: sous, camp: camp === undefined ? -1 : camp, t: 0, blague: blague }; }
     function cibles() { return s.arme ? R.cibles(e, s.arme) : []; }
     /** Éléments que la croix peut atteindre : armées prêtes, ou destinations, et le bouton de fin. */
     function points() {
@@ -80,6 +80,7 @@
       s.vise = null;
       s.voyage = { a: a, c: c, de: place(a.region), vers: place(c.region), t: 0, mer: R.parMer(a.region, c.region) };
       s.phase = 'voyage';
+      if (c.type === 'bataille' || c.type === 'naval' || c.type === 'donjon') S.partirAttaque(a.camp, c.type);
     }
     function finir() {
       S.effet('oui');
@@ -100,9 +101,9 @@
       DR.Jeu.sauver();
       DR.Jeu.aller('carte', { annonce: annonce });
     }
-    function rapide(texte, sous, camp) {
+    function rapide(texte, sous, camp, blague) {
       repeindre();
-      annoncer(texte, sous, camp);
+      annoncer(texte, sous, camp, blague);
       if (termine()) return;
       s.phase = 'jeu';
       s.t = 0;
@@ -113,37 +114,39 @@
       e.serie = DR.Jeu.joueurDe(gagnant) >= 0 ? 0 : (e.serie || 0) + 1;
     }
     function aTerre(a, region, debarquement) {
-      var d = R.armeeEn(e, region), c = a.camp, forces = c ? [d.force, a.force] : [a.force, d.force];
+      var d = R.armeeEn(e, region), c = a.camp, forces = c ? [d.force, a.force] : [a.force, d.force], chefs = c ? [R.chefsDe(d), R.chefsDe(a)] : [R.chefsDe(a), R.chefsDe(d)];
       function apres(gagnant, reste) {
         compter(gagnant);
+        if (chefs[1 - gagnant].length) DR.Jeu.medaille('prise', gagnant);
         R.apresBataille(e, a, region, gagnant === c, reste);
         if (gagnant === c && debarquement) DR.Jeu.medaille('debarquement', c);
       }
       if (!DR.Jeu.joue('batailles')) {
-        var r = R.batailleAuto(a.force, d.force), g = r.gagne ? c : 1 - c;
+        var r = R.batailleAuto(R.poids(a), R.poids(d)), g = r.gagne ? c : 1 - c, prise = DR.sortDesChefs(chefs[1 - g], 1 - g);
         apres(g, r.reste);
         S.effet('coup');
-        rapide('Les ' + DR.CAMPS[g].nom + ' gagnent !', 'Bataille de ' + DR.REGIONS[region].nom, g);
+        rapide('Les ' + DR.CAMPS[g].nom + ' gagnent !', 'Bataille de ' + DR.REGIONS[region].nom, g, prise);
         return;
       }
-      DR.Jeu.aller('bataille', { region: region, attaquant: c, forces: forces, debarquement: debarquement, fini: function (gagnant, reste) {
+      DR.Jeu.aller('bataille', { region: region, attaquant: c, forces: forces, chefs: chefs, debarquement: debarquement, fini: function (gagnant, reste) {
         apres(gagnant, reste);
         suite();
       } });
     }
     function enMer(a, region) {
-      var d = R.armeeEn(e, region), c = a.camp, forces = c ? [d.force, a.force] : [a.force, d.force];
+      var d = R.armeeEn(e, region), c = a.camp, forces = c ? [d.force, a.force] : [a.force, d.force], chefs = c ? [R.chefsDe(d), R.chefsDe(a)] : [R.chefsDe(a), R.chefsDe(d)];
       if (!DR.Jeu.joue('batailles')) {
-        var r = R.batailleAuto(a.force, d.force);
+        var r = R.batailleAuto(R.poids(a), R.poids(d)), prise = DR.sortDesChefs(chefs[c], c);
         if (R.apresNaval(e, a, region, r.gagne, r.reste)) aTerre(a, region, true);
         else {
           compter(1 - c);
-          rapide('Flotte repoussée !', DR.REGIONS[region].nom + ' résiste', 1 - c);
+          rapide('Flotte repoussée !', DR.REGIONS[region].nom + ' résiste', 1 - c, prise);
         }
         return;
       }
-      DR.Jeu.aller('naval', { region: region, attaquant: c, forces: forces, fini: function (gagnant, reste) {
+      DR.Jeu.aller('naval', { region: region, attaquant: c, forces: forces, chefs: chefs, fini: function (gagnant, reste) {
         if (gagnant === c) DR.Jeu.medaille('naval', c);
+        else if (chefs[c].length) DR.Jeu.medaille('prise', gagnant);
         if (R.apresNaval(e, a, region, gagnant === c, reste)) aTerre(a, region, true);
         else {
           compter(gagnant);
@@ -182,6 +185,7 @@
     function proposerRaid() {
       if (!R.raidPossible(e) || !DR.Jeu.joue('raids')) return false;
       function raid() {
+        S.partirAttaque(e.camp, 'poursuite');
         DR.Jeu.aller('poursuite', { attaquant: e.camp, fini: function (n) {
           var pris = R.apresRaid(e, n);
           if (pris >= 4) DR.Jeu.medaille('tresor', e.camp);
@@ -201,16 +205,47 @@
       return true;
     }
 
+    /** Un chef prisonnier peut revenir tout de suite, contre des écus. */
+    function proposerRancon() {
+      var p = R.rachetable(e), k = p && DR.CHEFS[p.chef];
+      if (!p) return false;
+      function payer() {
+        R.racheter(e, p);
+        S.effet('ecu');
+        annoncer(k.nom + ' est de retour !', 'Madame Topaze a fait l\'échange. Elle garde la monnaie.', e.camp);
+        DR.Jeu.sauver();
+        s.phase = 'jeu';
+        s.menu = null;
+        s.vise = null;
+      }
+      if (!humain()) {
+        if (DR.Jeu.niveauDe(e.camp) && Math.random() < 0.5) payer();
+        return !!s.annonce;
+      }
+      s.phase = 'rancon';
+      s.rancon = p;
+      s.menu = O.menu([{ t: 'Payer ' + R.RANCON + ' écus', f: payer }, { t: 'Attendre', f: function () { p.refus = true; s.phase = 'jeu'; s.menu = null; } }], { x: 440, y: 380, l: 400, h: 70, ecart: 18 });
+      return true;
+    }
+
     s.maj = function (cmd) {
       s.total += cmd.dt;
       s.t += cmd.dt;
+      s.bele -= cmd.dt;
       O.majParticules(s.p, cmd.dt);
       if (s.annonce) {
         s.annonce.t += cmd.dt;
-        if (s.annonce.t > 2.6 || s.annonce.t > 0.35 && (cmd.tous.a || cmd.clics.length)) s.annonce = null;
+        if (s.annonce.t > (s.annonce.blague ? 3.6 : 2.6) || s.annonce.t > 0.35 && (cmd.tous.a || cmd.clics.length)) s.annonce = null;
         return;
       }
       if (s.phase === 'debut') {
+        var recit = H.duTour(e, humain());
+        if (recit) {
+          DR.Jeu.sauver();
+          DR.Jeu.aller('recit', { scenes: [recit], suite: function () { DR.Jeu.aller('carte'); } });
+          s.phase = 'recit';
+          return;
+        }
         var info = R.debutTour(e), qui = DR.Jeu.nomDe(e.camp);
         // Coup de pouce à celui qui perd souvent
         if (humain() && DR.Jeu.enSerie(e) && !info.renfort && e.niveau < 2) {
@@ -224,15 +259,23 @@
         s.phase = 'jeu';
         s.t = 0;
         s.vise = null;
-        if (info.surprise) annoncer(SURPRISES[info.surprise.type][0], info.surprise.region >= 0 ? DR.REGIONS[info.surprise.region].nom + ' : ' + SURPRISES[info.surprise.type][1].charAt(0).toLowerCase() + SURPRISES[info.surprise.type][1].slice(1) : SURPRISES[info.surprise.type][1]);
-        else annoncer(humain() ? (e.joueurs === 2 ? 'À toi, ' + qui + ' !' : 'À toi de jouer !') : 'Tour des ' + DR.CAMPS[e.camp].nom, info.renfort ? 'Une nouvelle armée arrive à ' + DR.REGIONS[R.capitale[e.camp]].nom : info.gain ? '+' + Math.round(info.gain * 10) / 10 + ' écus' : 'Conquiers la capitale ennemie', e.camp);
-        s.raid = true;
+        if (info.surprise) annoncer(SURPRISES[info.surprise.type][0], info.surprise.region >= 0 ? DR.REGIONS[info.surprise.region].nom + ' : ' + SURPRISES[info.surprise.type][1].charAt(0).toLowerCase() + SURPRISES[info.surprise.type][1].slice(1) : SURPRISES[info.surprise.type][1], -1, H.phrase(info.surprise.type));
+        else annoncer(humain() ? (e.joueurs === 2 ? 'À toi, ' + qui + ' !' : 'À toi de jouer !') : 'Tour des ' + DR.CAMPS[e.camp].nom, info.renfort ? 'Une nouvelle armée arrive à ' + DR.REGIONS[R.capitale[e.camp]].nom : info.gain ? '+' + Math.round(info.gain * 10) / 10 + ' écus' : 'Conquiers la capitale ennemie', e.camp, info.retours.length ? info.retours.map(function (k) { return DR.CHEFS[k].nom; }).join(' et ') + (info.retours.length > 1 ? ' sont de retour !' : ' est de retour !') : info.renfort ? H.phrase('renfort') : '');
+        s.raid = s.achat = true;
         return;
       }
       if (s.phase === 'voyage') {
         s.voyage.t += cmd.dt / 0.65;
         if (Math.random() < 0.3) S.effet(s.voyage.mer ? 'coffre' : 'pas');
         if (s.voyage.t >= 1) arriver();
+        return;
+      }
+      if (s.achat) {
+        s.achat = false;
+        if (proposerRancon()) return;
+      }
+      if (s.phase === 'rancon') {
+        O.majMenu(s.menu, cmd, s.menu.options[1].f);
         return;
       }
       if (s.raid) {
@@ -274,7 +317,7 @@
           var autre = R.pretes(e).filter(function (a) { return Math.hypot(place(a.region).x - p.x, place(a.region).y - 30 - p.y) < 66; })[0];
           s.arme = autre || null;
           s.vise = null;
-        }
+        } else if (H.saluer(DR.Jeu.horloge, p)) s.bele = 1.5;
       });
       if (s.phase !== 'jeu') return;
       if (j.a) valider();
@@ -282,7 +325,7 @@
         S.effet('non');
         s.vise = { armee: s.arme };
         s.arme = null;
-      }
+      } else if (j.b && H.saluer(DR.Jeu.horloge)) s.bele = 1.5;
     }
 
     function dessinerArmee(x, a, px, py, sens, marche) {
@@ -301,7 +344,36 @@
       D.bouclier(x, px - 30, py - 4, 14, a.camp);
       D.rond(x, px - 30, py - 4, 10, 10, '#fff', 1.6);
       O.texte(x, String(a.force), px - 30, py - 3, { taille: 18, couleur: '#20202c' });
+      R.chefsDe(a).forEach(function (q, i) { medaillon(x, q, px + 32 * sens * (i ? 1.9 : 1) + (sens < 0 ? 0 : 6), py - 62 - i * 4, 21); });
       if (R.bloquee(e, a)) O.texte(x, 'Banquet !', px, py - 76, { taille: 22, titre: true, couleur: '#ffd15c', contour: '#20202c' });
+    }
+    /** Tête d'un chef dans un rond à la couleur de son camp, gardée en image : elle est redessinée à chaque instant. */
+    function medaillon(x, qui, px, py, r) {
+      var c = DR.CHEFS[qui].camp, m = r + 4;
+      D.poser(x, D.image('medaillon' + qui + r, 2 * m, 2 * m, m, m, function (d) {
+        D.rond(d, 0, 0, r, r, DR.CAMPS[c].clair, 0);
+        d.save();
+        d.beginPath();
+        d.arc(0, 0, r, 0, 6.29);
+        d.clip();
+        D.poser(d, H.portrait(qui, 1, false), 0, r * 1.86, c ? -1 : 1, r / 98);
+        d.restore();
+        D.rond(d, 0, 0, r, r, null, 3);
+        d.lineWidth = 2;
+        d.strokeStyle = '#ffd15c';
+        d.stroke();
+      }), px, py, 1, 1);
+    }
+    /** Les chefs de chaque camp, sous son panneau. Derrière des barreaux : prisonnier, avec le nombre de tours. */
+    function chefs(x) {
+      Object.keys(DR.CHEFS).forEach(function (q, n) {
+        var c = DR.CHEFS[q].camp, i = n % 2, px = c ? 1238 - i * 62 : 42 + i * 62, p = R.captifs(e, c).filter(function (k) { return k.chef === q; })[0];
+        medaillon(x, q, px, 98, 26);
+        if (!p) return;
+        D.rond(x, px, 98, 26, 26, 'rgba(0,14,44,.3)', 0);
+        [-12, 0, 12].forEach(function (d) { D.membre(x, [px + d, 80, px + d, 116], '#9aa5b1', 2.5); });
+        O.texte(x, String(Math.max(1, p.retour - e.tour)), px, 134, { taille: 24, titre: true, couleur: '#ffd15c', contour: '#20202c' });
+      });
     }
     function drapeau(x, px, py, c) {
       if (c < 0) return;
@@ -360,6 +432,7 @@
           x.stroke();
         });
       }
+      H.dessinerChevre(x, e, DR.Jeu.horloge, s.bele);
       e.armees.slice().sort(function (a, b) { return DR.REGIONS[a.region].y - DR.REGIONS[b.region].y; }).forEach(function (a) {
         if (s.voyage && s.voyage.a === a) return;
         var p = place(a.region);
@@ -381,7 +454,18 @@
         D.forme(x, [q.x - 24, yq - 22, q.x + 24, yq - 22, q.x, yq + 8], '#ffd15c', 4);
       }
       entete(x);
+      chefs(x);
       pied(x, choix);
+      if (s.phase === 'rancon') {
+        var pris = DR.CHEFS[s.rancon.chef], tours = s.rancon.retour - e.tour;
+        O.voile(x, 0.6);
+        O.panneau(x, 300, 170, 680, 410);
+        H.dessinerPersonnage(x, s.rancon.chef, 395, 372, 1, 0.55);
+        O.grandTitre(x, pris.nom + (pris.elle ? ' est prisonnière' : ' est prisonnier'), 690, 235, 40);
+        O.texte(x, 'Retour dans ' + tours + (tours > 1 ? ' tours' : ' tour') + ',', 690, 300, { taille: 30 });
+        O.texte(x, 'ou tout de suite contre ' + R.RANCON + ' écus.', 690, 338, { taille: 30 });
+        O.dessinerMenu(x, s.menu);
+      }
       if (s.phase === 'raid') {
         O.voile(x, 0.6);
         O.panneau(x, 300, 170, 680, 410);
@@ -390,7 +474,7 @@
         O.texte(x, 'Vole les écus de l\'ennemi !', 640, 338, { taille: 30 });
         O.dessinerMenu(x, s.menu);
       }
-      if (s.annonce) O.bandeau(x, s.annonce.titre, s.annonce.sous, s.annonce.t, s.annonce.camp);
+      if (s.annonce) O.bandeau(x, s.annonce.titre, s.annonce.sous, s.annonce.t, s.annonce.camp, s.annonce.blague);
     };
     function entete(x) {
       [0, 1].forEach(function (c) {
@@ -410,8 +494,8 @@
       var c = s.vise && s.vise.cible, texte = '';
       if (c) {
         var d = R.armeeEn(e, c.region), nom = DR.REGIONS[c.region].nom;
-        texte = { libre: e.prop[c.region] === e.camp ? 'Aller à ' + nom : 'Conquérir ' + nom, renfort: 'Réunir les armées à ' + nom, bataille: 'Attaquer ' + nom, naval: 'Traverser vers ' + nom, donjon: 'Prendre le donjon de ' + nom }[c.type] + (d && c.type !== 'renfort' ? ' : ' + s.arme.force + ' contre ' + d.force : '');
-      } else if (s.vise && s.vise.armee) texte = 'Choisis une armée';
+        texte = { libre: e.prop[c.region] === e.camp ? 'Aller à ' + nom : 'Conquérir ' + nom, renfort: 'Réunir les armées à ' + nom, bataille: 'Attaquer ' + nom, naval: 'Traverser vers ' + nom, donjon: 'Prendre le donjon de ' + nom }[c.type] + (d && c.type !== 'renfort' ? ' : ' + s.arme.force + ' contre ' + d.force : '') + (d && c.type !== 'renfort' && R.chefsDe(d).length ? ', et ' + R.chefsDe(d).map(function (k) { return DR.CHEFS[k].nom; }).join(' et ') : '');
+      } else if (s.vise && s.vise.armee) texte = R.chefsDe(s.vise.armee).map(function (k) { return DR.CHEFS[k].nom + ' : ' + DR.DONS[DR.CHEFS[k].don]; }).join(', ') || 'Choisis une armée';
       if (texte) {
         O.panneau(x, 24, 662, 560, 50, { r: 14 });
         O.texte(x, texte, 304, 688, { taille: 27, max: 530 });
