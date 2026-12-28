@@ -1,5 +1,5 @@
 /**
- * manette - v2.3 - 28/12/2026
+ * manette - v2.4 - 28/12/2026
  * Socle commun à tous les jeux de « Mes jeux ». À charger en premier, avant le code du jeu.
  * Règle unique : croix = choisir, A = oui, B = retour, Start = pause du jeu, Select = écran « Continuer / Changer de jeu ».
  * - Le jeu reçoit la manette réellement utilisée, jamais le bouton Select, et rien pendant que l'écran commun est ouvert.
@@ -9,6 +9,7 @@
  * - Robot : lancé depuis le coin des parents, il joue avec les sauvegardes en lecture seule.
  * - Appareil relié au partage : la dernière partie est cherchée avant le début du jeu (synchro.js), 5 secondes au plus.
  * - « Qui joue ? » : mêmes joueurs dans tous les jeux, questions et saisie d'un prénom à la manette, au clavier ou au doigt.
+ * - Jeu rangé dans le dossier d'un autre : son nom est lu dans data-jeu, sur la balise html de sa page.
  * - Journal commun : fluidité, manettes, erreurs et temps de jeu, gardés sur l'appareil.
  */
 (function () {
@@ -91,7 +92,7 @@
   });
 
   // Journal : une ligne par partie, les 6 dernières de chaque jeu
-  var jeu = location.pathname.split('/')[1] || 'jeu', partie = { date: Date.now(), duree: 0, images: 0, temps: 0, lentes: 0, longues: 0, delais: 0, appuis: 0, menus: 0, coupures: 0, manettes: [], erreurs: [], ecran: '', robot: robot, resultats: [] };
+  var jeu = document.documentElement.getAttribute('data-jeu') || location.pathname.split('/')[1] || 'jeu', partie = { date: Date.now(), duree: 0, images: 0, temps: 0, lentes: 0, longues: 0, delais: 0, appuis: 0, menus: 0, coupures: 0, manettes: [], erreurs: [], ecran: '', robot: robot, resultats: [] };
   function noter(texte) {
     partie.resultats = partie.resultats.concat(String(texte).slice(0, 60)).slice(-12);
     garder();

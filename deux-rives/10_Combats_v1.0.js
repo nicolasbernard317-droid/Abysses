@@ -1,0 +1,599 @@
+/**
+ * 10_Combats - v1.0 - 28/12/2026
+ * Écrans d'action : bataille à terre, bataille navale, assaut du donjon et poursuite en mer.
+ */
+(function () {
+  var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, B = DR.Bataille, N = DR.Naval, T = DR.Donjon, V = DR.Poursuite, borner = DR.borner, PAS = 1 / 60;
+  DR.versions['10_Combats'] = '1.0';
+  var NOMS = [{ tireur: 'Haches', cavalier: 'Cavaliers', cata: 'Catapulte' }, { tireur: 'Archers', cavalier: 'Chevaliers', cata: 'Catapulte' }];
+
+  /**
+   * Déroulé commun : annonce, action, résultat.
+   * k : titre, sous, aides, camp, creer, pas(j, cmd, premier), dessiner(x, s), effet(e, s), bilan(j)
+   */
+  function action(k, fini) {
+    var s = { j: k.creer(), p: [], phase: 'annonce', t: 0, total: 0, reste: 0, secousse: 0, k: k };
+    s.entrer = function () {
+      S.jouer(k.theme);
+      if (k.preparer) k.preparer(s);
+    };
+    s.action = function () { return s.phase === 'jeu'; };
+    s.maj = function (cmd) {
+      s.t += cmd.dt;
+      s.total += cmd.dt;
+      O.majParticules(s.p, cmd.dt);
+      s.secousse = Math.max(0, s.secousse - cmd.dt * 26);
+      if (s.phase === 'annonce') {
+        if (s.t > 3.6 || s.t > 0.4 && (cmd.tous.a || cmd.clics.length)) {
+          s.phase = 'jeu';
+          s.t = 0;
+          S.effet('tour');
+        }
+        return;
+      }
+      if (s.phase === 'jeu') {
+        s.reste = Math.min(0.1, s.reste + cmd.dt);
+        var premier = true;
+        while (s.reste >= PAS && !s.j.fini) {
+          s.reste -= PAS;
+          k.pas(s.j, cmd, premier);
+          premier = false;
+          s.j.effets.forEach(function (e) { k.effet(e, s); });
+          s.j.effets = [];
+        }
+        // Un appui arrivé entre deux étapes n'est pas perdu
+        cmd.garder = premier;
+        if (s.j.fini) {
+          s.phase = 'fin';
+          s.t = 0;
+          s.bilan = k.bilan(s.j);
+          S.jouer('');
+          S.effet(s.bilan.bien ? 'victoire' : 'defaite');
+        }
+        return;
+      }
+      if (s.t < 0.9) return;
+      if (s.t > 3.2 || cmd.tous.a || cmd.clics.length) fini(s.j);
+    };
+    s.dessiner = function (x) {
+      x.save();
+      if (s.secousse) x.translate((Math.random() - 0.5) * s.secousse, (Math.random() - 0.5) * s.secousse);
+      k.dessiner(x, s);
+      x.restore();
+      if (s.phase === 'annonce') {
+        O.bandeau(x, k.titre, k.sous, s.t, k.camp);
+        O.aides(x, k.aides, 640, 470);
+      }
+      if (s.phase === 'fin') {
+        if (s.t < 1.6 && s.bilan.bien && Math.random() < 0.5) O.eclat(s.p, 5, { x: Math.random() * 1280, y: -10, v: 40, angle: 1.57, g: 160, vie: 2.4, r: 8, c: ['#ffd15c', '#7fe6e0', '#ff8f9a', '#fff'], forme: 'papier' });
+        O.dessinerParticules(x, s.p);
+        O.bandeau(x, s.bilan.titre, s.bilan.sous, s.t, s.bilan.camp);
+      }
+    };
+    return s;
+  }
+  /** Ordres d'un camp : joueur, ou cerveau de l'ordinateur. */
+  function ordres(camp, cmd, premier, cerveau) {
+    var j = DR.Jeu.joueurDe(camp);
+    if (j < 0) return cerveau(DR.Jeu.niveauDe(camp));
+    var o = cmd.joueurs[j];
+    return { x: o.x, y: o.y, a: premier && o.a, b: premier && o.b };
+  }
+  function bonCote(gagnant) { return DR.Jeu.joueurDe(gagnant) >= 0 || DR.Jeu.joueurDe(1 - gagnant) < 0; }
+  function horloge(x, temps) {
+    var presse = temps < 10 && temps % 1 > 0.5;
+    O.panneau(x, 585, 12, 110, 58, { bord: presse ? '#ff6a5a' : undefined });
+    O.texte(x, String(Math.ceil(temps)), 640, 43, { taille: 38, titre: true, couleur: presse ? '#ff9a8c' : '#fff' });
+  }
+  function enTete(x, noms, valeurs, camps) {
+    [0, 1].forEach(function (i) {
+      var c = camps[i], a = i ? 730 : 96;
+      D.bouclier(x, i ? 1232 : 48, 42, 30, c);
+      O.texte(x, noms[i], i ? 1182 : 98, 22, { taille: 24, aligne: i ? 'right' : 'left', contour: '#20202c' });
+      O.jauge(x, a, 40, 454, 22, valeurs[i], DR.CAMPS[c].vif, i === 1);
+    });
+  }
+  DR.dessinerDoigt = function (x) {
+    var m = DR.Commandes.manche();
+    x.globalAlpha = 0.55;
+    D.rond(x, m ? m.x0 : 150, m ? m.y0 : 560, 74, 74, 'rgba(0,32,91,.55)', 4);
+    D.rond(x, m ? borner(m.x, m.x0 - 60, m.x0 + 60) : 150, m ? borner(m.y, m.y0 - 60, m.y0 + 60) : 560, 34, 34, '#7cc4fa', 3);
+    [[1160, 580, 'A', 62, '#0077c8'], [950, 610, 'B', 48, '#e07a00']].forEach(function (b) {
+      D.rond(x, b[0], b[1], b[3], b[3], b[4], 4);
+      O.texte(x, b[2], b[0], b[1] + 2, { taille: 46, titre: true });
+    });
+    x.globalAlpha = 1;
+  };
+
+  // Bataille à terre
+  function effetBataille(e, s) {
+    var P = s.p;
+    if (e.type === 'tir') S.effet(e.x < 640 && e.n ? 'haches' : 'fleches');
+    if (['charge', 'catapulte', 'coup', 'touche', 'poc', 'splash', 'choc', 'fuite'].indexOf(e.type) >= 0) S.effet(e.type);
+    if (e.type === 'touche') O.eclat(P, 5, { x: e.x, y: e.y, v: 150, vie: 0.35, r: 6, c: ['#ffe27a', '#fff'], forme: 'etoile' });
+    if (e.type === 'fuite') {
+      O.mot(P, ['Au secours !', 'Je rentre !', 'Aïe !', 'Maman !', 'On se replie !'][Math.floor(Math.random() * 5)], e.x, e.y - 30, DR.CAMPS[e.camp].clair, 24);
+      O.eclat(P, 6, { x: e.x, y: e.y + 26, v: 70, vie: 0.6, r: 9, c: 'rgba(230,220,190,.8)', gonfle: 16 });
+    }
+    if (e.type === 'coup') O.eclat(P, 7, { x: e.x, y: e.y, v: 220, vie: 0.25, r: 4, c: ['#fff', '#ffd15c'], forme: 'etoile' });
+    if (e.type === 'charge') O.eclat(P, 14, { x: e.x, y: e.y, large: 90, v: 60, vie: 0.7, r: 10, c: 'rgba(214,190,140,.7)', gonfle: 18 });
+    if (e.type === 'choc') {
+      O.eclat(P, 8, { x: e.x, y: e.y, v: 170, vie: 0.4, r: 7, c: ['#ffd15c', '#fff'], forme: 'etoile' });
+      s.secousse = 7;
+    }
+    if (e.type === 'splash') {
+      s.secousse = 12;
+      O.eclat(P, 16, { x: e.x, y: e.y, v: 260, monte: 150, g: 700, vie: 0.7, r: 7, c: ['#7a5a36', '#9a7a4a', '#5a4428'] });
+      O.eclat(P, 8, { x: e.x, y: e.y, large: 40, v: 60, vie: 0.8, r: 16, c: 'rgba(210,196,168,.75)', gonfle: 26 });
+      var d = s.fond.x;
+      D.rond(d, e.x, e.y, 34, 15, 'rgba(58,40,22,.5)', 0);
+      D.rond(d, e.x + 2, e.y + 1, 22, 9, 'rgba(30,20,12,.5)', 0);
+    }
+  }
+  function dessinerUnite(x, u, esc, t) {
+    if (u.etat === 'parti') return;
+    var f = Math.floor(u.anim) % 6, pose = 'marche', bouge = u.dernierX !== undefined && Math.abs(u.x - u.dernierX) + Math.abs(u.y - u.dernierY) > 0.25;
+    u.dernierX = u.x;
+    u.dernierY = u.y;
+    if (u.etat === 'fuite') pose = 'marche';
+    else if (u.sonne > 0) pose = 'sonne';
+    else if (u.coup > 0) pose = 'coup';
+    else if (u.type === 'cata') pose = u.tir > 0 ? 'tir' : 'pose';
+    else if (u.type === 'cavalier' && esc.charge > 0) pose = 'charge';
+    else if (u.tir > 0) pose = 'tir';
+    else if (!bouge) pose = u.type === 'tireur' && u.camp && esc.recharge < 0.4 ? 'vise' : 'pose';
+    if (pose !== 'marche' && pose !== 'charge') f = u.type === 'cavalier' ? -1 : 0;
+    if (u.type === 'cata' && u.etat === 'fuite') {
+      pose = 'pose';
+      f = 0;
+    }
+    var k = 0.82 + (u.y - 200) / 1900, saut = u.touche > 0 ? Math.sin(u.touche / 0.25 * Math.PI) * 9 : 0;
+    D.ombre(x, u.x, u.y + 1, (u.type === 'tireur' ? 17 : 36) * k, (u.type === 'tireur' ? 6 : 11) * k);
+    D.poser(x, D.soldat(u.type, u.camp, pose, f), u.x, u.y - saut, u.sens, k);
+    if (u.sonne > 0) for (var i = 0; i < 3; i++) O.texte(x, '★', u.x + Math.cos(t * 6 + i * 2.1) * 20, u.y - 88 + Math.sin(t * 6 + i * 2.1) * 6, { taille: 17, couleur: '#ffd15c', contour: '#20202c' });
+  }
+  function viseur(x, px, py, r, couleur, t) {
+    x.save();
+    x.translate(px, py);
+    x.scale(1, 0.6);
+    x.lineWidth = 5;
+    x.strokeStyle = couleur;
+    x.setLineDash([16, 10]);
+    x.lineDashOffset = -t * 40;
+    x.beginPath();
+    x.arc(0, 0, r, 0, 6.29);
+    x.stroke();
+    x.setLineDash([]);
+    x.beginPath();
+    x.moveTo(-14, 0);
+    x.lineTo(14, 0);
+    x.moveTo(0, -20);
+    x.lineTo(0, 20);
+    x.stroke();
+    x.restore();
+  }
+  function dessinerBataille(x, s) {
+    var b = s.j, t = s.total;
+    x.drawImage(s.fond.c, 0, 0, 1280, 720);
+    // Repères de l'escouade dirigée par un joueur
+    b.camps.forEach(function (camp, c) {
+      if (DR.Jeu.joueurDe(c) < 0) return;
+      var esc = camp.escouades[camp.actif];
+      B.debout(esc).forEach(function (u) {
+        x.lineWidth = 4;
+        x.strokeStyle = '#fff';
+        x.fillStyle = 'rgba(255,226,122,.42)';
+        x.beginPath();
+        x.ellipse(u.x, u.y + 1, (u.type === 'tireur' ? 21 : 41) + Math.sin(t * 6) * 1.5, u.type === 'tireur' ? 9 : 15, 0, 0, 6.29);
+        x.fill();
+        x.stroke();
+      });
+      if (esc.type === 'cata') B.debout(esc).forEach(function (u) { viseur(x, borner(u.x + esc.dir * esc.portee, 20, 1260), u.y, 60, esc.recharge ? 'rgba(255,255,255,.55)' : '#ffe27a', t); });
+    });
+    b.rochers.forEach(function (r) {
+      var k = r.t / r.vol;
+      x.fillStyle = 'rgba(180,20,20,' + (0.12 + 0.3 * k) + ')';
+      x.beginPath();
+      x.ellipse(r.x, r.y, 66 * (0.5 + 0.5 * k), 38 * (0.5 + 0.5 * k), 0, 0, 6.29);
+      x.fill();
+    });
+    var l = b.obstacles.filter(function (o) { return o.type !== 'mare'; }).map(function (o) { return { y: o.y + (o.type === 'maison' || o.type === 'moulin' ? 20 : 10), o: o }; });
+    b.camps.forEach(function (camp) { camp.escouades.forEach(function (esc) { esc.unites.forEach(function (u) { l.push({ y: u.y, u: u, e: esc }); }); }); });
+    l.sort(function (p, q) { return p.y - q.y; }).forEach(function (e) {
+      if (e.u) {
+        dessinerUnite(x, e.u, e.e, t);
+        return;
+      }
+      var o = e.o, k = o.type === 'moulin' ? 1.25 : 1.05;
+      D.ombre(x, o.x + 8, e.y, o.r * 1.15, o.r * 0.4);
+      D.poser(x, D.objet(o.type), o.x, e.y, 1, k);
+      if (o.type === 'moulin') D.poser(x, D.objet('aile'), o.x, e.y - 128, 1, 1, t * 0.7);
+    });
+    b.tirs.forEach(function (p) {
+      if (p.retard > 0) return;
+      D.ombre(x, p.x, p.y, 9, 3);
+      if (p.camp) D.poser(x, D.flecheVolante(), p.x, p.y - 34, Math.sign(p.vx), 1);
+      else D.poser(x, D.hacheVolante(), p.x, p.y - 34, Math.sign(p.vx), 0.85, p.reste * 0.045 * -Math.sign(p.vx));
+    });
+    b.rochers.forEach(function (r) {
+      var k = r.t / r.vol, px = r.x0 + (r.x - r.x0) * k, py = r.y0 + (r.y - r.y0) * k, haut = Math.sin(k * Math.PI) * (130 + Math.abs(r.x - r.x0) * 0.22) + 60 * (1 - k);
+      D.ombre(x, px, py, 14, 6);
+      D.poser(x, D.rocherVolant(15), px, py - haut, 1, 1, k * 7);
+      if (Math.random() < 0.5) O.eclat(s.p, 1, { x: px, y: py - haut, v: 12, vie: 0.4, r: 6, c: 'rgba(240,240,240,.6)' });
+    });
+    O.dessinerParticules(x, s.p);
+    enTete(x, [DR.CAMPS[0].nom, DR.CAMPS[1].nom], [B.courage(b, 0), B.courage(b, 1)], [0, 1]);
+    horloge(x, b.temps);
+    // Escouades : celle qui est dirigée ressort, la recharge se lit d'un coup d'oeil
+    b.camps.forEach(function (camp, c) {
+      camp.escouades.forEach(function (esc, i) {
+        var n = B.debout(esc).length, px = c ? 1280 - 24 - (3 - i) * 118 : 24 + i * 118, actif = i === camp.actif && DR.Jeu.joueurDe(c) >= 0;
+        x.globalAlpha = n ? 1 : 0.35;
+        O.panneau(x, px, 82, 108, 54, { fond: actif ? '#0077c8' : 'rgba(0,32,91,.78)', bord: actif ? O.ORANGE : DR.CAMPS[c].vif, trait: actif ? 5 : 2, r: 12 });
+        O.texte(x, NOMS[c][esc.type], px + 54, 98, { taille: 19, max: 98 });
+        O.texte(x, String(n), px + 20, 121, { taille: 23, titre: true });
+        O.jauge(x, px + 38, 115, 58, 12, n ? 1 - Math.min(1, esc.recharge / { tireur: 1.25, cavalier: 3.4, cata: 2.6 }[esc.type]) : 0, esc.recharge ? '#9fb6d8' : '#ffd15c');
+        x.globalAlpha = 1;
+      });
+    });
+  }
+  /** o : region, attaquant, forces, fini(gagnant, reste) */
+  DR.scenes = DR.scenes || {};
+  DR.scenes.bataille = function (o) {
+    var graine = Math.floor(Math.random() * 1e6), e = DR.Jeu.partie, lieu = DR.REGIONS[o.region], terrain = lieu.t === 'capitale' ? 'village' : lieu.t === 'port' ? (graine % 2 ? 'village' : 'marais') : lieu.t === 'ile' ? 'moulin' : B.TERRAINS[graine % 5];
+    return action({
+      theme: 'bataille', camp: o.attaquant, titre: o.debarquement ? 'Débarquement !' : 'Bataille !', sous: lieu.nom + ' : ' + DR.CAMPS[o.attaquant].nom + ' à l\'attaque',
+      aides: [['a', 'Attaquer'], ['b', 'Changer de troupe']],
+      creer: function () { return B.creer({ forces: o.forces, attaquant: o.attaquant, terrain: terrain, graine: graine, aide: DR.Jeu.aides(e) }); },
+      preparer: function (s) {
+        s.fond = F.champ(terrain, graine);
+        s.j.obstacles.forEach(function (m) { if (m.type === 'mare') F.mare(s.fond.x, m); });
+      },
+      pas: function (j, cmd, premier) {
+        B.avancer(j, [0, 1].map(function (c) { return ordres(c, cmd, premier, function (n) { return B.cerveau(j, c, n, PAS); }); }), PAS);
+      },
+      effet: effetBataille, dessiner: dessinerBataille,
+      bilan: function (j) {
+        var g = j.fini.gagnant;
+        return { bien: bonCote(g), camp: g, titre: bonCote(g) ? 'Victoire !' : 'Repli !', sous: 'Les ' + DR.CAMPS[g].nom + ' gagnent la bataille' };
+      }
+    }, function (j) { o.fini(j.fini.gagnant, j.fini.reste); });
+  };
+
+  // Bataille navale
+  function vagues(x, t) {
+    x.lineWidth = 3;
+    for (var i = 0; i < 26; i++) {
+      var y = 190 + i * 21, k = 0.4 + i / 26, px = ((i * 317 + t * (26 + i * 2)) % 1500) - 110;
+      x.strokeStyle = 'rgba(255,255,255,' + (0.14 + 0.16 * k) + ')';
+      x.beginPath();
+      x.moveTo(px, y);
+      x.quadraticCurveTo(px + 26 * k, y - 9 * k, px + 56 * k, y);
+      x.quadraticCurveTo(px + 80 * k, y - 7 * k, px + 106 * k, y);
+      x.stroke();
+    }
+  }
+  function poserNavire(x, camp, marchand, px, py, sens, k, t, o) {
+    o = o || {};
+    var roulis = Math.sin(t * 2 + px * 0.01 + py) * 0.035 + (o.penche || 0), im = D.navire(camp, marchand ? 1 : 0), y = py + Math.sin(t * 2.6 + py) * 3 + (o.coule || 0) * 74;
+    x.fillStyle = 'rgba(0,20,60,.3)';
+    x.beginPath();
+    x.ellipse(px, py + 9 * k, 112 * k, 16 * k, 0, 0, 6.29);
+    x.fill();
+    x.save();
+    x.beginPath();
+    x.rect(px - 190, py - 260, 380, 266);
+    x.clip();
+    D.poser(x, im, px, y + 6 * k, sens, k, (roulis + (o.coule || 0) * 0.5) * sens);
+    x.restore();
+    x.strokeStyle = 'rgba(255,255,255,.75)';
+    x.lineWidth = 4 * k;
+    x.beginPath();
+    x.moveTo(px - 96 * k, py + 6);
+    for (var i = 0; i < 9; i++) x.quadraticCurveTo(px + (-96 + i * 22 + 11) * k, py + 6 - 6 * Math.sin(t * 5 + i), px + (-96 + (i + 1) * 22) * k, py + 6);
+    x.stroke();
+  }
+  function effetNaval(e, s) {
+    var P = s.p, nom = { volee: 'fleches', touche: 'touche', choc: 'choc', elan: 'elan', coule: 'splash', plouf: 'pas' }[e.type];
+    if (nom) S.effet(nom);
+    if (e.type === 'touche') O.eclat(P, 8, { x: e.x, y: e.y, v: 130, monte: 40, vie: 0.5, r: 8, c: ['#ffb02e', '#ff6a2a', '#ffe27a'] });
+    if (e.type === 'plouf') O.eclat(P, 5, { x: e.x, y: e.y, v: 60, monte: 110, g: 420, vie: 0.45, r: 5, c: ['#fff', '#c8f0f6'] });
+    if (e.type === 'elan') O.eclat(P, 12, { x: e.x, y: e.y, large: 90, v: 90, vie: 0.5, r: 8, c: 'rgba(255,255,255,.8)' });
+    if (e.type === 'choc') {
+      s.secousse = 13;
+      O.eclat(P, 14, { x: e.x, y: e.y, v: 260, monte: 60, g: 500, vie: 0.6, r: 7, c: ['#c98b46', '#7f4f22', '#fff'] });
+    }
+    if (e.type === 'coule') {
+      s.secousse = 14;
+      O.mot(P, 'À l\'eau !', e.x, e.y - 90, DR.CAMPS[e.camp].clair, 40);
+      O.eclat(P, 20, { x: e.x, y: e.y, large: 100, v: 170, monte: 160, g: 480, vie: 0.8, r: 9, c: ['#fff', '#bfeaf2'] });
+    }
+  }
+  function dessinerNaval(x, s) {
+    var b = s.j, t = s.total;
+    x.drawImage(F.mer().c, 0, 0, 1280, 720);
+    vagues(x, t);
+    [0, 1].forEach(function (c) {
+      var n = b.tete[c] || N.vivants(b, c)[0];
+      if (!n || DR.Jeu.joueurDe(c) < 0) return;
+      x.lineWidth = 5;
+      x.strokeStyle = '#ffe27a';
+      x.fillStyle = 'rgba(255,226,122,.2)';
+      x.beginPath();
+      x.ellipse(n.x, n.y + 8, 104 + Math.sin(t * 5) * 3, 25, 0, 0, 6.29);
+      x.fill();
+      x.stroke();
+    });
+    var l = b.recifs.map(function (r) { return { y: r.y, r: r }; }).concat(b.navires.map(function (n) { return { y: n.y, n: n }; })).sort(function (p, q) { return p.y - q.y; });
+    l.forEach(function (e) {
+      if (e.r) {
+        D.poser(x, D.recif(), e.r.x, e.r.y + 12, 1, e.r.r / 62);
+        return;
+      }
+      var n = e.n;
+      if (n.coule > 1.6) return;
+      x.globalAlpha = n.touche && Math.floor(t * 24) % 2 ? 0.55 : Math.min(1, 2.4 - n.coule * 1.5);
+      poserNavire(x, n.camp, false, n.x, n.y, n.sens, 0.66 + (n.y - 250) / 2600, t, { coule: Math.min(1, n.coule), penche: n.sonne ? 0.12 * Math.sin(t * 20) : -n.vy * 0.0002 });
+      x.globalAlpha = 1;
+      if (n.etat === 'ok') O.jauge(x, n.x - 44, n.y + 24, 88, 13, n.vie / N.VIE, DR.CAMPS[n.camp].vif);
+    });
+    b.tirs.forEach(function (r) {
+      if (r.t < 0) return;
+      var k = r.t / r.vol, px = r.x0 + (r.x - r.x0) * k, py = r.y0 + (r.y - r.y0) * k - 40 - Math.sin(k * Math.PI) * 110 + 40 * k, a = Math.atan2((r.y - r.y0) - Math.cos(k * Math.PI) * 345, r.x - r.x0);
+      D.ombre(x, r.x, r.y, 12, 5);
+      if (r.camp) D.poser(x, D.flecheVolante(), px, py, 1, 1.1, a);
+      else D.poser(x, D.hacheVolante(), px, py, 1, 0.9, r.t * 14 * Math.sign(r.x - r.x0));
+      O.eclat(s.p, 1, { x: px, y: py, v: 18, vie: 0.28, r: 7, c: ['#ffb02e', '#ff6a2a', '#ffe27a'] });
+    });
+    O.dessinerParticules(x, s.p);
+    enTete(x, [DR.CAMPS[0].nom, DR.CAMPS[1].nom], [N.courage(b, 0), N.courage(b, 1)], [0, 1]);
+    horloge(x, b.temps);
+    [0, 1].forEach(function (c) {
+      var n = b.tete[c];
+      if (!n || DR.Jeu.joueurDe(c) < 0) return;
+      [['Volée', n.recharge / 1.7], ['Éperon', n.eperon / 3.6]].forEach(function (g, i) {
+        var px = c ? 1020 + i * 122 : 24 + i * 122;
+        O.panneau(x, px, 82, 112, 54, { bord: g[1] > 0 ? undefined : O.ORANGE, r: 12 });
+        O.texte(x, g[0], px + 56, 98, { taille: 20 });
+        O.jauge(x, px + 14, 115, 84, 12, 1 - Math.min(1, g[1]), g[1] > 0 ? '#9fb6d8' : '#ffd15c');
+      });
+    });
+  }
+  DR.scenes.naval = function (o) {
+    var graine = Math.floor(Math.random() * 1e6), e = DR.Jeu.partie;
+    return action({
+      theme: 'mer', camp: o.attaquant, titre: 'Bataille navale !', sous: 'Coule la flotte ennemie pour débarquer',
+      aides: [['a', 'Tirer'], ['b', 'Coup d\'éperon']],
+      creer: function () { return N.creer({ forces: o.forces, attaquant: o.attaquant, graine: graine, aide: DR.Jeu.aides(e) }); },
+      pas: function (j, cmd, premier) {
+        N.avancer(j, [0, 1].map(function (c) { return ordres(c, cmd, premier, function (n) { return N.cerveau(j, c, n, PAS); }); }), PAS);
+      },
+      effet: effetNaval, dessiner: dessinerNaval,
+      bilan: function (j) {
+        var g = j.fini.gagnant, a = g === o.attaquant;
+        return { bien: bonCote(g), camp: g, titre: bonCote(g) ? 'La mer est à nous !' : 'Flotte repoussée !', sous: a ? 'Les ' + DR.CAMPS[g].nom + ' débarquent' : 'Personne ne passe' };
+      }
+    }, function (j) { o.fini(j.fini.gagnant, j.fini.reste); });
+  };
+
+  // Assaut du donjon
+  function effetDonjon(e, s) {
+    var P = s.p, y = 610 - (e.y - s.j.vue);
+    if (['saut', 'pas', 'lache', 'choc', 'cor'].indexOf(e.type) >= 0) S.effet(e.type);
+    if (e.type === 'saut') O.eclat(P, 5, { x: e.x, y: y, v: 60, vie: 0.3, r: 6, c: 'rgba(230,230,240,.6)' });
+    if (e.type === 'choc') {
+      s.secousse = 10;
+      O.eclat(P, 9, { x: e.x, y: y, v: 180, vie: 0.45, r: 7, c: ['#ffd15c', '#fff'], forme: 'etoile' });
+    }
+    if (e.type === 'eclat') O.eclat(P, 10, { x: e.x, y: y, v: 180, g: 600, vie: 0.5, r: 6, c: ['#a9b3bf', '#6a7079'] });
+  }
+  function dessinerDonjon(x, s) {
+    var j = s.j, t = s.total, h = j.heros, vue = j.vue, i;
+    function Y(y) { return 610 - (y - vue); }
+    x.drawImage(F.nuit().c, 0, 0, 1280, 720);
+    var haut = Math.max(0, Y(j.sommet + 230)), decal = (vue * 1) % 480;
+    x.save();
+    x.beginPath();
+    x.rect(320, haut, 640, 720 - haut);
+    x.clip();
+    for (i = -1; i < 3; i++) x.drawImage(F.pierres().c, 320, i * 480 + decal - 240, 640, 480);
+    x.restore();
+    if (haut > 0) for (i = 0; i < 8; i++) {
+      x.fillStyle = '#4e5670';
+      x.fillRect(320 + i * 84, haut - 34, 52, 36);
+      x.fillStyle = 'rgba(255,255,255,.14)';
+      x.fillRect(320 + i * 84, haut - 34, 52, 5);
+    }
+    x.fillStyle = '#20202c';
+    x.fillRect(314, haut, 6, 720);
+    x.fillRect(960, haut, 6, 720);
+    for (i = 0; i < j.sommet; i += 330) [372, 908].forEach(function (px, c) {
+      var py = Y(i + 150 + c * 90);
+      if (py < -60 || py > 780) return;
+      var g = x.createRadialGradient(px, py - 14, 4, px, py - 14, 110 + 8 * Math.sin(t * 9 + i));
+      g.addColorStop(0, 'rgba(255,190,90,.55)');
+      g.addColorStop(1, 'rgba(255,150,40,0)');
+      x.fillStyle = g;
+      x.fillRect(px - 120, py - 134, 240, 240);
+      D.membre(x, [px, py + 18, px, py - 4], '#7f4f22', 6);
+      D.rond(x, px, py - 14, 8, 13 + 2 * Math.sin(t * 13 + i), '#ff9a2e', 0);
+      D.rond(x, px, py - 10, 4, 7, '#ffe27a', 0);
+    });
+    j.plateformes.forEach(function (p) {
+      var py = Y(p.y);
+      if (py < -60 || py > 780) return;
+      if (p.type === 'sol' || p.type === 'palier' || p.type === 'cor') {
+        D.boite(x, p.x - p.l / 2, py, p.l, 26, 5);
+        x.fillStyle = '#8b93a8';
+        x.fill();
+        x.lineWidth = 3;
+        x.strokeStyle = '#20202c';
+        x.stroke();
+        for (i = 40; i < p.l - 10; i += 48) D.membre(x, [p.x - p.l / 2 + i, py + 4, p.x - p.l / 2 + i, py + 22], '#6b7288', 0.6);
+      } else {
+        D.boite(x, p.x - p.l / 2, py, p.l, 17, 5);
+        x.fillStyle = p.type === 'mobile' ? '#e0a052' : '#b5763a';
+        x.fill();
+        x.lineWidth = 3;
+        x.strokeStyle = '#20202c';
+        x.stroke();
+        if (p.type === 'mobile') [-1, 1].forEach(function (c) { D.membre(x, [p.x + c * p.l * 0.4, py, p.x + c * p.l * 0.4, py - 60], '#d8c9a4', 1.4); });
+        else [-1, 1].forEach(function (c) { D.membre(x, [p.x + c * p.l * 0.32, py + 18, p.x + c * p.l * 0.24, py + 34], '#7f4f22', 3); });
+      }
+      if (p.type !== 'cor') return;
+      D.membre(x, [600, py, 612, py - 44], '#7f4f22', 5);
+      D.membre(x, [680, py, 668, py - 44], '#7f4f22', 5);
+      x.save();
+      x.translate(640, py - 58);
+      x.rotate(Math.sin(t * 3) * 0.05);
+      x.beginPath();
+      x.moveTo(-54, -8);
+      x.quadraticCurveTo(-8, 26, 34, -34);
+      x.lineTo(62, -16);
+      x.quadraticCurveTo(14, 52, -56, 2);
+      x.closePath();
+      x.fillStyle = D.degrade(x, -50, 0, 50, 0, '#fff1cf', '#d79a4a');
+      x.fill();
+      x.lineWidth = 3;
+      x.strokeStyle = '#20202c';
+      x.stroke();
+      D.rond(x, 48, -25, 17, 8, '#7a431a', 3, 0.57);
+      x.restore();
+      var a = x.createRadialGradient(640, py - 50, 10, 640, py - 50, 150);
+      a.addColorStop(0, 'rgba(255,226,122,.45)');
+      a.addColorStop(1, 'rgba(255,226,122,0)');
+      x.fillStyle = a;
+      x.fillRect(480, py - 200, 320, 300);
+    });
+    j.balanciers.forEach(function (b) {
+      var py = Y(b.y);
+      if (py < -60 || py > 1000 || b.bx === undefined) return;
+      D.rond(x, b.x, py, 8, 8, '#6b7288', 3);
+      D.membre(x, [b.x, py, b.bx, Y(b.by)], '#c9d1d8', 3);
+      x.save();
+      x.translate(b.bx, Y(b.by));
+      x.rotate(-b.angle);
+      D.boite(x, -34, -17, 68, 34, 15);
+      x.fillStyle = '#8a5a2c';
+      x.fill();
+      x.lineWidth = 3;
+      x.strokeStyle = '#20202c';
+      x.stroke();
+      D.membre(x, [-18, -15, -18, 15], '#c9d1d8', 4);
+      D.membre(x, [18, -15, 18, 15], '#c9d1d8', 4);
+      x.restore();
+    });
+    var g = j.gardien, d = 1 - j.attaquant;
+    D.membre(x, [g.x - 44, 0, g.x - 44, 122], '#d8c9a4', 1.6);
+    D.membre(x, [g.x + 44, 0, g.x + 44, 122], '#d8c9a4', 1.6);
+    D.poser(x, D.grimpeur(d, g.recharge > 0.8 ? 'saut' : 'pose', 0), g.x, 126, g.sens, 0.82);
+    if (!g.recharge) D.poser(x, D.rocherVolant(15), g.x + g.sens * 26, 82, 1, 0.9);
+    D.boite(x, g.x - 54, 122, 108, 16, 5);
+    x.fillStyle = '#b5763a';
+    x.fill();
+    x.lineWidth = 3;
+    x.strokeStyle = '#20202c';
+    x.stroke();
+    j.rochers.forEach(function (b) { D.poser(x, D.rocherVolant(15), b.x, Y(b.y), 1, 1.1, b.y * 0.02); });
+    if (!(h.abri > 0 && !h.sonne && Math.floor(t * 16) % 2)) {
+      var pose = h.sonne ? 'sonne' : !h.sol ? 'saut' : Math.abs(h.vx) > 30 ? 'marche' : 'pose';
+      D.ombre(x, h.x, Y(h.y) + 1, 18, 5);
+      D.poser(x, D.grimpeur(j.attaquant, pose, pose === 'marche' ? Math.floor(h.anim) % 6 : 0), h.x, Y(h.y), h.sens, 0.92);
+    }
+    O.dessinerParticules(x, s.p);
+    horloge(x, j.temps);
+    // Avancée dans la tour
+    O.panneau(x, 1010, 150, 54, 470, { r: 27 });
+    x.fillStyle = DR.CAMPS[j.attaquant].vif;
+    var part = borner(h.y / j.sommet, 0, 1);
+    D.boite(x, 1020, 610 - 440 * part - 8, 34, 440 * part + 8, 16);
+    x.fill();
+    O.texte(x, '★', 1037, 176, { taille: 34, couleur: '#ffd15c' });
+    D.bouclier(x, 1037, 604 - 420 * part, 20, j.attaquant);
+    O.texte(x, 'Monte souffler dans le cor !', 160, 60, { taille: 25, max: 290, contour: '#20202c' });
+  }
+  /** o : region, attaquant, fini(gagne) */
+  DR.scenes.donjon = function (o) {
+    var c = o.attaquant, capitale = DR.REGIONS[o.region].t === 'capitale', humain = DR.Jeu.joueurDe(c) >= 0, garde = DR.Jeu.joueurDe(1 - c) >= 0, e = DR.Jeu.partie;
+    var temps = (humain && garde ? 50 : humain ? [85, 62, 46][e.niveau] : 30) + (capitale ? 14 : 0) + (humain && DR.Jeu.enSerie(e) ? 15 : 0) + 8 * Math.min(3, (e.breches || {})[o.region] || 0);
+    return action({
+      theme: 'donjon', camp: c, titre: capitale ? 'Assaut de la capitale !' : 'Assaut du donjon !', sous: humain ? 'Grimpe tout en haut et souffle dans le cor' : 'Empêche l\'ennemi de grimper !',
+      aides: humain ? [['a', 'Sauter, deux fois pour aller plus haut']] : [['a', 'Lâcher un rocher']],
+      creer: function () { return T.creer({ attaquant: c, graine: Math.floor(Math.random() * 1e6), temps: temps, capitale: capitale }); },
+      pas: function (j, cmd, premier) {
+        T.avancer(j, [ordres(c, cmd, premier, function (n) { return T.cerveauHeros(j, n, PAS); }), ordres(1 - c, cmd, premier, function (n) { return T.cerveauGardien(j, n, PAS); })], PAS);
+      },
+      effet: effetDonjon, dessiner: dessinerDonjon,
+      bilan: function (j) {
+        var g = j.fini.gagne ? c : 1 - c;
+        return { bien: bonCote(g), camp: g, titre: j.fini.gagne ? 'Le donjon est pris !' : 'Le donjon tient bon !', sous: DR.REGIONS[o.region].nom + (j.fini.gagne ? ' change de drapeau' : ' résiste encore') };
+      }
+    }, function (j) { o.fini(j.fini.gagne); });
+  };
+
+  // Poursuite du navire marchand
+  function effetPoursuite(e, s) {
+    var P = s.p, nom = { pris: 'ecu', choc: 'choc', elan: 'elan', fleche: 'fleche', coffre: 'coffre' }[e.type];
+    if (nom) S.effet(nom);
+    if (e.type === 'pris') {
+      O.mot(P, '+1', e.x, e.y - 40, '#ffd15c', 38);
+      O.eclat(P, 9, { x: e.x, y: e.y - 10, v: 150, vie: 0.5, r: 6, c: ['#ffd15c', '#fff'], forme: 'etoile' });
+    }
+    if (e.type === 'perdu') O.mot(P, '-1', e.x, e.y - 90, '#ff9a8c', 38);
+    if (e.type === 'choc') {
+      s.secousse = 11;
+      O.eclat(P, 12, { x: e.x, y: e.y + 30, v: 200, monte: 80, g: 420, vie: 0.6, r: 7, c: ['#fff', '#bfeaf2', '#c98b46'] });
+    }
+    if (e.type === 'elan') O.eclat(P, 10, { x: e.x - 60, y: e.y + 60, v: 90, vie: 0.5, r: 9, c: 'rgba(255,255,255,.8)' });
+  }
+  function dessinerPoursuite(x, s) {
+    var j = s.j, t = s.total, b = j.drakkar, m = j.marchand, l = [];
+    x.drawImage(F.mer().c, 0, 0, 1280, 720);
+    vagues(x, -t * 6 + 400);
+    x.lineWidth = 3;
+    for (var i = 0; i < 14; i++) {
+      var y = 200 + i * 38, px = 1300 - (t * (300 + i * 14) + i * 211) % 1500;
+      x.strokeStyle = 'rgba(255,255,255,.3)';
+      x.beginPath();
+      x.moveTo(px, y);
+      x.lineTo(px + 60 + i * 4, y);
+      x.stroke();
+    }
+    j.coffres.forEach(function (c) { l.push({ y: c.y + 46, f: function () {
+      D.rond(x, c.x, c.y + 50, 30, 8, 'rgba(255,255,255,.5)', 0);
+      D.poser(x, D.coffre(), c.x, c.y + 44 + Math.sin(c.t * 5) * 4, 1, 0.95, Math.sin(c.t * 4) * 0.12);
+    } }); });
+    j.recifs.forEach(function (r) { l.push({ y: r.y + 50, f: function () { D.poser(x, D.recif(), r.x, r.y + 56, 1, 0.86); } }); });
+    l.push({ y: b.y + 55, f: function () {
+      if (b.abri > 0 && !b.sonne && Math.floor(t * 16) % 2) return;
+      poserNavire(x, j.attaquant, false, b.x, b.y + 55, 1, 0.68, t, { penche: b.sonne ? Math.sin(t * 22) * 0.14 : -b.vx * 0.00012 });
+    } });
+    l.push({ y: m.y + 66, f: function () { poserNavire(x, 1 - j.attaquant, true, m.x, m.y + 66, 1, 0.92, t); } });
+    j.fleches.forEach(function (f) { l.push({ y: f.y + 60, f: function () {
+      D.poser(x, D.flecheVolante(), f.x, f.y, -1, 1.7);
+      O.eclat(s.p, 1, { x: f.x + 20, y: f.y, v: 20, vie: 0.3, r: 8, c: ['#ffb02e', '#ff6a2a', '#ffe27a'] });
+    } }); });
+    l.sort(function (p, q) { return p.y - q.y; }).forEach(function (e) { e.f(); });
+    O.dessinerParticules(x, s.p);
+    horloge(x, j.temps);
+    O.panneau(x, 24, 14, 300, 66);
+    D.poser(x, D.coffre(), 66, 64, 1, 0.8);
+    O.texte(x, j.pris + ' coffres', 104, 48, { taille: 34, titre: true, aligne: 'left' });
+  }
+  DR.scenes.poursuite = function (o) {
+    var c = o.attaquant, humain = DR.Jeu.joueurDe(c) >= 0;
+    return action({
+      theme: 'mer', camp: c, titre: 'À l\'abordage !', sous: humain ? 'Ramasse les coffres du navire marchand' : 'Ton navire marchand est poursuivi !',
+      aides: humain ? [['a', 'Accélérer']] : [['a', 'Tirer une flèche enflammée']],
+      creer: function () { return V.creer({ attaquant: c, graine: Math.floor(Math.random() * 1e6) }); },
+      pas: function (j, cmd, premier) {
+        V.avancer(j, [ordres(c, cmd, premier, function (n) { return V.cerveauDrakkar(j, n, PAS); }), ordres(1 - c, cmd, premier, function (n) { return V.cerveauMarchand(j, n, PAS); })], PAS);
+      },
+      effet: effetPoursuite, dessiner: dessinerPoursuite,
+      bilan: function (j) {
+        var e = DR.Jeu.partie, n = Math.min(5, Math.floor(j.pris / 3), Math.floor(e.coffre[1 - c]));
+        return { bien: humain || DR.Jeu.joueurDe(1 - c) < 0, camp: c, titre: j.pris + ' coffres !', sous: n + ' écus volés' };
+      }
+    }, function (j) { o.fini(j.pris); });
+  };
+})();

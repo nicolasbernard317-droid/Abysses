@@ -1,5 +1,5 @@
 /**
- * robot - v1.0 - 28/12/2026
+ * robot - v1.1 - 28/12/2026
  * Joueur automatique des jeux de la bibliothèque. Chargé par manette.js, seulement quand le robot est demandé.
  * Un pilote par jeu. Les sauvegardes sont en lecture seule pendant qu'il joue.
  */
@@ -437,7 +437,14 @@
     }, 500);
   }
 
-  if (jeu === 'orbite-zero' && window.orbite) piloterVaisseau();
+  // Les Deux Rives : une partie après l'autre, contre un adversaire moyen
+  function piloterConquete() {
+    var n = { debutant: 0, moyen: 1 }[window.niveauRobot];
+    window.DeuxRives.robot([n === undefined ? 2 : n, 1]);
+  }
+
+  if (window.DeuxRives) piloterConquete();
+  else if (jeu === 'orbite-zero' && window.orbite) piloterVaisseau();
   else if (window.Flipper) piloterFlipper();
   else if (window.jeu) piloterPlateforme();
 })();

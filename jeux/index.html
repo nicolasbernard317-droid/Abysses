@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v2.3 - 28/12/2026
+  Mes jeux - v2.4 - 28/12/2026
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : suivre AJOUTER_UN_JEU.md, dans ce dossier.
 -->
@@ -120,9 +120,10 @@ footer span:not(#etat){display:none}
   var JEUX = [
     { nom: 'Super pain d\'épices', lien: '../../super-pain-d-epices/', image: 'super-pain-d-epices.jpg', texte: 'Sauve les animaux !' },
     { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'orbite-zero.jpg', texte: 'Pilote ton vaisseau !', commun: true },
-    { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Joue au flipper sous la mer !' }
+    { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Joue au flipper sous la mer !' },
+    { nom: 'Les Deux Rives', lien: '../deux-rives/', image: 'deux-rives.jpg', texte: 'Vikings contre Anglais !' }
   ];
-  var VERSION = 'v2.3', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
+  var VERSION = 'v2.4', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
   function $(id) { return document.getElementById(id); }
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { memoire.sansSession = true; }
