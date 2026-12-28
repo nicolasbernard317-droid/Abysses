@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v1.2 - 28/12/2026
+  Mes jeux - v1.3 - 28/12/2026
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : déposer son image (960 x 540) dans ce dossier, puis ajouter une ligne dans JEUX, plus bas.
 -->
@@ -43,7 +43,7 @@ footer i{font-style:normal;margin-left:auto;color:var(--entite)}
 <div id="fond"></div>
 <header><h1>Mes jeux</h1><span id="heure"></span></header>
 <main id="jeux"></main>
-<footer><span><kbd>Croix</kbd>Choisir</span><span><kbd>A</kbd>Jouer</span><span><kbd>Start tenu</kbd>Revenir ici depuis un jeu</span><i>v1.2</i><span id="temoin"></span></footer>
+<footer><span><kbd>Croix</kbd>Choisir</span><span><kbd>A</kbd>Jouer</span><span><kbd>Start tenu</kbd>Revenir ici depuis un jeu</span><i>v1.3</i><span id="temoin"></span></footer>
 <script>
 (function () {
   // Un jeu par ligne : nom, dossier en ligne, image, description, conseil
@@ -52,6 +52,7 @@ footer i{font-style:normal;margin-left:auto;color:var(--entite)}
     { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'orbite-zero.jpg', texte: 'Aux commandes du dernier vaisseau, repousse la Nuée.', conseil: 'Tir spatial' },
     { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Descends à 11 000 m et réveille la cité d\'Ys.', conseil: 'Flipper, écran en hauteur' }
   ];
+  try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { document.title = 'Mes jeux'; }
   var CLE = 'bibliotheque-jeux', memoire = {}, zone = document.getElementById('jeux'), fond = document.getElementById('fond'), zoneTemoin = document.getElementById('temoin');
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   JEUX.forEach(function (j, i) {

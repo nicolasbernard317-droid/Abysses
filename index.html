@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<!-- Abysses, flipper - v3.9 - 26/12/2026. Physique dans 1_Moteur, plan dans 2_Table, robot dans 3_Robot, écrans et sons dans 4_Affichage, règles dans 7_Regles, visuel dans 8_Dessin, mesures en arrière-plan dans 9_Ouvrier. -->
+<!-- Abysses, flipper - v3.10 - 26/12/2026. Physique dans 1_Moteur, plan dans 2_Table, robot dans 3_Robot, écrans et sons dans 4_Affichage, règles dans 7_Regles, visuel dans 8_Dessin, mesures en arrière-plan dans 9_Ouvrier. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Abysses, le flipper</title>
@@ -157,6 +157,7 @@ li em.attente{color:var(--texte-clair)}
 <button id="ecole">École de plongée : apprendre à viser</button>
     <button class="lien" id="ouvrirCarnet"></button>
     <button class="lien" id="ouvrirMesures">Mesures et robot testeur</button>
+    <button class="lien" id="mesJeux">Quitter : retour à Mes jeux</button>
   </div>
   <div class="ecran" id="fin" hidden>
     <h2 id="finTitre"></h2>
@@ -220,19 +221,19 @@ li em.attente{color:var(--texte-clair)}
       <h3>Contrôles de cette version</h3>
       <ul id="controles"></ul>
     </details>
-    <p class="note">Abysses v3.9</p>
+    <p class="note">Abysses v3.10</p>
   </aside>
 </main>
 <script src="jeux/manette.js"></script>
-<script src="1_Moteur_v3.9.js"></script>
-<script src="2_Table_v3.9.js"></script>
-<script src="7_Regles_v3.9.js"></script>
-<script src="3_Robot_v3.9.js"></script>
-<script src="6_Mesures_v3.9.js"></script>
-<script src="8_Dessin_v3.9.js"></script>
+<script src="1_Moteur_v3.10.js"></script>
+<script src="2_Table_v3.10.js"></script>
+<script src="7_Regles_v3.10.js"></script>
+<script src="3_Robot_v3.10.js"></script>
+<script src="6_Mesures_v3.10.js"></script>
+<script src="8_Dessin_v3.10.js"></script>
 <script src="three-0.160.0.min.js"></script>
-<script src="10_Dessin3D_v3.9.js"></script>
-<script src="4_Affichage_v3.9.js"></script>
+<script src="10_Dessin3D_v3.10.js"></script>
+<script src="4_Affichage_v3.10.js"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 </script>

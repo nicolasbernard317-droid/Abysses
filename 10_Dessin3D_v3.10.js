@@ -1,10 +1,10 @@
 /**
- * 10_Dessin3D - v3.9 - 26/12/2026
+ * 10_Dessin3D - v3.10 - 26/12/2026
  * Rendu en relief de la table, façon flipper de bar. Lit la partie, ne la modifie jamais.
  */
 (function () {
   var F = window.Flipper, T = window.THREE;
-  F.versions.dessin3d = '3.9';
+  F.versions.dessin3d = '3.10';
   var X0 = 250, Y0 = 440;
   var calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Couleurs du plateau : plus riches que celles des menus, comme sur une vraie machine
