@@ -2,7 +2,7 @@
  * sw - v3.14 - 28/12/2026
  * Garde le jeu sur l'appareil pour y jouer sans réseau. À chaque nouvelle version du jeu, changer VERSION et la liste.
  */
-var VERSION = 'abysses-v3.14';
+var VERSION = 'abysses-v3.14.1';
 var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'jeux/manette.js', '1_Moteur_v3.14.js', '2_Table_v3.14.js', '3_Robot_v3.14.js', '4_Affichage_v3.14.js', '6_Mesures_v3.14.js', '7_Regles_v3.14.js', '8_Dessin_v3.14.js', '9_Ouvrier_v3.14.js', '10_Dessin3D_v3.14.js', 'three-0.160.0.min.js', 'jeux/qrcode-2.0.4.js', 'jeux/partage.js', 'jeux/robot.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
