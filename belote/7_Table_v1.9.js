@@ -1,11 +1,11 @@
 /**
- * 7_Table - v1.8 - 29/12/2026
+ * 7_Table - v1.9 - 29/12/2026
  * Ce qu'on voit et ce qu'on touche : tapis, cartes, places, bulles, commandes. Aucune règle du jeu ici.
  * Places à l'écran : 0 en bas, 1 à gauche, 2 en haut (le partenaire), 3 à droite.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin, S = B.Son, T = B.Table = { vitesse: 1 };
-  B.versions['7_Table'] = '1.8';
+  B.versions['7_Table'] = '1.9';
   var cafe = document.getElementById('cafe'), G = {}, els = [], sieges = [], bulles = [], horloge = 0, attentes = [], actif = null, main = null, minuteurs = {};
   function creer(balise, attributs, parent) {
     var e = document.createElement(balise);
@@ -290,7 +290,7 @@
     var n = actif.boutons.length, ici = actif.boutons[actif.rang].getBoundingClientRect(), g = -1, note = 1e9;
     actif.boutons.forEach(function (b, i) {
       var r = b.getBoundingClientRect(), dx = r.left + r.width / 2 - ici.left - ici.width / 2, dy = r.top + r.height / 2 - ici.top - ici.height / 2, a = x ? dx * x : dy * y, t = x ? Math.abs(dy) : Math.abs(dx);
-      if (i !== actif.rang && a > 4 && a + t * 2.5 < note) {
+      if (i !== actif.rang && a > 4 && a + t * 2.5 < note - 1) {
         note = a + t * 2.5;
         g = i;
       }

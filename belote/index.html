@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
-  Belote du café - v1.8 - 29/12/2026
+  Belote du café - v1.9 - 29/12/2026
   Belote classique, un joueur et trois ordinateurs. À la manette, au clavier, à la souris ou au doigt.
   Versions
+  v1.9 : page de statistiques pour chaque joueur : parties, prises, façon de jouer, couleurs, difficultés, partenaires, famille.
   v1.8 : 👎 signale le pli précédent en un seul appui, sans couper la partie. Un deuxième appui dit quelle carte. L'as en troisième, derrière son partenaire : on le pose, toujours.
   v1.7 : au doigt, un bouton « Retour » sur chaque écran.
   v1.6 : valet troisième sans as, tantôt le valet pour voir les forces, tantôt autre chose. Après un premier tour d'atout, le preneur s'adapte à ce qui est tombé. Conseil corrigé quand le valet est déjà tombé.
@@ -113,8 +114,33 @@ tr.total td{border-top:2px solid #7cc4fa;font:400 1.45em "Lilita One",Arial,sans
 .medailles span{display:block;font-size:2em}
 #score .atteint em{color:#7cf0a8}
 #atout{cursor:pointer}
-#titre .colonne{grid-template-columns:1fr 1fr}
-#titre .bt:first-child,#titre .bt:last-child{grid-column:1/-1}
+#titre .colonne{grid-template-columns:repeat(2,minmax(0,1fr));width:min(92vw,84vmin)}
+#titre .bt:first-child{grid-column:1/-1}
+.stats h2 small{display:block;margin-top:.15em;font:800 max(15px,2.6vmin)/1.2 Nunito,Arial,sans-serif;color:#cfe4fb}
+.voile.stats{justify-content:space-between}
+.stats .colonne{width:min(94vw,136vmin)}
+.stats .colonne .bt{white-space:nowrap;padding:.4em .3em}
+.stats .page{flex:1;justify-content:center;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,2vmin,24px)}
+.tuiles{display:grid;grid-template-columns:repeat(4,1fr);gap:max(8px,1.4vmin);width:min(94vw,136vmin)}
+.tuiles div{padding:.5em .4em;border-radius:.7em;background:#163a7a;font-size:max(14px,2.6vmin);line-height:1.2}
+.tuiles strong{display:block;font:400 max(27px,5.8vmin)/1.1 "Lilita One",Arial,sans-serif;color:#ffe08a;white-space:nowrap}
+.tuiles small{display:block;color:#cfe4fb;font-size:max(13px,.85em)}
+.forme{display:flex;align-items:center;gap:max(4px,.8vmin);height:max(72px,15vmin);position:relative}
+.forme:before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid #7cc4fa}
+.forme i{display:block;width:max(15px,3vmin);height:calc(var(--e)*50%);border-radius:.25em}
+.forme .oui{align-self:flex-start;margin-top:calc((1 - var(--e))*max(36px,7.5vmin));background:#ffb347}
+.forme .non{align-self:flex-start;margin-top:max(36px,7.5vmin);background:#5a9be6}
+.barres{display:grid;gap:max(8px,1.4vmin);width:min(92vw,110vmin)}
+.barres div{display:grid;grid-template-columns:8.2em 1fr 5em;align-items:center;gap:.6em;font-size:max(16px,3vmin)}
+.barres b{text-align:right}
+.barres em{font-style:normal;text-align:left;white-space:nowrap}
+.barres .jauge{width:auto;display:block}
+.barres .jauge u{transition:none}
+.barres .eux u{background:linear-gradient(90deg,#3d7bd1,#7cc4fa)}
+.amis .tete{width:max(34px,6.4vmin);height:max(34px,6.4vmin);display:block}
+.stats tr.moi td{color:#ffe08a}
+@media(max-aspect-ratio:1/1){.stats .colonne{width:min(92vw,80vmin)}.tuiles{grid-template-columns:1fr 1fr}.barres div{grid-template-columns:7.4em 1fr 4.6em}.stats td,.stats th{padding:.25em .4em}}
+@media(max-height:480px){#titre .bt small{display:none}.stats h2 small{display:inline;margin-left:.6em}.tuiles{width:min(96vw,190vmin)}.tuiles div{padding:.25em .3em;font-size:14px}.tuiles strong{font-size:23px}.tuiles small{font-size:13px}.forme{height:56px}.forme .oui{margin-top:calc((1 - var(--e))*28px)}.forme .non{margin-top:28px}.barres{gap:3px}.barres div{font-size:15px}.stats .page{gap:5px}.amis .tete{width:26px;height:26px}.stats td,.stats th{padding:.05em .7em}}
 .echelle{display:grid;grid-template-columns:repeat(8,1fr);gap:max(4px,.8vmin);width:min(94vw,104vmin)}
 .echelle i{display:block;width:100%;aspect-ratio:1/1.533;background-size:100% 100%}
 .echelle b{display:block;margin-top:.1em;font:400 max(22px,4.6vmin)/1.1 "Lilita One",Arial,sans-serif;color:#ffe08a}
@@ -158,13 +184,14 @@ tr.total td{border-top:2px solid #7cc4fa;font:400 1.45em "Lilita One",Arial,sans
 <main id="cafe"><div id="feutre"></div></main>
 <div id="charge">On prépare la table…</div>
 <script src="manette.js"></script>
-<script src="1_Regles_v1.8.js"></script>
-<script src="2_Cerveau_v1.8.js"></script>
-<script src="9_Manuel_v1.8.js"></script>
-<script src="3_Joueurs_v1.8.js"></script>
-<script src="5_Dessin_v1.8.js"></script>
-<script src="6_Son_v1.8.js"></script>
-<script src="7_Table_v1.8.js"></script>
-<script src="8_Jeu_v1.8.js"></script>
+<script src="1_Regles_v1.9.js"></script>
+<script src="2_Cerveau_v1.9.js"></script>
+<script src="9_Manuel_v1.9.js"></script>
+<script src="3_Joueurs_v1.9.js"></script>
+<script src="5_Dessin_v1.9.js"></script>
+<script src="6_Son_v1.9.js"></script>
+<script src="7_Table_v1.9.js"></script>
+<script src="10_Stats_v1.9.js"></script>
+<script src="8_Jeu_v1.9.js"></script>
 </body>
 </html>
