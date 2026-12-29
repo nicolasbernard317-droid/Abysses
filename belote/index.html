@@ -29,12 +29,13 @@ h1,h2{font-family:"Lilita One","Arial Black",Arial,sans-serif;font-weight:400;ma
 #cafe{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 38%,rgba(255,196,110,.34),transparent 62%),repeating-linear-gradient(92deg,#4b2b18 0 9vmin,#54311c 9vmin 9.4vmin,#472716 9.4vmin 18vmin,#3f2213 18vmin 18.3vmin)}
 #feutre{position:absolute;border-radius:12vmin;background:radial-gradient(ellipse at 50% 40%,#2c8a5b,#17603f 58%,#0e4630);box-shadow:0 0 0 1.5vmin #6d3f20,0 0 0 2vmin #3a1f0f,0 2vmin 5vmin 2vmin rgba(0,0,0,.5),inset 0 0 6vmin rgba(0,0,0,.4)}
 #feutre:after{content:"";position:absolute;inset:3vmin;border:.35vmin solid rgba(255,255,255,.13);border-radius:10vmin}
-.carte{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);background-size:100% 100%;border-radius:calc(var(--cw)*.09);transform-origin:50% 50%;transition:transform .3s cubic-bezier(.2,.75,.3,1),filter .2s,opacity .2s;will-change:transform;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
-.carte.non{filter:brightness(.52) saturate(.6)}
-.carte.vise{filter:drop-shadow(0 0 0 #e07a00) drop-shadow(0 0 1.4vmin #ffb347)}
+.carte{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);background-size:100% 100%;border-radius:calc(var(--cw)*.09);transform-origin:50% 50%;transition:transform .3s cubic-bezier(.2,.75,.3,1),opacity .2s;will-change:transform;box-shadow:0 2px 5px rgba(0,0,0,.45)}
+.carte.non:before{content:"";position:absolute;inset:0;background:rgba(14,20,24,.5);border-radius:inherit}
+.carte.vise{box-shadow:0 0 2.2vmin .6vmin #ffb347}
 .carte.vise:before{content:"";position:absolute;inset:-3%;border:clamp(3px,.6vmin,7px) solid #e07a00;border-radius:inherit}
 .carte.conseil:after{content:"★";position:absolute;right:-8%;top:-9%;width:1.35em;height:1.35em;border-radius:50%;background:#e07a00;color:#fff;font:800 calc(var(--cw)*.27)/1.35 Arial,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.carte.maitre{filter:drop-shadow(0 0 1.3vmin #ffe08a)}
+.carte.maitre{box-shadow:0 0 0 .6vmin #ffe08a,0 0 2.4vmin .5vmin #ffe08a}
+.tele .yeux{animation:none}
 .siege{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);width:var(--sg)}
 .siege .tete{width:100%;display:block;border-radius:50%;box-shadow:0 0 0 .5vmin #00205b,0 1vmin 2vmin rgba(0,0,0,.45);transition:box-shadow .2s}
 .siege.joue .tete{box-shadow:0 0 0 .9vmin #ffb347,0 0 3vmin #ffb347}

@@ -1001,6 +1001,8 @@
       info.textContent = 'Fichier non à jour : ' + faux.join(', ');
       return;
     }
+    // Téléviseur : pas d'animation permanente, l'appareil dessine lentement
+    document.documentElement.classList.toggle('tele', !!window.TVBro || /\bTV\b|SmartTV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent));
     lancerOuvrier();
     T.installer();
     T.brancher();
