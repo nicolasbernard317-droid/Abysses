@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.3 - 29/12/2026
+ * 8_Jeu - v1.4 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.3';
-  B.versions['8_Jeu'] = '1.3';
+  B.VERSION = '1.4';
+  B.versions['8_Jeu'] = '1.4';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -87,7 +87,7 @@
   };
   function lancerOuvrier() {
     try {
-      ouvrier = new Worker('4_Ouvrier_v1.3.js');
+      ouvrier = new Worker('4_Ouvrier_v1.4.js');
       ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
       ouvrier.onerror = function () {
         ouvrier = null;
@@ -226,7 +226,7 @@
       // La phrase du personnage choisi
       var dire = function () {
         var i = l.findIndex(function (e) { return e.classList.contains('vise'); }), k = tous[i];
-        v.querySelector('#phrase').textContent = !k ? 'Un partenaire tiré au sort.' : libres.indexOf(k) < 0 ? 'Un invité surprise attend ta victoire.' : J.PERSOS[k].phrase + ' Garde son as pour gagner : ' + Math.round(J.PERSOS[k].feinte * 100) + ' %';
+        v.querySelector('#phrase').textContent = !k ? 'Un partenaire tiré au sort.' : libres.indexOf(k) < 0 ? 'Un invité surprise attend ta victoire.' : J.PERSOS[k].phrase + ' Ruse pour gagner : ' + Math.round(J.PERSOS[k].feinte * 100) + ' %';
       };
       new MutationObserver(dire).observe(v.querySelector('.persos'), { subtree: true, attributes: true, attributeFilter: ['class'] });
       dire();
@@ -531,6 +531,7 @@
         rep = await tenir(Promise.all([reflechir('carte', { vue: C.vue(d, p), o: { niveau: robot && !p ? robot.niveau : P.niveau, ami: p === 2 || !!robot && !p && robot.niveau > 1, perso: P.persos[p] || 'marcel', modeles: connus, cran: cran(), habitudes: habitudes() } }), T.attendre(0.32 + Math.random() * 0.45)]));
         c = rep[0].carte;
         // Retenu pour « Revoir la donne »
+        if (rep[0].ruse) d.ruses = (d.ruses || []).concat({ pli: d.plis.length, place: p });
         if (rep[0].feinte) d.feintes = (d.feintes || []).concat({ pli: d.plis.length, place: p });
         T.humeur(p, 'normal');
       } else c = await demanderCarte(d, niveau);
@@ -761,7 +762,7 @@
           e.classList.toggle('mieux', !!r && +e.dataset.c === r.mieux);
         });
         v.querySelector('h2').innerHTML = 'Pli ' + (k + 1) + ' sur 8, atout ' + D.icone(d.atout, true);
-        v.querySelector('p').innerHTML = '<span>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points</span>' + (d.feintes || []).filter(function (x) { return x.pli === k && x.place; }).map(function (x) { return '<span style="color:#ffcf8a">' + echapper(personne(x.place)) + ' a gardé son as exprès</span>'; }).join('') + (r ? '<span style="color:#7cf0a8">★ Mieux : ' + R.nom(r.mieux) + '. ' + r.raison + '</span>' : '');
+        v.querySelector('p').innerHTML = '<span>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points</span>' + (d.feintes || []).filter(function (x) { return x.pli === k && x.place; }).map(function (x) { return '<span style="color:#ffcf8a">' + echapper(personne(x.place)) + ' a gardé son as exprès</span>'; }).join('') + (d.ruses || []).filter(function (x) { return x.pli === k && x.place; }).map(function (x) { return '<span style="color:#ffcf8a">' + echapper(personne(x.place)) + ' a rusé : il lui restait un petit atout</span>'; }).join('') + (r ? '<span style="color:#7cf0a8">★ Mieux : ' + R.nom(r.mieux) + '. ' + r.raison + '</span>' : '');
         l[1].textContent = k === 7 ? 'Fini' : 'Après';
         l[2].style.visibility = k === 7 ? 'hidden' : '';
       }

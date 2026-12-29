@@ -1,14 +1,14 @@
 /**
- * 3_Joueurs - v1.3 - 29/12/2026
+ * 3_Joueurs - v1.4 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.3';
+  B.versions['3_Joueurs'] = '1.4';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
-   * feinte : quand garder son as rapporte des points, chance d'y penser.
+   * feinte : quand une ruse rapporte des points (garder son as, jeter un gros atout), chance d'y penser.
    */
   J.PERSOS = {
     gaston: { nom: 'Gaston', style: 'Attaque', phrase: 'Il prend avec pas grand-chose.', seuil: -11, humeur: 3, envie: 2.5, feinte: 0.5 },
@@ -71,6 +71,8 @@
     r = C.analyser(v, { mondes: 80, fin: 3, temps: 250 });
     return { as: q.as, bas: q.bas, gain: q.estimer(r.valeurs[r.cartes.indexOf(q.bas)] - r.valeurs[r.cartes.indexOf(q.as)]) };
   };
+  /** Points qu'il faut espérer gagner pour jeter un gros atout en gardant le petit. */
+  J.GAIN_RUSE = 4;
   /** Choisit une carte. Renvoie { carte, valeurs }. */
   J.jouer = function (v, o) {
     var a = J.NIVEAUX[o.niveau][o.ami ? 'ami' : 'adverse'], l = R.cartes(R.permises(v.main, v.pli, v.atout)), p = J.PERSOS[o.perso], r, plus, s, x, w;
@@ -79,6 +81,9 @@
     // L'as en main, le dix encore caché : le poser, ou le garder pour gagner davantage ? Le caractère ne joue que si c'est payant
     var g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS && o.niveau > 0 && Math.random() < p.feinte ? { carte: g.bas, feinte: true } : { carte: g.as };
+    // Un atout condamné jeté à la place du petit, pour couper plus tard
+    g = o.niveau > 0 && B.Manuel.ruseAtout(v);
+    if (g && g.choix[0].gain >= J.GAIN_RUSE && Math.random() < p.feinte) return { carte: g.choix[0].carte, ruse: true };
     if (a.reflexe) return { carte: C.vite(v, C.POIDS, a.reflexe * (p.expert ? 0.5 : 1), 0.25) };
     r = C.analyser(v, Object.assign({}, a, { modeles: o.modeles, habitudes: o.habitudes, manuel: J.MANUEL, idee: J.IDEE, mondes: a.mondes * (p.expert ? 2 : 1) }, o.modeles && a.mondes >= 40 ? { jeu: 0.5 } : null));
     plus = Math.max.apply(null, r.valeurs);
@@ -155,15 +160,22 @@
       if (q.direct) m.appels.direct++;
       if (q.indirect) m.appels.indirect++;
     }
+    // Un gros atout jeté : dit-il vrai, ou en garde-t-il un petit ?
+    q = B.Manuel.observerGros(d, place);
+    if (q.vus) {
+      m.gros = m.gros || { vus: 0, vrais: 0 };
+      m.gros.vus += q.vus;
+      m.gros.vrais += q.vrais;
+    }
     m.poids = poids.map(function (y) { return Math.round(y * 1000) / 1000; });
     m.seuil = m.seuil.map(function (y) { return Math.round(y * 10) / 10; });
     return m;
   };
   /** Que valent les appels de chaque place ? L'ordinateur appelle comme dans le manuel ; le joueur, on l'apprend. */
   J.habitudes = function (m) {
-    var X = B.Manuel, a = m && m.appels || { vus: 0, direct: 0, indirect: 0 };
+    var X = B.Manuel, a = m && m.appels || { vus: 0, direct: 0, indirect: 0 }, g = m && m.gros || { vus: 0, vrais: 0 };
     // Au début on suppose qu'il appelle direct, puis ses vraies donnes comptent de plus en plus
-    return [{ direct: (a.direct + X.HABITUDE.direct * 6) / (a.vus + 6), indirect: (a.indirect + X.HABITUDE.indirect * 6) / (a.vus + 6) }, X.ORDINATEUR, X.ORDINATEUR, X.ORDINATEUR];
+    return [{ direct: (a.direct + X.HABITUDE.direct * 6) / (a.vus + 6), indirect: (a.indirect + X.HABITUDE.indirect * 6) / (a.vus + 6), gros: (g.vrais + X.HABITUDE.gros * 6) / (g.vus + 6) }, X.ORDINATEUR, X.ORDINATEUR, X.ORDINATEUR];
   };
   /** Le style d'un joueur, en un mot, d'après ses prises. */
   J.styleDe = function (m) {
@@ -212,6 +224,8 @@
   J.conseiller = function (v, habitudes, mondes) {
     var g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS + 2 ? { carte: g.bas, raison: B.Manuel.TEXTES.garder } : { carte: g.as, raison: B.Manuel.TEXTES.prendre };
+    g = B.Manuel.ruseAtout(v);
+    if (g && g.choix[0].gain >= J.GAIN_RUSE + 2) return { carte: g.choix[0].carte, raison: B.Manuel.TEXTES.ruse };
     var a = C.analyser(v, { mondes: mondes || 120, fin: 4, temps: 450, manuel: 3, idee: J.IDEE, habitudes: habitudes }), c = J.meilleure(v, a);
     return { carte: c, raison: J.raison(v, c, habitudes) };
   };

@@ -1,5 +1,5 @@
 /**
- * 2_Cerveau - v1.3 - 29/12/2026
+ * 2_Cerveau - v1.4 - 29/12/2026
  * Comment l'ordinateur joue. Il ne reçoit qu'une « vue » : ses cartes et ce qui s'est passé devant tout le monde.
  * 1. Il imagine des répartitions possibles des cartes cachées, et garde surtout celles qui collent avec les prises et les cartes jouées.
  * 2. Il essaie chaque carte permise dans chacune, et calcule jusqu'au bout les derniers plis.
@@ -7,7 +7,7 @@
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau = {};
-  B.versions['2_Cerveau'] = '1.3';
+  B.versions['2_Cerveau'] = '1.4';
   var POINTS = R.POINTS, FORCE = R.FORCE, SUP = R.SUP, compter = R.compter;
   var NT = C.NT = 31, ND = C.ND = 14;
   // Poids appris sur des milliers de donnes jouées entre ordinateurs (outils/belote/apprendre.cjs)
@@ -457,7 +457,7 @@
       part = o.idee / (o.idee + o.mondes);
     }
     // Le manuel : ses règles, et ce que disent les appels
-    var avis = o.manuel && B.Manuel ? B.Manuel.juger(v, o.habitudes) : null, sur = fixe.slice();
+    var avis = o.manuel && B.Manuel ? B.Manuel.juger(v, o.habitudes) : null, sur = fixe.slice(), gros = o.manuel && B.Manuel ? B.Manuel.gros(v, o.habitudes) : [], sansGros = interdit.slice();
     for (i = 0; i < 4; i++) {
       sVIDE[i] = VIDE[i];
       sMENE[i] = MENE[i];
@@ -468,6 +468,10 @@
       if (avis && avis.appels.length) {
         for (p = 0; p < 4; p++) fixe[p] = sur[p];
         avis.appels.forEach(function (x) { if (Math.random() < x.chance && !(interdit[x.place] >>> x.carte & 1) && !((fixe[0] | fixe[1] | fixe[2] | fixe[3]) >>> x.carte & 1) && compter(fixe[x.place]) < manque[x.place]) fixe[x.place] |= 1 << x.carte; });
+      }
+      if (gros.length) {
+        for (p = 0; p < 4; p++) interdit[p] = sansGros[p];
+        gros.forEach(function (x) { if (Math.random() < x.chance) interdit[x.place] |= x.sous << 8 * v.atout; });
       }
       if (!imaginer(v.place)) break;
       poids = 1;

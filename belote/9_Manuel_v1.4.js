@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.3 - 29/12/2026
+ * 9_Manuel - v1.4 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.3';
+  B.versions['9_Manuel'] = '1.4';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -21,7 +21,7 @@
   X.maitresse = maitresse;
   /** Relit les plis : cartes tombées, couleurs manquantes, premières défausses. */
   function lire(v) {
-    var o = { tombees: 0, vide: [0, 0, 0, 0], defausses: [null, null, null, null], refus: false }, l = v.pli.length ? v.plis.concat({ cartes: v.pli, entame: v.entame }) : v.plis;
+    var o = { tombees: 0, vide: [0, 0, 0, 0], defausses: [null, null, null, null], gros: [null, null, null, null], refus: false }, l = v.pli.length ? v.plis.concat({ cartes: v.pli, entame: v.entame }) : v.plis;
     l.forEach(function (t) {
       var d = t.cartes[0] >> 3, haut = -1;
       // Le preneur avait la main et n'a pas joué atout : il ne veut pas qu'on en joue
@@ -35,6 +35,8 @@
             if (!o.defausses[p]) o.defausses[p] = { carte: c, avant: o.tombees, pm: pm };
           }
         }
+        // Un gros atout jeté sur un pli perdu : d'ordinaire, c'est qu'il n'en avait pas de plus petit
+        if (k && !pm && c >> 3 === v.atout && R.force(c, v.atout) < haut && R.points(c, v.atout) > 2) o.gros[p] = { place: p, carte: c, sous: COULEUR & ~R.SUP[1][R.force(c, v.atout)] & ~(1 << (c & 7)), dessus: R.SUP[1][haut + 1] };
         if (c >> 3 === v.atout) haut = Math.max(haut, R.force(c, v.atout));
         o.tombees |= 1 << c;
       });
@@ -65,8 +67,15 @@
     });
     return l;
   };
-  X.HABITUDE = { direct: 0.7, indirect: 0.2 };
-  X.ORDINATEUR = { direct: 0.88, indirect: 0.1 };
+  /** Gros atouts jetés sur un pli perdu : [{ place, carte, sous: atouts plus petits (masque de 8), chance qu'il n'en ait plus }] */
+  X.gros = function (v, habitudes, lu) {
+    return (lu || lire(v)).gros.filter(function (g) { return g && g.place !== v.place; }).map(function (g) {
+      var h = habitudes && habitudes[g.place] || X.HABITUDE;
+      return { place: g.place, carte: g.carte, sous: g.sous, dessus: g.dessus, chance: h.gros === undefined ? X.HABITUDE.gros : h.gros };
+    });
+  };
+  X.HABITUDE = { direct: 0.7, indirect: 0.2, gros: 0.85 };
+  X.ORDINATEUR = { direct: 0.88, indirect: 0.1, gros: 0.85 };
 
   /**
    * Avis du manuel sur chaque carte permise.
@@ -75,7 +84,10 @@
   X.juger = function (v, habitudes) {
     var l = R.cartes(R.permises(v.main, v.pli, v.atout)), A = v.atout, o = lire(v), vues = o.tombees | v.main, camp = (v.preneur & 1) === (v.place & 1), moi = v.preneur === v.place;
     var atouts = v.main >>> 8 * A & COULEUR, na = nb(atouts), dehors = 8 - nb(vues >>> 8 * A & COULEUR), adv = [v.place + 1 & 3, v.place + 3 & 3], part = v.place + 2 & 3;
-    var advAtout = dehors > 0 && !(o.vide[adv[0]] >> A & 1 && o.vide[adv[1]] >> A & 1), n = v.pli.length, autres = nb(v.main) - na, points = l.map(function () { return 0; }), regles = l.map(function () { return ''; });
+    // Un adversaire qui a jeté un gros atout passe pour ne plus en avoir
+    var sansAtout = o.vide.map(function (x) { return x >> A & 1; });
+    X.gros(v, habitudes, o).forEach(function (g) { if (g.chance >= 0.5 && !(COULEUR & ~(vues >>> 8 * A) & ~g.sous & ~g.dessus)) sansAtout[g.place] = 1; });
+    var advAtout = dehors > 0 && !(sansAtout[adv[0]] && sansAtout[adv[1]]), n = v.pli.length, autres = nb(v.main) - na, points = l.map(function () { return 0; }), regles = l.map(function () { return ''; });
     var ap = X.appels(v, habitudes, o), appel = ap.filter(function (x) { return x.place === part; })[0];
     function mettre(i, p, r) {
       points[i] += p;
@@ -247,7 +259,55 @@
       return -2.8 + 0.49 * c + (n === 3 ? 0.27 * c - 1.3 : 0) - 4.3 * (petites.length - 1) + ((v.preneur & 1) === (v.place & 1) ? 5.5 : 0) + (tombes > 3 ? 5.4 : 0) + (tombes > 6 ? 12.6 : 0) + 1.7 * R.points(bas, v.atout) - 2.7 * pts + (v.preneur === v.place ? 1.9 : 0) - 0.2 * (v.plis.length + 1);
     } };
   };
+  /**
+   * Ruse à l'atout (idée de Nicolas) : l'adversaire a pris et joue atout, mon partenaire n'en a plus, il m'en reste deux et je ne peux pas prendre.
+   * Jeter le gros, qui tomberait au tour suivant, fait croire que c'était le dernier ; le petit servira à couper.
+   * @return {{bas: number, choix: {carte: number, gain: number}[]}|null} gain : points attendus en plus, la meilleure carte d'abord.
+   *   Poids tirés de 15 700 situations jouées jusqu'au bout avec chaque atout (outils/belote/ruse_reel.cjs)
+   */
+  X.ruseAtout = function (v) {
+    var A = v.atout, n = v.pli.length, l, bas, o, g, tour = 1, dehors, nd, vides = 0, s, choix = [], paire;
+    if (!n || v.pli[0] >> 3 !== A || (v.preneur & 1) === (v.place & 1) || v.plis.length > 5) return null;
+    g = R.maitre(v.pli, A);
+    if ((n - g) % 2 === 0) return null;
+    l = R.cartes(v.main).filter(function (c) { return c >> 3 === A; }).sort(function (x, y) { return R.force(x, A) - R.force(y, A); });
+    if (l.length !== 2 || R.force(l[1], A) > R.force(v.pli[g], A)) return null;
+    o = lire(v);
+    if (!(o.vide[v.place + 2 & 3] >> A & 1)) return null;
+    bas = l[0];
+    dehors = COULEUR & ~((o.tombees | v.main) >>> 8 * A);
+    nd = nb(dehors);
+    v.plis.forEach(function (t) { if (t.cartes[0] >> 3 === A) tour++; });
+    for (s = 0; s < 4; s++) if (s !== A && !(v.main >>> 8 * s & COULEUR)) vides++;
+    var c = l[1], p = R.points(c, A), dessus = nb(dehors & R.SUP[1][R.force(c, A) + 1]);
+    // Sa propre belote annoncée montrerait la carte qui reste
+    paire = v.belote === v.place && l.some(function (x) { return (x & 7) === 5 || (x & 7) === 6; });
+    if (!dessus || p > 11 || p - R.points(bas, A) < 3 || paire) return null;
+    var coupe = vides > 0, garde = R.points(bas, A) > 0, q;
+    if (v.entame !== v.preneur) q = p === 10 ? garde ? 3 : -4 : p === 11 ? garde ? 1 : -12 : 0;
+    // Deuxième tour d'atout, et il en reste au moins deux dehors : le preneur allait en rejouer, c'est le bon moment
+    else if (tour > 1) q = nd > 1 ? (p === 10 ? 18 : 10) + (coupe ? 4 : -4) : p === 10 ? garde ? 6 : -5 : -5;
+    else if (p === 10) q = dessus === 1 ? (nd > 3 ? 10 : 5) + (garde ? 3 : -2) : nd < 3 ? 5 : nd === 3 ? garde ? 6 : -3 : -1;
+    else if (p === 11) q = nd < 3 ? 9 : nd === 3 ? garde ? 3 : 0 : garde ? 0 : -8;
+    else q = nd === 3 ? dessus > 2 ? 2 : 0 : nd > 3 && dessus === 3 && p === 3 ? 3 : 0;
+    choix.push({ carte: c, gain: q });
+    return { bas: bas, choix: choix };
+  };
+  /** Combien de fois ce joueur a-t-il jeté un gros atout sur un pli perdu, et combien de fois en gardait-il un petit ? */
+  X.observerGros = function (d, place) {
+    var main = d.depart[place], r = { vus: 0, vrais: 0 };
+    d.plis.forEach(function (t) {
+      var k = place - t.entame + 4 & 3, c = t.cartes[k], avant = t.cartes.slice(0, k), g = k ? R.maitre(avant, d.atout) : 0;
+      main &= ~(1 << c);
+      if (k && c >> 3 === d.atout && avant[g] >> 3 === d.atout && (k - g) % 2 && R.force(c, d.atout) < R.force(avant[g], d.atout) && R.points(c, d.atout) > 2) {
+        r.vus++;
+        if (!(main >>> 8 * d.atout & COULEUR & ~R.SUP[1][R.force(c, d.atout)])) r.vrais++;
+      }
+    });
+    return r;
+  };
   X.TEXTES = {
+    ruse: 'Ruse : ils te croiront sans atout, et tu couperas plus tard.',
     tirer: 'Vous avez pris : pars atout, le plus fort.',
     debusquer: 'Pars petit atout : fais sortir le valet.',
     peu: 'Peu d\'atouts : garde-les, et joue tes cartes maîtresses.',
