@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.4 - 29/12/2026
+ * 9_Manuel - v1.5 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.4';
+  B.versions['9_Manuel'] = '1.5';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -111,14 +111,7 @@
     function plusPetite(c, test) { return l.some(function (x) { return x >> 3 === c >> 3 && R.force(x, A) < R.force(c, A) && (!test || test(x)); }); }
 
     if (!n) {
-      var petit = -1, g = -1;
-      l.forEach(function (c, i) { if (c >> 3 === A && (petit < 0 || R.force(c, A) < R.force(l[petit], A))) petit = i; });
-      l.forEach(function (c, i) { if (c >> 3 === A && reine(c)) g = i; });
-      // Assez d'atouts pour vider ceux des autres ? Quatre au départ, ou autant que ce qu'il reste dehors
-      var depart = na, fort, trois;
-      v.plis.forEach(function (t) { t.cartes.forEach(function (x, k) { if (x >> 3 === A && (t.entame + k & 3) === v.place) depart++; }); });
-      fort = depart >= 4 || na > 1 && g >= 0 && dehors <= na;
-      trois = !fort && na === 3;
+      var base = X.atoutAJouer(v, habitudes), fort = moi && !!base; // Même règle que le jeu lui-même
       l.forEach(function (c, i) {
         var s = c >> 3, r = c & 7, coupe = advAtout && (o.vide[adv[0]] | o.vide[adv[1]]) >> s & 1, w;
         if (s === A) {
@@ -131,21 +124,8 @@
             if (autres) mettre(i, na > 1 ? -3 : -10);
             return;
           }
-          if (moi) {
-            if (fort) {
-              if (g >= 0) mettre(i, i === g ? 18 : -3, 'tirer');
-              else mettre(i, i === petit ? 13 : -4, 'debusquer');
-            } else if (trois) {
-              // Trois atouts : ça se discute, le calcul tranche. Avec le valet et le neuf, plutôt oui
-              if (g >= 0) mettre(i, i === g ? (atouts & 20) === 20 ? 15 : 5 : -3, 'tirer');
-              else mettre(i, i === petit ? 4 : -4, 'debusquer');
-            } else mettre(i, R.points(c, A) >= 10 ? -8 : -4);
-          } else if (!o.refus) {
-            // Le partenaire a pris : un petit atout pour lui, jamais son valet ou son neuf isolé
-            if (g >= 0 && na >= 4) mettre(i, i === g ? 10 : -3, 'tirer');
-            else if (i === petit && R.points(c, A) < 5) mettre(i, na > 2 ? 7 : 6, 'aider');
-            else if (R.points(c, A) >= 14 && na < 4) mettre(i, -5);
-          } else mettre(i, -4);
+          if (base) mettre(i, c === base.carte ? 40 : -4, base.regle);
+          else mettre(i, moi ? R.points(c, A) >= 10 ? -8 : -6 : -4);
           return;
         }
         if (moi && advAtout && fort) mettre(i, -2);
@@ -306,6 +286,48 @@
     });
     return r;
   };
+  /**
+   * La base du jeu : mon équipe a pris, j'ai la main, il faut faire tomber les atouts. Même règle pour tous les personnages, tous les niveaux et le conseil.
+   * Règles de Nicolas, vérifiées sur des milliers de donnes jouées des deux façons (outils/belote/atout_reel.cjs et atout_carte.cjs).
+   * @return {{carte: number, regle: string}|null} null : rien d'imposé, le calcul choisit
+   */
+  X.atoutAJouer = function (v, habitudes) {
+    var A = v.atout, atouts, na, o, dehors, nd, sans, l, g, tours, n9, gros;
+    if (v.pli.length || (v.preneur & 1) !== (v.place & 1)) return null;
+    atouts = v.main >>> 8 * A & COULEUR;
+    na = nb(atouts);
+    if (!na || nb(v.main) === na) return null;
+    o = lire(v);
+    dehors = COULEUR & ~(o.tombees >>> 8 * A) & ~atouts;
+    nd = nb(dehors);
+    sans = o.vide.map(function (x) { return x >> A & 1; });
+    X.gros(v, habitudes, o).forEach(function (x) { if (x.chance >= 0.5 && !(dehors & ~x.sous & ~x.dessus)) sans[x.place] = 1; });
+    // Plus d'atout en face : on garde les siens
+    if (!nd || sans[v.place + 1 & 3] && sans[v.place + 3 & 3]) return null;
+    tours = v.plis.filter(function (t) { return t.cartes[0] >> 3 === A; }).length;
+    l = R.cartes(v.main).filter(function (c) { return c >> 3 === A; }).sort(function (x, y) { return R.force(y, A) - R.force(x, A); });
+    g = !(dehors & R.SUP[1][R.force(l[0], A) + 1]);
+    if (v.preneur === v.place) {
+      if (tours ? na < 2 || na === 2 && nd > 2 : na < 2 || na === 2 && atouts >> 4 & 1) return null;
+      return g ? { carte: l[0], regle: 'tirer' } : { carte: l[na - 1], regle: 'debusquer' };
+    }
+    if (tours) return g && na > 1 && nd > 1 ? { carte: l[0], regle: 'aider' } : null;
+    if (atouts >> 4 & 1) return { carte: l[0], regle: 'aider' };
+    // Le preneur a eu la main et n'a pas joué atout : seulement avec plusieurs atouts
+    if (o.refus && na < 2) return null;
+    // Le preneur a sans doute le valet : une grosse carte, jamais le neuf, qui sera maître au tour suivant
+    gros = l.filter(function (c) { return (c & 7) !== 2; });
+    return gros.length ? { carte: gros[0], regle: na > 1 && R.points(gros[0], A) ? 'grosse' : 'aider' } : null;
+  };
+  /** À l'inverse, quand ne jamais partir atout : plus d'atout en face, ou un seul atout alors que le preneur n'a pas voulu en jouer. */
+  X.atoutInterdit = function (v) {
+    var A = v.atout, atouts = v.main >>> 8 * A & COULEUR, o, dehors;
+    if (v.pli.length || !atouts || nb(v.main) === nb(atouts) || (v.preneur & 1) !== (v.place & 1)) return false;
+    o = lire(v);
+    dehors = COULEUR & ~(o.tombees >>> 8 * A) & ~atouts;
+    if (!dehors || o.vide[v.place + 1 & 3] >> A & 1 && o.vide[v.place + 3 & 3] >> A & 1) return true;
+    return v.preneur !== v.place && o.refus && nb(atouts) < 2 && !(atouts >> 4 & 1) && !v.plis.some(function (t) { return t.cartes[0] >> 3 === A; });
+  };
   X.TEXTES = {
     ruse: 'Ruse : ils te croiront sans atout, et tu couperas plus tard.',
     tirer: 'Vous avez pris : pars atout, le plus fort.',
@@ -317,6 +339,7 @@
     garder: 'Garde ton as : tu prendras leur dix plus tard.',
     prendre: 'Prends avec ton as : le garder ferait perdre des points.',
     aider: 'Ton partenaire a pris : joue atout pour lui.',
+    grosse: 'Ton partenaire a pris : pars d\'un gros atout, jamais du neuf.',
     maitresse: 'Personne ne peut la battre : ramasse des points.',
     reponse: 'Ton partenaire t\'a appelé dans cette couleur.',
     'as-dix': 'As et dix en main : l\'as d\'abord, un point de plus.',

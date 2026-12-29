@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.4 - 29/12/2026
+ * 8_Jeu - v1.5 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.4';
-  B.versions['8_Jeu'] = '1.4';
+  B.VERSION = '1.5';
+  B.versions['8_Jeu'] = '1.5';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -87,7 +87,7 @@
   };
   function lancerOuvrier() {
     try {
-      ouvrier = new Worker('4_Ouvrier_v1.4.js');
+      ouvrier = new Worker('4_Ouvrier_v1.5.js');
       ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
       ouvrier.onerror = function () {
         ouvrier = null;

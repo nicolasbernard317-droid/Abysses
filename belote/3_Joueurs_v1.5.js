@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.4 - 29/12/2026
+ * 3_Joueurs - v1.5 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.4';
+  B.versions['3_Joueurs'] = '1.5';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -73,19 +73,30 @@
   };
   /** Points qu'il faut espérer gagner pour jeter un gros atout en gardant le petit. */
   J.GAIN_RUSE = 4;
+  /** Retire les atouts d'une réflexion. */
+  J.sansAtout = function (v, r) { r.valeurs = r.valeurs.map(function (y, i) { return r.cartes[i] >> 3 === v.atout ? -999 : y; }); };
   /** Choisit une carte. Renvoie { carte, valeurs }. */
   J.jouer = function (v, o) {
     var a = J.NIVEAUX[o.niveau][o.ami ? 'ami' : 'adverse'], l = R.cartes(R.permises(v.main, v.pli, v.atout)), p = J.PERSOS[o.perso], r, plus, s, x, w;
     if (o.niveau === 2 && !o.ami && o.cran !== undefined) a = Object.assign({}, a, { mondes: J.CRANS[o.cran], fin: o.cran > 4 ? 4 : 3, temps: 600 });
     if (l.length === 1) return { carte: l[0] };
+    // La base : l'équipe qui a pris fait tomber les atouts. Personne n'y échappe
+    var g = B.Manuel.atoutAJouer(v, o.habitudes);
+    if (g) return { carte: g.carte, regle: g.regle };
     // L'as en main, le dix encore caché : le poser, ou le garder pour gagner davantage ? Le caractère ne joue que si c'est payant
-    var g = J.garderAs(v);
+    g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS && o.niveau > 0 && Math.random() < p.feinte ? { carte: g.bas, feinte: true } : { carte: g.as };
     // Un atout condamné jeté à la place du petit, pour couper plus tard
     g = o.niveau > 0 && B.Manuel.ruseAtout(v);
     if (g && g.choix[0].gain >= J.GAIN_RUSE && Math.random() < p.feinte) return { carte: g.choix[0].carte, ruse: true };
-    if (a.reflexe) return { carte: C.vite(v, C.POIDS, a.reflexe * (p.expert ? 0.5 : 1), 0.25) };
+    var non = B.Manuel.atoutInterdit(v);
+    if (a.reflexe) {
+      x = C.vite(v, C.POIDS, a.reflexe * (p.expert ? 0.5 : 1), 0.25);
+      if (!non || x >> 3 !== v.atout) return { carte: x };
+      a = { mondes: 10, fin: 3, temps: 200 };
+    }
     r = C.analyser(v, Object.assign({}, a, { modeles: o.modeles, habitudes: o.habitudes, manuel: J.MANUEL, idee: J.IDEE, mondes: a.mondes * (p.expert ? 2 : 1) }, o.modeles && a.mondes >= 40 ? { jeu: 0.5 } : null));
+    if (non) J.sansAtout(v, r);
     plus = Math.max.apply(null, r.valeurs);
     // Les cartes presque aussi bonnes ont leur chance : on ne devine pas son jeu. Jamais au prix d'une faute
     w = r.valeurs.map(function (y) { return plus - y > Math.min(6, p.envie * 2) ? 0 : Math.exp((y - plus) / p.envie); });
@@ -222,11 +233,15 @@
   };
   /** La carte à conseiller, et pourquoi. */
   J.conseiller = function (v, habitudes, mondes) {
-    var g = J.garderAs(v);
+    var g = B.Manuel.atoutAJouer(v, habitudes);
+    if (g) return { carte: g.carte, raison: J.raison(v, g.carte, habitudes) };
+    g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS + 2 ? { carte: g.bas, raison: B.Manuel.TEXTES.garder } : { carte: g.as, raison: B.Manuel.TEXTES.prendre };
     g = B.Manuel.ruseAtout(v);
     if (g && g.choix[0].gain >= J.GAIN_RUSE + 2) return { carte: g.choix[0].carte, raison: B.Manuel.TEXTES.ruse };
-    var a = C.analyser(v, { mondes: mondes || 120, fin: 4, temps: 450, manuel: 3, idee: J.IDEE, habitudes: habitudes }), c = J.meilleure(v, a);
+    var a = C.analyser(v, { mondes: mondes || 120, fin: 4, temps: 450, manuel: 3, idee: J.IDEE, habitudes: habitudes }), c;
+    if (B.Manuel.atoutInterdit(v)) J.sansAtout(v, a);
+    c = J.meilleure(v, a);
     return { carte: c, raison: J.raison(v, c, habitudes) };
   };
   /** Conseil pour la prise : { couleur, force: 0 à 1 }. */

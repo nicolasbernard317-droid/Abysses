@@ -1,5 +1,5 @@
 /**
- * 2_Cerveau - v1.4 - 29/12/2026
+ * 2_Cerveau - v1.5 - 29/12/2026
  * Comment l'ordinateur joue. Il ne reçoit qu'une « vue » : ses cartes et ce qui s'est passé devant tout le monde.
  * 1. Il imagine des répartitions possibles des cartes cachées, et garde surtout celles qui collent avec les prises et les cartes jouées.
  * 2. Il essaie chaque carte permise dans chacune, et calcule jusqu'au bout les derniers plis.
@@ -7,7 +7,7 @@
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau = {};
-  B.versions['2_Cerveau'] = '1.4';
+  B.versions['2_Cerveau'] = '1.5';
   var POINTS = R.POINTS, FORCE = R.FORCE, SUP = R.SUP, compter = R.compter;
   var NT = C.NT = 31, ND = C.ND = 14;
   // Poids appris sur des milliers de donnes jouées entre ordinateurs (outils/belote/apprendre.cjs)
@@ -381,6 +381,8 @@
   C.estimerPrise = function (main, retournee, s, rang) {
     C.decrirePrise(main, retournee, s, rang, td);
     for (var i = 0, v = 0; i < ND; i++) v += td[i] * C.PRISE[i];
+    // Sans le valet, il faut trois atouts : avec deux, prendre fait perdre une vingtaine de points (outils/belote/prise_reel.cjs)
+    if (!td[2] && td[1] < 3) v -= td[1] < 2 ? 25 : 14;
     return v;
   };
   C.SEUIL = [96, 94];
