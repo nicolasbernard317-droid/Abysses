@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.2 - 29/12/2026
+ * 8_Jeu - v1.3 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.2';
-  B.versions['8_Jeu'] = '1.2';
+  B.VERSION = '1.3';
+  B.versions['8_Jeu'] = '1.3';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -87,7 +87,7 @@
   };
   function lancerOuvrier() {
     try {
-      ouvrier = new Worker('4_Ouvrier_v1.2.js');
+      ouvrier = new Worker('4_Ouvrier_v1.3.js');
       ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
       ouvrier.onerror = function () {
         ouvrier = null;
@@ -226,7 +226,7 @@
       // La phrase du personnage choisi
       var dire = function () {
         var i = l.findIndex(function (e) { return e.classList.contains('vise'); }), k = tous[i];
-        v.querySelector('#phrase').textContent = !k ? 'Un partenaire tiré au sort.' : libres.indexOf(k) < 0 ? 'Un invité surprise attend ta victoire.' : J.PERSOS[k].phrase + ' Feintes : ' + Math.round(J.PERSOS[k].feinte * 100) + ' %';
+        v.querySelector('#phrase').textContent = !k ? 'Un partenaire tiré au sort.' : libres.indexOf(k) < 0 ? 'Un invité surprise attend ta victoire.' : J.PERSOS[k].phrase + ' Garde son as pour gagner : ' + Math.round(J.PERSOS[k].feinte * 100) + ' %';
       };
       new MutationObserver(dire).observe(v.querySelector('.persos'), { subtree: true, attributes: true, attributeFilter: ['class'] });
       dire();

@@ -1,31 +1,31 @@
 /**
- * 3_Joueurs - v1.2 - 29/12/2026
+ * 3_Joueurs - v1.3 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.2';
+  B.versions['3_Joueurs'] = '1.3';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
-   * feinte : quand le moment est bon, chance de garder son as exprès pour prendre le dix ensuite.
+   * feinte : quand garder son as rapporte des points, chance d'y penser.
    */
   J.PERSOS = {
-    gaston: { nom: 'Gaston', style: 'Attaque', phrase: 'Il prend avec pas grand-chose.', seuil: -11, humeur: 3, envie: 2.5, feinte: 0.25 },
-    odette: { nom: 'Odette', style: 'Sécurité', phrase: 'Elle attend d\'avoir du jeu.', seuil: 11, humeur: 3, envie: 1.5, feinte: 0.05 },
-    marcel: { nom: 'Marcel', style: 'Équilibre', phrase: 'Il pèse le pour et le contre.', seuil: 0, humeur: 3, envie: 2, feinte: 0.3 },
-    josette: { nom: 'Josette', style: 'Ruse', phrase: 'On ne sait jamais ce qu\'elle a.', seuil: -2, humeur: 6, envie: 4, feinte: 0.8 },
-    firmin: { nom: 'Firmin', style: 'À l\'humeur', phrase: 'Prudent un jour, fonceur le lendemain.', seuil: 0, humeur: 13, envie: 3, feinte: 0.4 },
-    lucette: { nom: 'Lucette', style: 'Calcul', phrase: 'Elle compte tous les atouts.', seuil: 3, humeur: 2, envie: 1, feinte: 0.5 },
-    aure: { nom: 'Aure', style: 'Aventure', phrase: 'Très risqué : l\'aventure avant tout !', seuil: -16, humeur: 6, envie: 4.5, feinte: 0.6 },
-    fredo: { nom: 'Fredo', style: 'Mesuré', phrase: 'Toujours la bonne mesure.', seuil: 5, humeur: 1.5, envie: 1.5, feinte: 0.2 },
-    suze: { nom: 'Tata Suze', style: 'Audace', phrase: 'Elle ose, mais pas n\'importe quand.', seuil: -6, humeur: 4, envie: 2.5, feinte: 0.45 },
-    papi: { nom: 'Papi', style: 'Expert', phrase: 'Soixante ans de belote. Il voit tout.', seuil: 0, humeur: 1, envie: 0.7, feinte: 0.75, expert: true },
+    gaston: { nom: 'Gaston', style: 'Attaque', phrase: 'Il prend avec pas grand-chose.', seuil: -11, humeur: 3, envie: 2.5, feinte: 0.5 },
+    odette: { nom: 'Odette', style: 'Sécurité', phrase: 'Elle attend d\'avoir du jeu.', seuil: 11, humeur: 3, envie: 1.5, feinte: 0.3 },
+    marcel: { nom: 'Marcel', style: 'Équilibre', phrase: 'Il pèse le pour et le contre.', seuil: 0, humeur: 3, envie: 2, feinte: 0.65 },
+    josette: { nom: 'Josette', style: 'Ruse', phrase: 'On ne sait jamais ce qu\'elle a.', seuil: -2, humeur: 6, envie: 4, feinte: 1.0 },
+    firmin: { nom: 'Firmin', style: 'À l\'humeur', phrase: 'Prudent un jour, fonceur le lendemain.', seuil: 0, humeur: 13, envie: 3, feinte: 0.6 },
+    lucette: { nom: 'Lucette', style: 'Calcul', phrase: 'Elle compte tous les atouts.', seuil: 3, humeur: 2, envie: 1, feinte: 0.9 },
+    aure: { nom: 'Aure', style: 'Aventure', phrase: 'Très risqué : l\'aventure avant tout !', seuil: -16, humeur: 6, envie: 4.5, feinte: 0.85 },
+    fredo: { nom: 'Fredo', style: 'Mesuré', phrase: 'Toujours la bonne mesure.', seuil: 5, humeur: 1.5, envie: 1.5, feinte: 0.6 },
+    suze: { nom: 'Tata Suze', style: 'Audace', phrase: 'Elle ose, mais pas n\'importe quand.', seuil: -6, humeur: 4, envie: 2.5, feinte: 0.7 },
+    papi: { nom: 'Papi', style: 'Expert', phrase: 'Soixante ans de belote. Il voit tout.', seuil: 0, humeur: 1, envie: 0.7, feinte: 1.0, expert: true },
     // Invités surprise : ils arrivent quand le joueur a gagné assez de parties
     nino: { nom: 'Nino', style: 'Chance', phrase: 'Il joue comme ça lui vient.', seuil: -4, humeur: 9, envie: 6, feinte: 0.35, victoires: 1 },
-    irma: { nom: 'Irma', style: 'Flair', phrase: 'Elle croit lire dans tes cartes.', seuil: -3, humeur: 4, envie: 3, feinte: 0.6, victoires: 3 },
-    capitaine: { nom: 'Capitaine', style: 'Patience', phrase: 'Il guette ton erreur sans bouger.', seuil: 16, humeur: 2, envie: 1, feinte: 0.65, victoires: 6 },
-    comtesse: { nom: 'Comtesse', style: 'Panache', phrase: 'Prudente, puis soudain grandiose.', seuil: 2, humeur: 16, envie: 2, feinte: 0.55, victoires: 10 }
+    irma: { nom: 'Irma', style: 'Flair', phrase: 'Elle croit lire dans tes cartes.', seuil: -3, humeur: 4, envie: 3, feinte: 0.8, victoires: 3 },
+    capitaine: { nom: 'Capitaine', style: 'Patience', phrase: 'Il guette ton erreur sans bouger.', seuil: 16, humeur: 2, envie: 1, feinte: 0.9, victoires: 6 },
+    comtesse: { nom: 'Comtesse', style: 'Panache', phrase: 'Prudente, puis soudain grandiose.', seuil: 2, humeur: 16, envie: 2, feinte: 0.75, victoires: 10 }
   };
   J.NIVEAUX = [
     { nom: 'J\'apprends', detail: 'On te montre la bonne carte, et pourquoi.', adverse: { reflexe: 0.7 }, ami: { mondes: 40, fin: 3, temps: 300 }, aide: 2, retient: false },
@@ -61,19 +61,24 @@
     if (a.reflexe) m += (Math.random() + Math.random() - 1) * 10 * a.reflexe;
     return m >= seuil ? c : -1;
   };
+  /** Points qu'il faut espérer gagner pour garder son as. */
+  J.GAIN_AS = 4;
+  /** { as, bas, gain } si la question se pose, sinon null. gain : points attendus en gardant l'as. */
+  J.garderAs = function (v) {
+    var q = B.Manuel.asEnMain(v), r;
+    if (!q) return null;
+    if (q.estimer(40) < J.GAIN_AS) return { as: q.as, bas: q.bas, gain: -20 };
+    r = C.analyser(v, { mondes: 80, fin: 3, temps: 250 });
+    return { as: q.as, bas: q.bas, gain: q.estimer(r.valeurs[r.cartes.indexOf(q.bas)] - r.valeurs[r.cartes.indexOf(q.as)]) };
+  };
   /** Choisit une carte. Renvoie { carte, valeurs }. */
   J.jouer = function (v, o) {
     var a = J.NIVEAUX[o.niveau][o.ami ? 'ami' : 'adverse'], l = R.cartes(R.permises(v.main, v.pli, v.atout)), p = J.PERSOS[o.perso], r, plus, s, x, w;
     if (o.niveau === 2 && !o.ami && o.cran !== undefined) a = Object.assign({}, a, { mondes: J.CRANS[o.cran], fin: o.cran > 4 ? 4 : 3, temps: 600 });
     if (l.length === 1) return { carte: l[0] };
-    // Garder son as exprès : au bon moment et si le calcul est d'accord. Alors seulement, le caractère décide
-    if (o.niveau > 0) {
-      var bas = B.Manuel.feinte(v);
-      if (bas >= 0) {
-        r = C.analyser(v, { mondes: 80, fin: 3, temps: 250 });
-        if (r.valeurs[r.cartes.indexOf(bas)] >= r.valeurs[r.cartes.indexOf((bas & ~7) + 7)] - 3) return Math.random() < p.feinte ? { carte: bas, feinte: true } : { carte: (bas & ~7) + 7 };
-      }
-    }
+    // L'as en main, le dix encore caché : le poser, ou le garder pour gagner davantage ? Le caractère ne joue que si c'est payant
+    var g = J.garderAs(v);
+    if (g) return g.gain >= J.GAIN_AS && o.niveau > 0 && Math.random() < p.feinte ? { carte: g.bas, feinte: true } : { carte: g.as };
     if (a.reflexe) return { carte: C.vite(v, C.POIDS, a.reflexe * (p.expert ? 0.5 : 1), 0.25) };
     r = C.analyser(v, Object.assign({}, a, { modeles: o.modeles, habitudes: o.habitudes, manuel: J.MANUEL, idee: J.IDEE, mondes: a.mondes * (p.expert ? 2 : 1) }, o.modeles && a.mondes >= 40 ? { jeu: 0.5 } : null));
     plus = Math.max.apply(null, r.valeurs);
@@ -205,6 +210,8 @@
   };
   /** La carte à conseiller, et pourquoi. */
   J.conseiller = function (v, habitudes, mondes) {
+    var g = J.garderAs(v);
+    if (g) return g.gain >= J.GAIN_AS + 2 ? { carte: g.bas, raison: B.Manuel.TEXTES.garder } : { carte: g.as, raison: B.Manuel.TEXTES.prendre };
     var a = C.analyser(v, { mondes: mondes || 120, fin: 4, temps: 450, manuel: 3, idee: J.IDEE, habitudes: habitudes }), c = J.meilleure(v, a);
     return { carte: c, raison: J.raison(v, c, habitudes) };
   };

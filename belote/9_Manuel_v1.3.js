@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.2 - 29/12/2026
+ * 9_Manuel - v1.3 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.2';
+  B.versions['9_Manuel'] = '1.3';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -222,30 +222,30 @@
     return { cartes: l, points: points, regles: regles, appels: ap };
   };
   /**
-   * Garder son as exprès, pour prendre le dix au tour suivant. Seulement au bon moment :
-   * première fois que la couleur est jouée, pli pauvre, adversaire devant, dix encore caché, as court.
-   * Mesuré (outils/belote/feinte.cjs) : payant en jouant dernier, parfois en deuxième, jamais en troisième. Le calcul a le dernier mot.
-   * @return {number} La petite carte à jouer, ou -1
+   * L'as de la couleur demandée est en main, un adversaire mène, le dix est encore caché : le poser, ou le garder pour prendre le dix ?
+   * @return {{as: number, bas: number, estimer: function(number): number}|null} estimer : points gagnés en gardant l'as,
+   *   d'après l'écart du calcul. Poids tirés de 13 000 situations jouées deux fois jusqu'au bout (outils/belote/feinte_reel.cjs)
    */
-  X.feinte = function (v) {
-    var n = v.pli.length, d, l, as, dix, dehors, bas;
-    if (n !== 3 && n !== 1 || v.plis.length > 5) return -1;
-    if ((n - R.maitre(v.pli, v.atout)) % 2 === 0) return -1;
+  X.asEnMain = function (v) {
+    var n = v.pli.length, d, as, vus = 0, petites, bas, tombes, pts;
+    if (!n) return null;
     d = v.pli[0] >> 3;
     as = d * 8 + 7;
-    dix = d * 8 + 3;
-    if (d === v.atout || !(v.main >>> as & 1) || v.main >>> dix & 1) return -1;
-    if (v.plis.some(function (t) { return t.cartes[0] >> 3 === d; })) return -1;
-    var vues = v.main;
-    v.plis.forEach(function (t) { t.cartes.forEach(function (c) { vues |= 1 << c; }); });
-    v.pli.forEach(function (c) { vues |= 1 << c; });
-    if (vues >>> dix & 1 || v.pli.some(function (c) { return c >> 3 === v.atout; })) return -1;
-    if (v.pli.reduce(function (a, c) { return a + R.points(c, v.atout); }, 0) > 6) return -1;
-    dehors = 8 - nb(vues >>> 8 * d & COULEUR);
-    l = R.cartes(v.main).filter(function (c) { return c >> 3 === d && c !== as; });
-    if (!l.length || l.length > 2 || dehors < 2) return -1;
-    bas = l.sort(function (a, b) { return R.force(a, v.atout) - R.force(b, v.atout); })[0];
-    return R.points(bas, v.atout) > 3 ? -1 : bas;
+    if (d === v.atout || !(v.main >>> as & 1) || (n - R.maitre(v.pli, v.atout)) % 2 === 0) return null;
+    v.plis.forEach(function (t) { t.cartes.forEach(function (c) { vus |= 1 << c; }); });
+    v.pli.forEach(function (c) { vus |= 1 << c; });
+    if ((vus | v.main) >>> as - 4 & 1 || v.pli.some(function (c) { return c >> 3 === v.atout; })) return null;
+    petites = R.cartes(v.main).filter(function (c) { return c >> 3 === d && c !== as; }).sort(function (x, y) { return R.force(x, v.atout) - R.force(y, v.atout); });
+    if (!petites.length) return null;
+    bas = petites[0];
+    tombes = nb(vus >>> 8 * v.atout & COULEUR);
+    pts = v.pli.reduce(function (x, c) { return x + R.points(c, v.atout); }, 0);
+    return { as: as, bas: bas, estimer: function (ecart) {
+      // En troisième, ou trop tard dans la donne, garder l'as fait perdre
+      if (n === 2 || v.plis.length > 5) return -20;
+      var c = Math.max(-30, Math.min(40, ecart));
+      return -2.8 + 0.49 * c + (n === 3 ? 0.27 * c - 1.3 : 0) - 4.3 * (petites.length - 1) + ((v.preneur & 1) === (v.place & 1) ? 5.5 : 0) + (tombes > 3 ? 5.4 : 0) + (tombes > 6 ? 12.6 : 0) + 1.7 * R.points(bas, v.atout) - 2.7 * pts + (v.preneur === v.place ? 1.9 : 0) - 0.2 * (v.plis.length + 1);
+    } };
   };
   X.TEXTES = {
     tirer: 'Vous avez pris : pars atout, le plus fort.',
@@ -254,6 +254,8 @@
     coupe: 'Peu d\'atouts : vide cette couleur pour couper ensuite.',
     couper: 'Coupe avec ton plus petit atout qui suffit.',
     sur: 'Prends ce pli à coup sûr.',
+    garder: 'Garde ton as : tu prendras leur dix plus tard.',
+    prendre: 'Prends avec ton as : le garder ferait perdre des points.',
     aider: 'Ton partenaire a pris : joue atout pour lui.',
     maitresse: 'Personne ne peut la battre : ramasse des points.',
     reponse: 'Ton partenaire t\'a appelé dans cette couleur.',
