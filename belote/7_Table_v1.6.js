@@ -1,11 +1,11 @@
 /**
- * 7_Table - v1.5 - 29/12/2026
+ * 7_Table - v1.6 - 29/12/2026
  * Ce qu'on voit et ce qu'on touche : tapis, cartes, places, bulles, commandes. Aucune règle du jeu ici.
  * Places à l'écran : 0 en bas, 1 à gauche, 2 en haut (le partenaire), 3 à droite.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin, S = B.Son, T = B.Table = { vitesse: 1 };
-  B.versions['7_Table'] = '1.5';
+  B.versions['7_Table'] = '1.6';
   var cafe = document.getElementById('cafe'), G = {}, els = [], sieges = [], bulles = [], horloge = 0, attentes = [], actif = null, main = null, minuteurs = {};
   function creer(balise, attributs, parent) {
     var e = document.createElement(balise);

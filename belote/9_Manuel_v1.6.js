@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.5 - 29/12/2026
+ * 9_Manuel - v1.6 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.5';
+  B.versions['9_Manuel'] = '1.6';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -292,7 +292,7 @@
    * @return {{carte: number, regle: string}|null} null : rien d'imposé, le calcul choisit
    */
   X.atoutAJouer = function (v, habitudes) {
-    var A = v.atout, atouts, na, o, dehors, nd, sans, l, g, tours, n9, gros;
+    var A = v.atout, atouts, na, o, dehors, nd, sans, l, g, tours, gros, un, libre;
     if (v.pli.length || (v.preneur & 1) !== (v.place & 1)) return null;
     atouts = v.main >>> 8 * A & COULEUR;
     na = nb(atouts);
@@ -308,8 +308,15 @@
     l = R.cartes(v.main).filter(function (c) { return c >> 3 === A; }).sort(function (x, y) { return R.force(y, A) - R.force(x, A); });
     g = !(dehors & R.SUP[1][R.force(l[0], A) + 1]);
     if (v.preneur === v.place) {
-      if (tours ? na < 2 || na === 2 && nd > 2 : na < 2 || na === 2 && atouts >> 4 & 1) return null;
-      return g ? { carte: l[0], regle: 'tirer' } : { carte: l[na - 1], regle: 'debusquer' };
+      un = sans[v.place + 1 & 3] || sans[v.place + 3 & 3];
+      // Avec deux atouts après un premier tour, on s'adapte à ce qui est tombé : les deux adversaires ont fourni, on continue ;
+      // l'un n'en a plus, l'autre en a donc plusieurs, on s'arrête. 5 500 situations jouées des deux façons
+      if (na < 2 || na === 2 && (tours ? un && nd > 1 : atouts >> 4 & 1)) return null;
+      // Valet sans le neuf, troisième, et aucun as à côté : jouer le valet montre les forces, mais coûte des points. Le joueur choisit
+      libre = !tours && na === 3 && (atouts & 20) === 16 && ![0, 1, 2, 3].some(function (s) { return s !== A && v.main >>> 8 * s + 7 & 1; });
+      // seul : ni l'as ni le dix d'atout à côté, que le neuf adverse viendrait prendre au tour suivant
+      if (g) return { carte: l[0], regle: libre ? 'voir' : 'tirer', libre: libre, seul: !(atouts & 136) };
+      return { carte: l[na - 1], regle: dehors >> 4 & 1 ? 'debusquer' : 'petitAtout' };
     }
     if (tours) return g && na > 1 && nd > 1 ? { carte: l[0], regle: 'aider' } : null;
     if (atouts >> 4 & 1) return { carte: l[0], regle: 'aider' };
@@ -332,6 +339,8 @@
     ruse: 'Ruse : ils te croiront sans atout, et tu couperas plus tard.',
     tirer: 'Vous avez pris : pars atout, le plus fort.',
     debusquer: 'Pars petit atout : fais sortir le valet.',
+    petitAtout: 'Pars petit atout : fais tomber leurs derniers gros atouts.',
+    voir: 'Joue ton valet : tu verras qui a de l\'atout, puis adapte-toi.',
     peu: 'Peu d\'atouts : garde-les, et joue tes cartes maîtresses.',
     coupe: 'Peu d\'atouts : vide cette couleur pour couper ensuite.',
     couper: 'Coupe avec ton plus petit atout qui suffit.',

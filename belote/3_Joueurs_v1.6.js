@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.5 - 29/12/2026
+ * 3_Joueurs - v1.6 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.5';
+  B.versions['3_Joueurs'] = '1.6';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -61,6 +61,11 @@
     if (a.reflexe) m += (Math.random() + Math.random() - 1) * 10 * a.reflexe;
     return m >= seuil ? c : -1;
   };
+  /**
+   * Valet sans le neuf, troisième, sans as à côté : chance de partir du valet. D'abord avec deux petits, puis avec l'as ou le dix d'atout.
+   * Mesuré : avec deux petits, ça ne coûte presque rien ; avec l'as ou le dix, environ 14 points.
+   */
+  J.VALET = [0.65, 0.35];
   /** Points qu'il faut espérer gagner pour garder son as. */
   J.GAIN_AS = 4;
   /** { as, bas, gain } si la question se pose, sinon null. gain : points attendus en gardant l'as. */
@@ -82,14 +87,16 @@
     if (l.length === 1) return { carte: l[0] };
     // La base : l'équipe qui a pris fait tomber les atouts. Personne n'y échappe
     var g = B.Manuel.atoutAJouer(v, o.habitudes);
-    if (g) return { carte: g.carte, regle: g.regle };
+    // Un seul cas laisse le choix, au hasard (demande de Nicolas) : le valet pour voir les forces, ou autre chose qu'atout
+    var autre = !!g && g.libre && Math.random() >= J.VALET[g.seul ? 0 : 1];
+    if (g && !autre) return { carte: g.carte, regle: g.regle };
     // L'as en main, le dix encore caché : le poser, ou le garder pour gagner davantage ? Le caractère ne joue que si c'est payant
     g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS && o.niveau > 0 && Math.random() < p.feinte ? { carte: g.bas, feinte: true } : { carte: g.as };
     // Un atout condamné jeté à la place du petit, pour couper plus tard
     g = o.niveau > 0 && B.Manuel.ruseAtout(v);
     if (g && g.choix[0].gain >= J.GAIN_RUSE && Math.random() < p.feinte) return { carte: g.choix[0].carte, ruse: true };
-    var non = B.Manuel.atoutInterdit(v);
+    var non = autre || B.Manuel.atoutInterdit(v);
     if (a.reflexe) {
       x = C.vite(v, C.POIDS, a.reflexe * (p.expert ? 0.5 : 1), 0.25);
       if (!non || x >> 3 !== v.atout) return { carte: x };
