@@ -1,10 +1,10 @@
 /**
- * 8_Naval - v1.3 - 28/12/2026
+ * 8_Naval - v1.4 - 29/12/2026
  * Bataille navale : flottes de 1 à 3 navires, volées enflammées, éperon et récifs. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR, borner = DR.borner;
-  DR.versions['8_Naval'] = '1.3';
+  DR.versions['8_Naval'] = '1.4';
   var N = DR.Naval = { DUREE: 80, VIE: 15 }, HAUT = 250, BAS = 655, PORTEE = 470;
 
   /** Le camp 0 est toujours à gauche. forces : navires de chaque camp, chefs : [[noms], [noms]]. */

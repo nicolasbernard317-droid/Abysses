@@ -1,11 +1,11 @@
 /**
- * 5_Son - v1.3 - 28/12/2026
+ * 5_Son - v1.4 - 29/12/2026
  * Musiques et bruitages, tous fabriqués par le jeu : aucun fichier son.
  */
 (function () {
   var DR = window.DR, ctx = null, sortie = null, musique = null, bruit = null, coupe = false, theme = '', pas = 0, prochain = 0, muet = false;
-  DR.versions['5_Son'] = '1.3';
-  var S = DR.Son = {}, FORCE = 0.32, camp = 0, attente = 0, appuye = null, cible = null, FORTS = /^(attaque|assaut|cloche|sifflet|charge|splash|tour|cor|loin|victoire|defaite|menu|oui|non)/;
+  DR.versions['5_Son'] = '1.4';
+  var S = DR.Son = {}, FORCE = 0.32, camp = 0, attente = 0, appuye = null, cible = null, FORTS = /^(attaque|assaut|cloche|sifflet|charge|splash|tour|cor|drapeau|loin|victoire|defaite|menu|oui|non)/;
   function lancer(nom, quand, rate) {
     cible = FORTS.test(nom) ? sortie : appuye;
     EFFETS[nom](quand, rate);
@@ -319,6 +319,28 @@
     // Un cor, très loin dans la brume
     loin: function (q) { cuivre(q + 0.5, 147, 0.7, 0.07, null, true); cuivre(q + 1.3, 196, 1.5, 0.08, null, true); },
     cor: function (q) { [[196, 0, 0.5], [294, 0.4, 0.9], [392, 0.95, 1.3]].forEach(function (n) { ton(q + n[1], n[0], n[2], 'sawtooth', 0.15); ton(q + n[1], n[0] * 1.004, n[2], 'triangle', 0.25); }); },
+    // Le drapeau monte : la mélodie grimpe avec lui et arrive en haut à 2,1 s
+    drapeau0: function (q) {
+      [[196, 0, 0.32], [196, 0.36, 0.14], [262, 0.54, 0.4], [330, 0.98, 0.4], [392, 1.42, 0.3], [330, 1.76, 0.14], [392, 1.94, 0.14], [523, 2.12, 1.3]].forEach(function (n) {
+        cuivre(q + n[1], n[0], n[2], 0.22, null, true);
+        cuivre(q + n[1], n[0] / 2, n[2], 0.12, null, true);
+      });
+      cuivre(q + 2.12, 330, 1.3, 0.1, null, true);
+      [0, 0.54, 0.98, 1.42, 1.76, 1.94, 2.12, 2.5].forEach(function (t, i) { timbale(q + t, i === 6 ? 0.6 : 0.35); });
+      cymbale(q + 2.12, 0.15);
+      cri(q + 2.2, 8);
+    },
+    drapeau1: function (q) {
+      [[523, 0, 0.14], [523, 0.18, 0.14], [659, 0.36, 0.34], [587, 0.74, 0.14], [659, 0.92, 0.14], [784, 1.1, 0.5], [659, 1.7, 0.16], [784, 1.91, 0.16], [1047, 2.12, 1.3]].forEach(function (n) {
+        cuivre(q + n[1], n[0], n[2], 0.17);
+        cuivre(q + n[1], n[0] / 2, n[2], 0.09);
+      });
+      cuivre(q + 2.12, 784, 1.3, 0.09);
+      for (var i = 0; i < 26; i++) caisse(q + 0.36 + i * 0.068, 0.06 + i * 0.008);
+      timbale(q + 2.12, 0.6);
+      cymbale(q + 2.12, 0.15);
+      cri(q + 2.2, 8, true);
+    },
     victoire: function (q) { [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) { ton(q + i * 0.13, f, 0.3, 'triangle', 0.26); cuivre(q + i * 0.13, f / 2, i === 5 ? 0.6 : 0.12, 0.16); }); },
     defaite: function (q) { [392, 349, 311, 262].forEach(function (f, i) { ton(q + i * 0.2, f, 0.34, 'triangle', 0.24); }); }
   };

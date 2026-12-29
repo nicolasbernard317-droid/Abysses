@@ -123,7 +123,7 @@ footer span:not(#etat){display:none}
     { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Joue au flipper sous la mer !' },
     { nom: 'Les Deux Rives', lien: '../deux-rives/', image: 'deux-rives.jpg', texte: 'Vikings contre Anglais !' }
   ];
-  var VERSION = 'v2.5', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
+  var VERSION = 'v2.6', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
   function $(id) { return document.getElementById(id); }
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { memoire.sansSession = true; }

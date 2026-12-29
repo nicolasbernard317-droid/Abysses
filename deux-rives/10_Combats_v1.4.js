@@ -1,10 +1,10 @@
 /**
- * 10_Combats - v1.3 - 28/12/2026
+ * 10_Combats - v1.4 - 29/12/2026
  * Écrans d'action : bataille à terre, bataille navale, assaut du donjon et poursuite en mer.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, B = DR.Bataille, N = DR.Naval, T = DR.Donjon, V = DR.Poursuite, borner = DR.borner, M = window.MesJeux, R = DR.Regles, PAS = 1 / 60;
-  DR.versions['10_Combats'] = '1.3';
+  DR.versions['10_Combats'] = '1.4';
   var NOMS = [{ tireur: 'Haches', cavalier: 'Cavaliers', cata: 'Catapulte' }, { tireur: 'Archers', cavalier: 'Chevaliers', cata: 'Catapulte' }];
 
   /**
@@ -42,11 +42,15 @@
           cmd.garder = true;
           return;
         }
+        // Endroit touché ou cliqué sur le terrain, gardé jusqu'à la prochaine étape
+        s.point = cmd.clics.filter(function (p) { return p.y > 165; }).pop() || s.point;
+        cmd.point = s.point;
         s.reste = Math.min(0.1, s.reste + cmd.dt);
         var premier = true;
         while (s.reste >= PAS && !s.j.fini) {
           s.reste -= PAS;
           k.pas(s.j, cmd, premier);
+          cmd.point = s.point = null;
           premier = false;
           s.j.effets.forEach(function (e) {
             k.effet(e, s);
@@ -63,8 +67,19 @@
           s.bilan.blague = s.bilan.prise || DR.Histoire.phrase(k.nom + (s.bilan.bien ? ' gagné' : ' perdu'));
           if (humain.length) M.finir(e.joueurs === 2 || k.score ? 'fini' : s.bilan.bien ? 'gagné' : 'perdu', k.lieu + (k.score ? ', ' + k.score(s.j) : ''));
           S.jouer('');
-          S.effet(s.bilan.bien ? 'victoire' : 'defaite');
+          if (k.fete && k.fete(s.j)) {
+            s.phase = 'fete';
+            S.effet('drapeau' + k.camp);
+          } else S.effet(s.bilan.bien ? 'victoire' : 'defaite');
         }
+        return;
+      }
+      if (s.phase === 'fete') {
+        // Le drapeau monte ; un appui abrège
+        if (s.t < 3.5 && !(s.t > 0.7 && (cmd.tous.a || cmd.clics.length))) return;
+        s.phase = 'fin';
+        s.t = 0;
+        if (!s.bilan.bien) S.effet('defaite');
         return;
       }
       if (s.t < 0.9) return;
@@ -102,7 +117,7 @@
     var j = DR.Jeu.joueurDe(camp);
     if (j < 0) return cerveau(DR.Jeu.niveauDe(camp));
     var o = cmd.joueurs[j];
-    return { x: o.x, y: o.y, a: premier && o.a, b: premier && o.b };
+    return { x: o.x, y: o.y, a: premier && o.a, b: premier && o.b, aimant: true, point: j ? null : cmd.point };
   }
   /** « Olga : troupes plus rapides » pour chaque chef présent. */
   function presenter(chefs) { return [].concat.apply([], chefs || []).map(function (k) { return DR.CHEFS[k].nom + ' : ' + DR.DONS[DR.CHEFS[k].don]; }).join('   •   '); }
@@ -182,6 +197,8 @@
       f = 0;
     }
     var k = (0.82 + (u.y - 200) / 1900) * (u.chef ? 1.25 : 1), saut = u.touche > 0 ? Math.sin(u.touche / 0.25 * Math.PI) * 9 : 0;
+    if (u.type === 'cavalier') u.haut = (u.haut || 0) + ((u.saut > 0 ? 34 : 0) - (u.haut || 0)) * 0.22;
+    saut += u.haut || 0;
     D.ombre(x, u.x, u.y + 1, (u.type === 'tireur' ? 17 : 36) * k, (u.type === 'tireur' ? 6 : 11) * k);
     D.poser(x, D.soldat(u.type, u.camp, pose, f), u.x, u.y - saut, u.sens, k);
     if (u.chef && u.etat === 'ok') {
@@ -191,26 +208,69 @@
     }
     if (u.sonne > 0) for (var i = 0; i < 3; i++) O.texte(x, '★', u.x + Math.cos(t * 6 + i * 2.1) * 20, u.y - 88 + Math.sin(t * 6 + i * 2.1) * 6, { taille: 17, couleur: '#ffd15c', contour: '#20202c' });
   }
-  function viseur(x, px, py, r, couleur, t) {
-    x.save();
-    x.translate(px, py);
-    x.scale(1, 0.6);
-    x.lineWidth = 5;
-    x.strokeStyle = couleur;
-    x.setLineDash([16, 10]);
-    x.lineDashOffset = -t * 40;
+  function marquer(x, u) {
+    x.lineWidth = 4;
+    x.strokeStyle = '#ff6a5a';
     x.beginPath();
-    x.arc(0, 0, r, 0, 6.29);
+    x.ellipse(u.x, u.y + 1, u.type === 'tireur' ? 24 : 44, u.type === 'tireur' ? 11 : 17, 0, 0, 6.29);
     x.stroke();
-    x.setLineDash([]);
-    x.beginPath();
-    x.moveTo(-14, 0);
-    x.lineTo(14, 0);
-    x.moveTo(0, -20);
-    x.lineTo(0, 20);
-    x.stroke();
-    x.restore();
   }
+  /** Catapulte : trajectoire en pointillés et vraie zone touchée. Les ennemis dedans sont entourés de rouge. */
+  function dessinerVisee(x, b, esc, t) {
+    var m = B.MESURES, pret = !esc.recharge, l = B.debout(esc), touches = [];
+    B.impacts(esc).forEach(function (p, i) {
+      var u = l[i], haut = 130 + Math.abs(p.x - u.x) * 0.22;
+      x.fillStyle = pret ? 'rgba(255,226,122,.95)' : 'rgba(255,255,255,.4)';
+      for (var k = 0.08; k < 0.97; k += 0.06) {
+        var q = (k + t * 0.12) % 0.06 + k - k % 0.06;
+        x.beginPath();
+        x.arc(u.x + (p.x - u.x) * q, u.y + (p.y - u.y) * q - Math.sin(q * Math.PI) * haut - 60 * (1 - q), 4, 0, 6.29);
+        x.fill();
+      }
+      x.fillStyle = pret ? 'rgba(255,209,92,.28)' : 'rgba(255,255,255,.14)';
+      x.strokeStyle = pret ? '#ffd15c' : 'rgba(255,255,255,.65)';
+      x.lineWidth = 5;
+      x.beginPath();
+      x.ellipse(p.x, p.y, m.zone, m.zonePlate, 0, 0, 6.29);
+      x.fill();
+      x.stroke();
+      B.vivants(b, 1 - esc.camp).forEach(function (v) { if (Math.pow((v.x - p.x) / m.zone, 2) + Math.pow((v.y - p.y) / m.zonePlate, 2) < 1 && touches.indexOf(v) < 0) touches.push(v); });
+    });
+    touches.forEach(function (v) { marquer(x, v); });
+    x.strokeStyle = pret ? '#fff' : 'rgba(255,255,255,.7)';
+    x.lineWidth = 5;
+    x.beginPath();
+    x.moveTo(esc.cible.x - 16, esc.cible.y);
+    x.lineTo(esc.cible.x + 16, esc.cible.y);
+    x.moveTo(esc.cible.x, esc.cible.y - 11);
+    x.lineTo(esc.cible.x, esc.cible.y + 11);
+    x.stroke();
+  }
+  /** Cavaliers : une flèche au sol montre où la charge va passer. */
+  function dessinerCap(x, b, esc) {
+    var m = B.MESURES, pret = !esc.recharge, c = esc.cap, large = 26 + B.debout(esc).length * 15, long = esc.charge > 0 ? 170 : m.portee, k = m.plat;
+    function pt(avant, cote) { return [esc.x + c.x * avant - c.y * cote, esc.y + (c.y * avant + c.x * cote) * k]; }
+    x.beginPath();
+    [[50, -large], [long - 70, -large], [long - 70, -large - 26], [long, 0], [long - 70, large + 26], [long - 70, large], [50, large]].forEach(function (q, i) {
+      var p = pt(q[0], q[1]);
+      if (i) x.lineTo(p[0], p[1]);
+      else x.moveTo(p[0], p[1]);
+    });
+    x.closePath();
+    x.fillStyle = pret || esc.charge > 0 ? 'rgba(255,209,92,.34)' : 'rgba(255,255,255,.12)';
+    x.strokeStyle = pret || esc.charge > 0 ? 'rgba(255,209,92,.95)' : 'rgba(255,255,255,.4)';
+    x.lineWidth = 4;
+    x.fill();
+    x.stroke();
+    if (pret) B.vivants(b, 1 - esc.camp).forEach(function (v) {
+      var ex = v.x - esc.x, ey = (v.y - esc.y) / k, avant = ex * c.x + ey * c.y;
+      if (avant > 20 && avant < long && Math.abs(ey * c.x - ex * c.y) < large + 14) marquer(x, v);
+    });
+  }
+  var CONSEILS = {
+    cata: { doigt: 'Touche l\'endroit à viser', aides: [['Flèches', 'Viser'], ['a', 'Lancer']] },
+    cavalier: { doigt: 'Touche un ennemi : ils le chargent', aides: [['Flèches', 'Diriger'], ['a', 'Charger']] }
+  };
   function dessinerBataille(x, s) {
     var b = s.j, t = s.total;
     x.drawImage(s.fond.c, 0, 0, 1280, 720);
@@ -227,7 +287,8 @@
         x.fill();
         x.stroke();
       });
-      if (esc.type === 'cata') B.debout(esc).forEach(function (u) { viseur(x, borner(u.x + esc.dir * esc.portee, 20, 1260), u.y, 60, esc.recharge ? 'rgba(255,255,255,.55)' : '#ffe27a', t); });
+      if (esc.type === 'cata') dessinerVisee(x, b, esc, t);
+      if (esc.type === 'cavalier') dessinerCap(x, b, esc);
     });
     b.rochers.forEach(function (r) {
       var k = r.t / r.vol;
@@ -271,9 +332,22 @@
         O.panneau(x, px, 82, 108, 54, { fond: actif ? '#0077c8' : 'rgba(0,32,91,.78)', bord: actif ? O.ORANGE : DR.CAMPS[c].vif, trait: actif ? 5 : 2, r: 12 });
         O.texte(x, NOMS[c][esc.type], px + 54, 98, { taille: 19, max: 98 });
         O.texte(x, String(n), px + 20, 121, { taille: 23, titre: true });
-        O.jauge(x, px + 38, 115, 58, 12, n ? 1 - Math.min(1, esc.recharge / { tireur: 1.25, cavalier: 3.4, cata: 2.6 }[esc.type]) : 0, esc.recharge ? '#9fb6d8' : '#ffd15c');
+        O.jauge(x, px + 38, 115, 58, 12, n ? 1 - Math.min(1, esc.recharge / { tireur: 1.25, cavalier: 4.45, cata: 2.8 }[esc.type]) : 0, esc.recharge ? '#9fb6d8' : '#ffd15c');
         x.globalAlpha = 1;
       });
+    });
+    // Comment diriger la troupe choisie, pendant ses premières secondes
+    b.camps.forEach(function (camp, c) {
+      var type = camp.escouades[camp.actif].type, m = CONSEILS[type];
+      if (DR.Jeu.joueurDe(c) < 0) return;
+      s.vus = s.vus || {};
+      if (s.vus['type' + c] !== type) {
+        s.vus['type' + c] = type;
+        s.vus['depuis' + c] = t;
+      }
+      if (!m || s.phase !== 'jeu' || t - s.vus['depuis' + c] > 6) return;
+      if (DR.Commandes.derniere === 'doigt') O.texte(x, m.doigt, 640, 700, { taille: 28, contour: '#00205b' });
+      else O.aides(x, m.aides, DR.Jeu.partie.joueurs === 2 ? 330 + 620 * c : 640, 694);
     });
   }
   /** o : region, attaquant, forces, chefs, fini(gagnant, reste) */
@@ -421,7 +495,7 @@
   // Assaut du donjon
   function effetDonjon(e, s) {
     var P = s.p, y = 610 - (e.y - s.j.vue);
-    if (['saut', 'pas', 'lache', 'choc', 'cor'].indexOf(e.type) >= 0) S.effet(e.type);
+    if (['saut', 'pas', 'lache', 'choc'].indexOf(e.type) >= 0) S.effet(e.type);
     if (e.type === 'saut') O.eclat(P, 5, { x: e.x, y: y, v: 60, vie: 0.3, r: 6, c: 'rgba(230,230,240,.6)' });
     if (e.type === 'choc') {
       s.secousse = 10;
@@ -429,8 +503,31 @@
     }
     if (e.type === 'eclat') O.eclat(P, 10, { x: e.x, y: y, v: 180, g: 600, vie: 0.5, r: 6, c: ['#a9b3bf', '#6a7079'] });
   }
+  function drapeau(x, px, py, camp, t) {
+    var v = Math.sin(t * 6) * 5, w = Math.sin(t * 6 + 1.4) * 5;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.bezierCurveTo(px + 28, py - 8 + v, px + 58, py + 8 - v, px + 92, py + w);
+    x.lineTo(px + 88, py + 54 + w);
+    x.bezierCurveTo(px + 58, py + 62 - v, px + 28, py + 46 + v, px, py + 54);
+    x.closePath();
+    x.fillStyle = DR.CAMPS[camp].vif;
+    x.fill();
+    x.lineWidth = 3;
+    x.strokeStyle = '#20202c';
+    x.stroke();
+    D.bouclier(x, px + 45, py + 27 + v * 0.3, 18, camp);
+  }
   function dessinerDonjon(x, s) {
-    var j = s.j, t = s.total, h = j.heros, vue = j.vue, i;
+    // Fête : la vue monte, le gardien file, son drapeau tombe et celui de l'attaquant se hisse
+    var j = s.j, t = s.total, h = j.heros, i, gagne = !!j.fini && !!j.fini.gagne && s.phase !== 'jeu', monte = !gagne ? 0 : s.phase === 'fete' ? borner((s.t - 0.1) / 2, 0, 1) : 1;
+    var vue = j.vue, hisse = monte * monte * (3 - 2 * monte);
+    if (gagne) vue += (j.sommet - 260 - vue) * hisse;
+    if (gagne && hisse === 1 && !s.enHaut) {
+      s.enHaut = true;
+      s.secousse = 6;
+      O.eclat(s.p, 40, { x: 690, y: 170, large: 160, v: 240, monte: 120, g: 260, vie: 1.8, r: 8, c: [DR.CAMPS[j.attaquant].clair, DR.CAMPS[j.attaquant].vif, '#ffd15c', '#fff'], forme: 'papier' });
+    }
     function Y(y) { return 610 - (y - vue); }
     x.drawImage(F.nuit().c, 0, 0, 1280, 720);
     var haut = Math.max(0, Y(j.sommet + 230)), decal = (vue * 1) % 480;
@@ -464,7 +561,7 @@
     j.plateformes.forEach(function (p) {
       var py = Y(p.y);
       if (py < -60 || py > 780) return;
-      if (p.type === 'sol' || p.type === 'palier' || p.type === 'cor') {
+      if (p.type === 'sol' || p.type === 'palier' || p.type === 'mat') {
         D.boite(x, p.x - p.l / 2, py, p.l, 26, 5);
         x.fillStyle = '#8b93a8';
         x.fill();
@@ -482,25 +579,17 @@
         if (p.type === 'mobile') [-1, 1].forEach(function (c) { D.membre(x, [p.x + c * p.l * 0.4, py, p.x + c * p.l * 0.4, py - 60], '#d8c9a4', 1.4); });
         else [-1, 1].forEach(function (c) { D.membre(x, [p.x + c * p.l * 0.32, py + 18, p.x + c * p.l * 0.24, py + 34], '#7f4f22', 3); });
       }
-      if (p.type !== 'cor') return;
-      D.membre(x, [600, py, 612, py - 44], '#7f4f22', 5);
-      D.membre(x, [680, py, 668, py - 44], '#7f4f22', 5);
-      x.save();
-      x.translate(640, py - 58);
-      x.rotate(Math.sin(t * 3) * 0.05);
-      x.beginPath();
-      x.moveTo(-54, -8);
-      x.quadraticCurveTo(-8, 26, 34, -34);
-      x.lineTo(62, -16);
-      x.quadraticCurveTo(14, 52, -56, 2);
-      x.closePath();
-      x.fillStyle = D.degrade(x, -50, 0, 50, 0, '#fff1cf', '#d79a4a');
+      if (p.type !== 'mat') return;
+      D.membre(x, [640, py, 640, py - 206], '#b5763a', 5);
+      D.rond(x, 640, py - 210, 8, 8, '#ffd15c', 3);
+      D.boite(x, 616, py - 14, 48, 15, 4);
+      x.fillStyle = '#6b7288';
       x.fill();
       x.lineWidth = 3;
       x.strokeStyle = '#20202c';
       x.stroke();
-      D.rond(x, 48, -25, 17, 8, '#7a431a', 3, 0.57);
-      x.restore();
+      if (monte < 0.3) drapeau(x, 643, py - 112 + 90 * monte / 0.3, 1 - j.attaquant, t);
+      if (gagne) drapeau(x, 643, py - 40 - 160 * hisse, j.attaquant, t);
       var a = x.createRadialGradient(640, py - 50, 10, 640, py - 50, 150);
       a.addColorStop(0, 'rgba(255,226,122,.45)');
       a.addColorStop(1, 'rgba(255,226,122,0)');
@@ -526,6 +615,8 @@
       x.restore();
     });
     var g = j.gardien, d = 1 - j.attaquant;
+    x.save();
+    x.translate(0, -320 * hisse);
     D.membre(x, [g.x - 44, 0, g.x - 44, 122], '#d8c9a4', 1.6);
     D.membre(x, [g.x + 44, 0, g.x + 44, 122], '#d8c9a4', 1.6);
     D.poser(x, D.grimpeur(d, g.recharge > 0.8 ? 'saut' : 'pose', 0), g.x, 126, g.sens, 0.82);
@@ -536,6 +627,7 @@
     x.lineWidth = 3;
     x.strokeStyle = '#20202c';
     x.stroke();
+    x.restore();
     j.rochers.forEach(function (b) { D.poser(x, D.rocherVolant(15), b.x, Y(b.y), 1, 1.1, b.y * 0.02); });
     if (!(h.abri > 0 && !h.sonne && Math.floor(t * 16) % 2)) {
       var pose = h.sonne ? 'sonne' : !h.sol ? 'saut' : Math.abs(h.vx) > 30 ? 'marche' : 'pose';
@@ -543,6 +635,7 @@
       D.poser(x, D.grimpeur(j.attaquant, pose, pose === 'marche' ? Math.floor(h.anim) % 6 : 0), h.x, Y(h.y), h.sens, 0.92);
     }
     O.dessinerParticules(x, s.p);
+    if (gagne) return;
     horloge(x, j.temps);
     // Avancée dans la tour
     O.panneau(x, 1010, 150, 54, 470, { r: 27 });
@@ -552,7 +645,7 @@
     x.fill();
     O.texte(x, '★', 1037, 176, { taille: 34, couleur: '#ffd15c' });
     D.bouclier(x, 1037, 604 - 420 * part, 20, j.attaquant);
-    O.texte(x, 'Monte souffler dans le cor !', 160, 60, { taille: 25, max: 290, contour: '#20202c' });
+    O.texte(x, 'Monte hisser ton drapeau !', 160, 60, { taille: 25, max: 290, contour: '#20202c' });
   }
   /** o : region, attaquant, fini(gagne) */
   DR.scenes.donjon = function (o) {
@@ -560,13 +653,13 @@
     var temps = (humain && garde ? 50 : humain ? [85, 62, 46][e.niveau] : 30) + (capitale ? 14 : 0) + (humain && DR.Jeu.enSerie(e) ? 15 : 0) + 8 * Math.min(3, (e.breches || {})[o.region] || 0);
     return action({
       nom: 'Donjon', lieu: DR.REGIONS[o.region].nom, perte: function (e, j) { return e.type === 'choc' && humain ? 'rocher reçu à ' + 25 * Math.floor(4 * j.heros.y / j.sommet) + ' %' : ''; },
-      theme: capitale ? 'capitale' : 'donjon', camp: c, titre: capitale ? 'Assaut de la capitale !' : 'Assaut du donjon !', sous: humain ? 'Grimpe tout en haut et souffle dans le cor' : 'Empêche l\'ennemi de grimper !',
+      theme: capitale ? 'capitale' : 'donjon', camp: c, titre: capitale ? 'Assaut de la capitale !' : 'Assaut du donjon !', sous: humain ? 'Grimpe tout en haut et hisse ton drapeau' : 'Empêche l\'ennemi de grimper !',
       aides: humain ? [['a', 'Sauter, deux fois pour aller plus haut']] : [['a', 'Lâcher un rocher']],
       creer: function () { return T.creer({ attaquant: c, graine: Math.floor(Math.random() * 1e6), temps: temps, capitale: capitale }); },
       pas: function (j, cmd, premier) {
         T.avancer(j, [ordres(c, cmd, premier, function (n) { return T.cerveauHeros(j, n, PAS); }), ordres(1 - c, cmd, premier, function (n) { return T.cerveauGardien(j, n, PAS); })], PAS);
       },
-      effet: effetDonjon, dessiner: dessinerDonjon,
+      effet: effetDonjon, dessiner: dessinerDonjon, fete: function (j) { return j.fini.gagne; },
       bilan: function (j) {
         var g = j.fini.gagne ? c : 1 - c;
         return { bien: bonCote(g), camp: g, titre: j.fini.gagne ? 'Le donjon est pris !' : 'Le donjon tient bon !', sous: DR.REGIONS[o.region].nom + (j.fini.gagne ? ' change de drapeau' : ' résiste encore') };
@@ -635,7 +728,7 @@
       },
       effet: effetPoursuite, dessiner: dessinerPoursuite,
       bilan: function (j) {
-        var e = DR.Jeu.partie, n = Math.min(5, Math.floor(j.pris / 3), Math.floor(e.coffre[1 - c]));
+        var e = DR.Jeu.partie, n = R.butin(e, c, j.pris);
         return { bien: humain || DR.Jeu.joueurDe(1 - c) < 0, camp: c, titre: j.pris + ' coffres !', sous: n + ' écus volés' };
       }
     }, function (j) { o.fini(j.pris); });

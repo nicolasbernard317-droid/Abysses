@@ -1,11 +1,11 @@
 /**
- * 4_Commandes - v1.3 - 28/12/2026
+ * 4_Commandes - v1.4 - 29/12/2026
  * Manettes, clavier et doigt, ramenés aux mêmes ordres : x, y, a, b, start et les quatre flèches.
  * Une manette par joueur à deux ; toutes les commandes servent au joueur seul.
  */
 (function () {
   var DR = window.DR;
-  DR.versions['4_Commandes'] = '1.3';
+  DR.versions['4_Commandes'] = '1.4';
   var touches = {}, neuves = {}, avant = {}, repete = [{}, {}], places = [-1, -1], deux = false;
   var doigts = {}, manche = null, tactile = false, clics = [], action = false, boutonsDoigt = { a: false, b: false };
   var GAUCHE = { KeyW: 'h', KeyZ: 'h', KeyS: 'd', KeyA: 'g', KeyQ: 'g', KeyD: 'r', Space: 'a', KeyE: 'b' };
@@ -44,7 +44,7 @@
           return;
         }
         if (p.x < 590 && p.y > 130) {
-          manche = { id: e.pointerId, x0: p.x, y0: p.y, x: p.x, y: p.y };
+          manche = { id: e.pointerId, x0: p.x, y0: p.y, x: p.x, y: p.y, debut: performance.now() };
           return;
         }
       }
@@ -58,7 +58,12 @@
       manche.y = p.y;
     });
     ['pointerup', 'pointercancel'].forEach(function (n) {
-      window.addEventListener(n, function (e) { if (manche && manche.id === e.pointerId) manche = null; });
+      window.addEventListener(n, function (e) {
+        if (!manche || manche.id !== e.pointerId) return;
+        // Un appui bref, sans glisser, montre un endroit du terrain
+        if (n === 'pointerup' && performance.now() - manche.debut < 260 && Math.abs(manche.x - manche.x0) + Math.abs(manche.y - manche.y0) < 24) clics.push({ x: manche.x0, y: manche.y0 });
+        manche = null;
+      });
     });
     toile.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   };

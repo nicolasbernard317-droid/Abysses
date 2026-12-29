@@ -1,13 +1,14 @@
 /**
- * 1_Regles - v1.3 - 28/12/2026
+ * 1_Regles - v1.4 - 29/12/2026
  * Règles de la conquête : régions, tours, écus, surprises et adversaire. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR = monde.DR || {};
-  DR.VERSION = '1.3';
-  DR.versions = { '1_Regles': '1.3' };
+  DR.VERSION = '1.4';
+  DR.versions = { '1_Regles': '1.4' };
 
-  var PRIX_ARMEE = 8, FORCE_MAX = 3, TOURS_MAX = 25, ILE = 14;
+  // Écus entiers : une région ordinaire rapporte 1, un port ou sa capitale 4. Avant la v1.4, tout valait la moitié.
+  var PRIX_ARMEE = 16, FOIRE = 6, BUTIN = 10, FORCE_MAX = 3, TOURS_MAX = 25, ILE = 14;
   DR.CAMPS = [{ nom: 'Vikings', clair: '#7fe6e0', vif: '#159a9c', fonce: '#0a4a50' }, { nom: 'Anglais', clair: '#ffb0a0', vif: '#c8283c', fonce: '#6a1020' }];
 
   // t : capitale, port, île ou pré
@@ -51,10 +52,10 @@
   }
   var DISTANCES = DR.REGIONS.map(function (r, i) { return distances(i); });
 
-  var R = DR.Regles = { PRIX_ARMEE: PRIX_ARMEE, TOURS_MAX: TOURS_MAX, ILE: ILE, FORCE_MAX: FORCE_MAX, capitale: [0, 7] };
+  var R = DR.Regles = { PRIX_ARMEE: PRIX_ARMEE, FOIRE: FOIRE, BUTIN: BUTIN, TOURS_MAX: TOURS_MAX, ILE: ILE, FORCE_MAX: FORCE_MAX, capitale: [0, 7] };
 
   // Chefs : deux par camp, un avantage chacun. « solide » : quelques coups ne font rien ; « vite » : recharge plus courte
-  var RANCON = 4, PRISON = 3;
+  var RANCON = 8, PRISON = 3;
   DR.CHEFS = {
     bjorn: { nom: 'Bjorn', camp: 0, don: 'solide', elle: false },
     olga: { nom: 'Olga', camp: 0, don: 'vite', elle: true },
@@ -66,8 +67,13 @@
   R.chefsDe = function (a) { return a && a.chefs || []; };
   /** Force d'une armée pour l'ordinateur et les batailles automatiques : un chef vaut une demi-force. */
   R.poids = function (a) { return a.force + 0.5 * R.chefsDe(a).length; };
-  /** Donne ses chefs à une partie commencée avant eux : le solide avec la plus grosse armée, le rapide avec une autre. */
+  /** Met à jour une partie d'une ancienne version : écus doublés comme les prix, et chefs.
+   *  Donne ses chefs à une partie commencée avant eux : le solide avec la plus grosse armée, le rapide avec une autre. */
   R.installer = function (e) {
+    if (e.monnaie !== 2) {
+      e.monnaie = 2;
+      e.coffre = e.coffre.map(function (c) { return Math.round(2 * c); });
+    }
     if (e.captifs) return;
     e.captifs = [];
     Object.keys(DR.CHEFS).forEach(function (k) {
@@ -106,7 +112,7 @@
    * @param {Object} o joueurs (1 ou 2), niveau (0 à 2), batailles et raids (true : on les joue)
    */
   R.nouvelle = function (o) {
-    var e = { joueurs: o.joueurs, niveau: o.niveau, batailles: o.batailles, raids: o.raids, tour: 1, camp: 0, coffre: [3, 5], armees: [], suite: 1, surprise: null, fini: null, gagnees: [0, 0], serie: 0, raidTour: [0, 0], debute: false, captifs: [] };
+    var e = { joueurs: o.joueurs, niveau: o.niveau, batailles: o.batailles, raids: o.raids, tour: 1, camp: 0, coffre: [6, 10], monnaie: 2, armees: [], suite: 1, surprise: null, fini: null, gagnees: [0, 0], serie: 0, raidTour: [0, 0], debute: false, captifs: [] };
     e.prop = DR.REGIONS.map(function (r, i) { return i === ILE || r.t === 'port' ? -1 : i < 7 ? 0 : 1; });
     ajouter(e, 0, 0, 2).chefs = ['bjorn'];
     ajouter(e, 0, 3, 1).chefs = ['olga'];
@@ -123,8 +129,10 @@
   R.armee = function (e, id) { return e.armees.filter(function (a) { return a.id === id; })[0] || null; };
   R.regions = function (e, camp) { return e.prop.filter(function (p) { return p === camp; }).length; };
   R.revenu = function (e, camp) {
-    return e.prop.reduce(function (s, p, i) { return p !== camp ? s : s + (DR.REGIONS[i].t === 'port' ? 2 : i === R.capitale[camp] ? 2 : 0.5); }, 0);
+    return e.prop.reduce(function (s, p, i) { return p !== camp ? s : s + R.rapport(i, camp); }, 0);
   };
+  /** Ce qu'une région rapporte à chaque tour au camp qui la tient. */
+  R.rapport = function (i, camp) { return DR.REGIONS[i].t === 'port' || i === R.capitale[camp] ? 4 : 1; };
   R.parMer = function (a, b) { return dans(DR.MERS, a, b); };
   /** La brume ferme les routes de mer pendant un tour. */
   R.fermee = function (e, a, b) { return !!e.surprise && e.surprise.type === 'brume' && R.parMer(a, b); };
@@ -195,16 +203,45 @@
   }
 
   R.raidPossible = function (e) { return e.prop[ILE] === e.camp && e.tour > e.raidTour[e.camp] + 1 && e.coffre[1 - e.camp] > 0; };
+  /** Écus volés par le camp pour ce nombre de coffres repêchés : 2 écus tous les 3 coffres. */
+  R.butin = function (e, camp, coffres) { return Math.min(BUTIN, 2 * Math.floor(coffres / 3), Math.floor(e.coffre[1 - camp])); };
   R.apresRaid = function (e, coffres) {
-    var pris = Math.min(5, Math.floor(coffres / 3), Math.floor(e.coffre[1 - e.camp]));
+    var pris = R.butin(e, e.camp, coffres);
     e.raidTour[e.camp] = e.tour;
     e.coffre[1 - e.camp] -= pris;
     e.coffre[e.camp] += pris;
     return pris;
   };
 
-  /** Écus, renforts et surprise. Rend ce qui s'est passé, pour l'annoncer. */
-  R.debutTour = function (e, hasard) {
+  /**
+   * Ce que le camp qui joue peut acheter maintenant, le plus simple d'abord : une armée neuve, ou un renfort où il veut.
+   * @return {Array} { type: 'armee', region } ou { type: 'renfort', region, id, force }
+   */
+  R.achats = function (e) {
+    var c = e.camp, cap = R.capitale[c], l = [], la, libre;
+    if (e.fini !== null || e.coffre[c] < PRIX_ARMEE) return l;
+    la = R.armeeEn(e, cap);
+    libre = e.prop.map(function (p, i) { return i; }).filter(function (i) { return e.prop[i] === c && !R.armeeEn(e, i); }).sort(function (a, b) { return DISTANCES[a][cap] - DISTANCES[b][cap]; })[0];
+    l = e.armees.filter(function (a) { return a.camp === c && a.force < FORCE_MAX; }).sort(function (a, b) {
+      return (b === la) - (a === la) || DISTANCES[a.region][R.capitale[1 - c]] - DISTANCES[b.region][R.capitale[1 - c]];
+    }).map(function (a) { return { type: 'renfort', region: a.region, id: a.id, force: a.force }; });
+    if (libre !== undefined) l.splice(l.length && la && la.force < FORCE_MAX ? 1 : 0, 0, { type: 'armee', region: libre });
+    return l.slice(0, 4);
+  };
+  R.acheter = function (e, achat) {
+    var a = R.armee(e, achat.id);
+    if (e.coffre[e.camp] < PRIX_ARMEE || achat.type === 'renfort' && (!a || a.force >= FORCE_MAX) || achat.type === 'armee' && R.armeeEn(e, achat.region)) return false;
+    e.coffre[e.camp] -= PRIX_ARMEE;
+    if (a) a.force++;
+    else ajouter(e, e.camp, achat.region, 1);
+    return true;
+  };
+
+  /**
+   * Écus, renforts et surprise. Rend ce qui s'est passé, pour l'annoncer.
+   * choisir : un joueur dépense lui-même ses écus (R.achats) ; sinon une armée arrive toute seule dans la capitale.
+   */
+  R.debutTour = function (e, hasard, choisir) {
     var info = { gain: 0, renfort: false, surprise: null, retours: [] }, cap = R.capitale[e.camp], h = hasard || Math.random;
     if (e.debute) return info;
     e.debute = true;
@@ -219,10 +256,10 @@
       }
     }
     e.armees.forEach(function (a) { a.joue = false; });
-    info.gain = R.revenu(e, e.camp) + (e.surprise && e.surprise.type === 'foire' && e.prop[e.surprise.region] === e.camp ? 3 : 0);
+    info.gain = R.revenu(e, e.camp) + (e.surprise && e.surprise.type === 'foire' && e.prop[e.surprise.region] === e.camp ? FOIRE : 0);
     if (e.tour === 1) info.gain = 0;
     e.coffre[e.camp] += info.gain;
-    if (e.coffre[e.camp] >= PRIX_ARMEE && e.prop[cap] === e.camp) {
+    if (!choisir && e.coffre[e.camp] >= PRIX_ARMEE && e.prop[cap] === e.camp) {
       var la = R.armeeEn(e, cap);
       if (!la) ajouter(e, e.camp, cap, 1);
       if (la && la.camp === e.camp && la.force < FORCE_MAX) la.force++;

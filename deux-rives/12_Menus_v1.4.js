@@ -1,11 +1,11 @@
 /**
- * 12_Menus - v1.3 - 28/12/2026
+ * 12_Menus - v1.4 - 29/12/2026
  * Titre, mode, camp, difficulté, aide, options, médailles, pause et fin de partie.
  * « Qui joue ? », les parties et les noms viennent du socle commun (manette.js).
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles;
-  DR.versions['12_Menus'] = '1.3';
+  DR.versions['12_Menus'] = '1.4';
   DR.NIVEAUX = [
     { nom: 'Écuyer', texte: 'L\'ennemi est lent, tes troupes t\'aident beaucoup' },
     { nom: 'Chevalier', texte: 'L\'ennemi vise bien et protège sa capitale' },
@@ -13,7 +13,7 @@
   ];
   DR.MEDAILLES = {
     victoire: ['Conquérant', 'Gagner une partie'], naval: ['Loup de mer', 'Gagner une bataille navale'], debarquement: ['Pied à terre', 'Réussir un débarquement'], donjon: ['Grimpeur', 'Prendre un donjon'],
-    tresor: ['Pirate', 'Voler 4 écus d\'un coup'], eclair: ['Éclair', 'Gagner en 8 tours'], maitre: ['Maître du pays', 'Finir avec 12 régions'], legende: ['Légende', 'Gagner en Légende'],
+    tresor: ['Pirate', 'Voler 8 écus d\'un coup'], eclair: ['Éclair', 'Gagner en 8 tours'], maitre: ['Maître du pays', 'Finir avec 12 régions'], legende: ['Légende', 'Gagner en Légende'],
     detective: ['Détective', 'Démasquer un coupable'], limier: ['Fin limier', 'Démasquer les trois coupables'], prise: ['Bonne prise', 'Capturer un chef ennemi'], chevre: ['Ami des chèvres', 'Un secret passe sur la carte…']
   };
 
@@ -212,10 +212,11 @@
 
   DR.scenes.aide = function () {
     var pages = [
-      ['Conquiers la capitale ennemie', [['Choisis une armée, puis où elle va.'], ['Les ports rapportent beaucoup d\'écus.'], ['8 écus : une nouvelle armée arrive toute seule.'], ['L\'île permet d\'attaquer le navire marchand.']]],
-      ['La bataille', [['A : ta troupe attaque. B : tu en changes.'], ['Haches et arcs : tirent loin, frappent de près.'], ['Cavaliers : A lance une charge.'], ['Catapulte : gauche et droite règlent la distance.']]],
+      ['Conquiers la capitale ennemie', [['Choisis une armée, puis où elle va.'], ['Les ports rapportent beaucoup d\'écus.'], ['Tes écus paient des armées et des renforts.'], ['L\'île permet d\'attaquer le navire marchand.']]],
+      ['La bataille', [['A : ta troupe attaque. B : tu en changes.'], ['Haches et arcs : tirent loin, frappent de près.'], ['Cavaliers : dirige-les, A charge tout droit.'], ['Catapulte : place la cible, A lance le rocher.']]],
       ['En mer et sur les tours', [['Le fleuve se traverse seulement en bateau.'], ['A tire, B donne un coup d\'éperon.'], ['Gagne en mer, puis débarque et bats la garnison.'], ['Donjon : saute deux fois, évite les rochers.']]],
-      ['Les chefs', [['Olga et Prudence : troupes plus rapides.'], ['Bjorn et Latasse : troupes plus solides.'], ['Armée battue : son chef est capturé.'], ['Il revient après 3 tours, ou contre 4 écus.']]]
+      ['Les écus', [['Un port ou ta capitale : 4 écus par tour.'], ['Les autres régions : 1 écu. Jour de foire : 6.'], ['16 écus : une armée, ou un renfort où tu veux.'], ['Navire marchand : jusqu\'à 10 écus volés.']]],
+      ['Les chefs', [['Olga et Prudence : troupes plus rapides.'], ['Bjorn et Latasse : troupes plus solides.'], ['Armée battue : son chef est capturé.'], ['Il revient après 3 tours, ou contre 8 écus.']]]
     ], n = 0, s = { t: 0 };
     s.entrer = function () {};
     s.maj = function (cmd) {
@@ -241,7 +242,8 @@
         if (n === 0) [function () { D.poser(x, D.soldat('tireur', 0, 'pose', 0), a, y + 36, 1, 0.9); }, function () { D.poser(x, D.objet('port'), a, y + 26, 1, 1.4); }, function () { O.ecu(x, a, y, 30); }, function () { D.poser(x, D.objet('ile'), a, y + 30, 1, 1.4); }][i]();
         if (n === 1) [function () { O.panneau(x, a - 34, y - 34, 68, 68, { r: 34, fond: '#0077c8' }); O.texte(x, 'A', a, y + 2, { taille: 44, titre: true }); }, function () { D.poser(x, D.soldat('tireur', 1, 'vise', 0), a, y + 38, 1, 0.95); }, function () { D.poser(x, D.soldat('cavalier', 0, 'charge', 1), a, y + 40, 1, 0.85); }, function () { D.poser(x, D.soldat('cata', 1, 'pose', 0), a, y + 38, 1, 0.9); }][i]();
         if (n === 2) [function () { D.poser(x, D.navire(0, 0), a, y + 36, 1, 0.42); }, function () { D.poser(x, D.navire(1, 0), a, y + 36, 1, 0.42); }, function () { D.poser(x, D.soldat('tireur', 0, 'coup', 0), a, y + 38, 1, 0.95); }, function () { D.poser(x, D.grimpeur(1, 'saut', 0), a, y + 40, 1, 0.95); }][i]();
-        if (n === 3) DR.Histoire.dessinerPersonnage(x, ['olga', 'bjorn', 'latasse', 'prudence'][i], a, y + 46, 1, 0.31);
+        if (n === 3) [function () { D.poser(x, D.objet('port'), a, y + 26, 1, 1.4); }, function () { D.poser(x, D.objet('hameau'), a, y + 26, 1, 1.4); }, function () { O.ecu(x, a, y, 30); }, function () { D.poser(x, D.navire(1, 1), a, y + 36, 1, 0.42); }][i]();
+        if (n === 4) DR.Histoire.dessinerPersonnage(x, ['olga', 'bjorn', 'latasse', 'prudence'][i], a, y + 46, 1, 0.31);
         O.texte(x, l[0], 280, y, { taille: 35, aligne: 'left', max: 870 });
       });
       O.aides(x, [['a', n < pages.length - 1 ? 'Suite' : 'Compris !'], ['b', 'Revenir']], 640, 654);

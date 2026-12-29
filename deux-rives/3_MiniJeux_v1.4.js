@@ -1,12 +1,12 @@
 /**
- * 3_MiniJeux - v1.3 - 28/12/2026
+ * 3_MiniJeux - v1.4 - 29/12/2026
  * L'assaut du donjon et la poursuite en bateau, avec les cerveaux de l'ordinateur. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR, borner = DR.borner;
-  DR.versions['3_MiniJeux'] = '1.3';
+  DR.versions['3_MiniJeux'] = '1.4';
 
-  // Donjon : x de 340 à 940, y vers le haut, cor tout en haut
+  // Donjon : x de 340 à 940, y vers le haut, mât du drapeau tout en haut
   var MURG = 350, MURD = 930, SOMMET = 1330, HAUTE = 1850;
   var T = DR.Donjon = { MURG: MURG, MURD: MURD };
   T.creer = function (o) {
@@ -26,7 +26,7 @@
       var mobile = n > 4 && h() < 0.4;
       j.plateformes.push({ x: x, x0: x, y: y, l: 150 - 25 * h(), type: mobile ? 'mobile' : 'bois', ampl: mobile ? 55 : 0, rythme: 0.8 + 0.5 * h(), phase: h() * 6 });
     }
-    j.plateformes.push({ x: 640, y: j.sommet, l: 300, type: 'cor' });
+    j.plateformes.push({ x: 640, y: j.sommet, l: 300, type: 'mat' });
     [560, 1040, 1500].filter(function (yb) { return yb < j.sommet - 200; }).forEach(function (yb, i) { j.balanciers.push({ x: 640, y: yb + 170, long: 170, phase: i * 2, ampl: 0.85, rythme: 1.5 + 0.2 * i }); });
     j.heros = { x: 640, y: 0, vx: 0, vy: 0, sol: true, sauts: 0, sonne: 0, tombe: 0, sens: 1, anim: 0, abri: 0 };
     j.gardien = { x: 640, recharge: 1, sens: 1 };
@@ -121,9 +121,9 @@
       if (b.y > j.vue - 80) return true;
       return false;
     });
-    if (h.sol && j.plateformes[h.sur] && j.plateformes[h.sur].type === 'cor' && h.y >= j.sommet && Math.abs(h.x - 640) < 70) {
+    if (h.sol && j.plateformes[h.sur] && j.plateformes[h.sur].type === 'mat' && h.y >= j.sommet && Math.abs(h.x - 640) < 70) {
       j.fini = { gagne: true };
-      j.effets.push({ type: 'cor', x: 640, y: j.sommet + 60 });
+      j.effets.push({ type: 'sommet', x: 640, y: j.sommet + 60 });
     } else if (!j.temps) j.fini = { gagne: false };
   };
   T.cerveauHeros = function (j, niveau, dt) {

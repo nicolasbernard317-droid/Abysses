@@ -1,8 +1,8 @@
 /**
- * synchro - v1.1 - 28/12/2026
+ * synchro - v1.2 - 29/12/2026
  * Avancement et journal communs à tous les appareils de la famille, par un service relié à un classeur Google.
  * - Rien ne part tant que l'appareil n'est pas relié avec le code famille, qui n'est écrit dans aucune page.
- * - Tout marche sans réseau : l'envoi attend le prochain passage par « Mes jeux ».
+ * - Tout marche sans réseau : l'envoi des parties attend le prochain passage par « Mes jeux ». Le journal, lui, part aussi pendant le jeu (manette.js).
  * - Deux appareils ont avancé chacun de leur côté : les deux progressions sont réunies, rien n'est effacé.
  * - Le robot n'envoie rien.
  */
@@ -259,7 +259,8 @@ window.Synchro = (function () {
       });
       if (reste && tour < 5) return echanger(suite, options, bilan, tour + 1);
       changer(function (e) {
-        e.dernier = Date.now();
+        // Journal seul : les parties n'ont pas été comparées, le prochain jeu doit encore chercher la dernière
+        if (Object.keys(jeux).length) e.dernier = Date.now();
         e.actifs = {};
         Object.keys(JEUX).filter(gere).forEach(function (k) { e.actifs[k] = JEUX[k].cle; });
         delete e.refus;

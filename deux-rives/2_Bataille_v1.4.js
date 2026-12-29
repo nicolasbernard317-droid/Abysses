@@ -1,14 +1,19 @@
 /**
- * 2_Bataille - v1.3 - 28/12/2026
+ * 2_Bataille - v1.4 - 29/12/2026
  * Bataille en direct : escouades, tirs, charges, rochers et cerveau de l'ordinateur. Aucun affichage ici.
  * Personne n'est blessé : un soldat découragé rentre chez lui.
  */
 (function (monde) {
   var DR = monde.DR;
-  DR.versions['2_Bataille'] = '1.3';
+  DR.versions['2_Bataille'] = '1.4';
   var COMPO = { 1: [5, 2, 1], 2: [8, 4, 1], 3: [11, 6, 2] }, COURAGE = { tireur: 2, cavalier: 3, cata: 4 }, TYPES = ['tireur', 'cavalier', 'cata'];
   var HAUT = 215, BAS = 665, GAUCHE = 45, DROITE = 1235, DUREE = 80;
   var PORTEE_TIR = 440, VIE_CHEF = 5;
+  // Cavaliers : vitesse au trot et en charge, durée et recharge de la charge, souplesse du virage (radians par seconde)
+  var TROT = 235, CHARGE = 450, ELAN = 1.05, REPOS = 3.4, VIRAGE = 2.2, PLAT = 0.8, LAME = 2.4;
+  // Catapulte : vitesse de la cible à l'appui puis quand on tient, recharge
+  var CIBLE_LENTE = 230, CIBLE_VITE = 640, RECHARGE_CATA = 2.8;
+  var MESURES = { portee: CHARGE * ELAN, plat: PLAT, zone: 84, zonePlate: 84 / 1.35 };
   // Dons des chefs : [à terre, en mer]. Réglés pour qu'un chef gagne environ deux fois sur trois contre une armée sans chef
   var SOLIDE = [0.04, 0.12], VITE = [0.96, 0.9];
   function borner(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -34,7 +39,7 @@
     moulin: [['foin', 440, 290, 30], ['foin', 440, 590, 30], ['buisson', 520, 440, 24]]
   };
 
-  var B = DR.Bataille = { COMPO: COMPO, COURAGE: COURAGE, DUREE: DUREE, TERRAINS: Object.keys(TERRAINS), HAUT: HAUT, BAS: BAS };
+  var B = DR.Bataille = { COMPO: COMPO, COURAGE: COURAGE, MESURES: MESURES, DUREE: DUREE, TERRAINS: Object.keys(TERRAINS), HAUT: HAUT, BAS: BAS };
   /** Avantages donnés par des chefs : chance de ne rien sentir, et durée des recharges. */
   B.dons = function (chefs, mer) {
     function a(don) { return (chefs || []).some(function (k) { return DR.CHEFS[k].don === don; }); }
@@ -54,7 +59,7 @@
     [0, 1].forEach(function (c) {
       var sens = c ? -1 : 1, bord = c ? 1280 : 0, chefs = o.chefs && o.chefs[c] || [], camp = { escouades: [], actif: 0, sens: sens, depart: 0, attente: 0, dons: B.dons(chefs), chefs: chefs };
       COMPO[o.forces[c]].forEach(function (n, k) {
-        var type = TYPES[k], esc = { type: type, camp: c, x: bord + sens * [225, 130, 75][k], y: 440, unites: [], recharge: k * 0.4, charge: 0, dir: sens, portee: 520, ordre: 0 };
+        var type = TYPES[k], esc = { type: type, camp: c, x: bord + sens * [225, 130, 75][k], y: 440, unites: [], recharge: k * 0.4, charge: 0, dir: sens, cible: { x: bord + sens * 595, y: 440 }, cap: { x: sens, y: 0 }, cote: sens, mene: false, tenu: 0, ordre: 0 };
         // Les chefs prennent la place de cavaliers, au milieu de la pointe
         var meneurs = type === 'cavalier' ? chefs : [], debut = Math.floor((n - meneurs.length) / 2);
         for (var i = 0; i < n; i++) {
@@ -64,7 +69,7 @@
             ox = -sens * col * 38 + (b.hasard() - 0.5) * 16;
             oy = ligne * 66 + (col === 1 ? 26 : 0) + (b.hasard() - 0.5) * 14;
           }
-          var u = { type: type, camp: c, ox: ox, oy: oy, vie: COURAGE[type], etat: 'ok', anim: b.hasard() * 6, tir: 0, coup: 0, sonne: 0, vx: 0, vy: 0, touches: [], sens: sens, touche: 0 };
+          var u = { type: type, camp: c, ox: ox, oy: oy, vie: COURAGE[type], etat: 'ok', rang: rang, lame: 0.5, saut: 0, ax: 0, ay: 0, anim: b.hasard() * 6, tir: 0, coup: 0, sonne: 0, vx: 0, vy: 0, touches: [], sens: sens, touche: 0 };
           var chef = meneurs[i - debut];
           if (chef) {
             u.chef = chef;
@@ -144,12 +149,121 @@
     });
     if (touche) b.effets.push({ type: 'tir', x: esc.x, y: esc.y, n: touche });
   }
+  function vol(d) { return 0.65 + d / 1500; }
+  /** Où tombe le rocher de la catapulte numéro i : deux catapultes couvrent une zone un peu plus haute. */
+  function impact(esc, i, n) { return { x: borner(esc.cible.x, 20, 1260), y: borner(esc.cible.y + (i - (n - 1) / 2) * 56, HAUT, BAS) }; }
+  B.impacts = function (esc) {
+    var l = debout(esc);
+    return l.map(function (u, i) { return impact(esc, i, l.length); });
+  };
   function lancer(b, esc, erreur) {
-    debout(esc).forEach(function (u) {
-      var vol = 0.75 + esc.portee / 1300, x = borner(u.x + esc.dir * esc.portee + (b.hasard() - 0.5) * erreur, 20, 1260), y = borner(u.y + (b.hasard() - 0.5) * erreur * 0.6, HAUT, BAS);
+    var l = debout(esc);
+    l.forEach(function (u, i) {
+      var p = impact(esc, i, l.length), x = borner(p.x + (b.hasard() - 0.5) * erreur, 20, 1260), y = borner(p.y + (b.hasard() - 0.5) * erreur * 0.6, HAUT, BAS);
       u.tir = 0.5;
-      b.rochers.push({ camp: esc.camp, x0: u.x, y0: u.y, x: x, y: y, t: 0, vol: vol });
+      b.rochers.push({ camp: esc.camp, x0: u.x, y0: u.y, x: x, y: y, t: 0, vol: vol(Math.abs(x - u.x)) });
       b.effets.push({ type: 'catapulte', x: u.x, y: u.y });
+    });
+  }
+  /** Milieu du groupe d'ennemis le plus serré, ou du plus proche d'un point. */
+  function groupe(ennemis, point) {
+    var m = null, max = -1e9;
+    ennemis.forEach(function (u) {
+      var l = ennemis.filter(function (v) { return Math.abs(v.x - u.x) < 80 && Math.abs(v.y - u.y) < 60; }), note = l.length;
+      if (point) note -= Math.sqrt(Math.pow(u.x - point.x, 2) + Math.pow(u.y - point.y, 2)) / 30;
+      if (note <= max) return;
+      max = note;
+      m = { x: 0, y: 0, ax: 0, ay: 0 };
+      l.forEach(function (v) { ['x', 'y', 'ax', 'ay'].forEach(function (k) { m[k] += v[k] / l.length; }); });
+    });
+    return m;
+  }
+  /**
+   * La croix déplace la cible partout sur le terrain ; les catapultes ne bougent pas.
+   * Pour un joueur : la cible commence sur un groupe ennemi, et le suit quand on lâche la croix.
+   */
+  function viser(esc, o, x, y, n, ennemis, dt) {
+    var c = esc.cible, g;
+    if (o.aimant && !esc.mene && ennemis.length) {
+      g = groupe(ennemis);
+      c.x = g.x;
+      c.y = g.y;
+    }
+    if (n > 0.2) {
+      esc.tenu += dt;
+      var v = CIBLE_LENTE + (CIBLE_VITE - CIBLE_LENTE) * Math.min(1, esc.tenu / 0.45);
+      c.x += x * v * dt;
+      c.y += y * v * PLAT * dt;
+    } else {
+      esc.tenu = 0;
+      g = o.aimant && ennemis.length ? groupe(ennemis, c) : null;
+      if (g) {
+        var d = vol(Math.abs(g.x - esc.x)) * 0.7, ex = g.x + g.ax * d - c.x, ey = g.y + g.ay * d - c.y, e = Math.sqrt(ex * ex + ey * ey);
+        if (e < 130 && e > 1) {
+          c.x += ex / e * Math.min(e, 260 * dt);
+          c.y += ey / e * Math.min(e, 260 * dt);
+        }
+      }
+    }
+    c.x = borner(c.x, 30, 1250);
+    c.y = borner(c.y, HAUT, BAS);
+    esc.dir = Math.sign(c.x - esc.x) || esc.dir;
+  }
+  /** Tourne le cap vers une direction, sans dépasser un angle. */
+  function tourner(esc, x, y, max) {
+    var a = Math.atan2(esc.cap.y, esc.cap.x), d = Math.atan2(y, x) - a;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    a += borner(d, -max, max);
+    esc.cap = { x: Math.cos(a), y: Math.sin(a) };
+  }
+  /** Ennemi à portée de charge le mieux placé devant la direction donnée ; ouverture : cosinus de l'angle permis. */
+  function devant(esc, ennemis, x, y, ouverture) {
+    var m = null, max = -1e9;
+    ennemis.forEach(function (u) {
+      var ex = u.x - esc.x, ey = (u.y - esc.y) / PLAT, d = Math.sqrt(ex * ex + ey * ey) || 1, face = (ex * x + ey * y) / d;
+      if (d > MESURES.portee + 60 || face < ouverture) return;
+      var note = face * 3 - d / 300;
+      if (note > max) {
+        max = note;
+        m = { x: ex / d, y: ey / d };
+      }
+    });
+    return m;
+  }
+  /** Cavaliers : la croix les dirige, A charge dans cette direction, et la croix fait encore tourner pendant la charge. */
+  function chevaucher(esc, o, x, y, n, ennemis, dt) {
+    var p;
+    if (esc.charge > 0) {
+      esc.charge -= dt;
+      if (n > 0.3) tourner(esc, x / n, y / n, VIRAGE * dt);
+      else if (o && o.aimant && (p = devant(esc, ennemis, esc.cap.x, esc.cap.y, 0.7))) tourner(esc, p.x, p.y, 0.8 * dt);
+      esc.x += esc.cap.x * CHARGE * dt;
+      esc.y += esc.cap.y * CHARGE * PLAT * dt;
+      if (esc.charge <= 0 || esc.x < GAUCHE + 10 || esc.x > DROITE - 10) esc.charge = 0;
+    } else {
+      esc.x += x * TROT * dt;
+      esc.y += y * TROT * PLAT * dt;
+      if (esc.montre) {
+        // Direction montrée du doigt : on la garde jusqu'au départ
+        n = 0;
+      } else if (n > 0.3) {
+        esc.cap = { x: x / n, y: y / n };
+        p = o && o.aimant ? devant(esc, ennemis, esc.cap.x, esc.cap.y, 0.88) : null;
+        if (p) esc.cap = p;
+      } else if (ennemis.length) {
+        p = proche(ennemis, esc.x, esc.y);
+        var ex = p.x - esc.x, ey = (p.y - esc.y) / PLAT, d = Math.sqrt(ex * ex + ey * ey) || 1;
+        esc.cap = { x: ex / d, y: ey / d };
+      }
+      if (Math.abs(esc.cap.x) > 0.25) esc.cote = Math.sign(esc.cap.x);
+    }
+    if (Math.abs(esc.cap.x) > 0.1) esc.dir = Math.sign(esc.cap.x);
+    // La pointe se tourne vers la charge ; au trot, elle regarde simplement à gauche ou à droite
+    var fx = esc.charge > 0 ? esc.cap.x : esc.cote, fy = esc.charge > 0 ? esc.cap.y : 0;
+    esc.unites.forEach(function (u) {
+      u.ox = -fx * Math.abs(u.rang) * 26 - fy * esc.cote * u.rang * 46;
+      u.oy = (-fy * Math.abs(u.rang) * 26 + fx * esc.cote * u.rang * 46) * PLAT;
     });
   }
   /** Le joueur passe à l'escouade suivante encore debout. */
@@ -163,7 +277,11 @@
     }
   }
 
-  /** Une étape de jeu. ordres : [{x, y, a, b}, {x, y, a, b}], a et b vrais seulement à l'appui. */
+  /**
+   * Une étape de jeu. ordres : [{x, y, a, b, aimant}, {…}], a et b vrais seulement à l'appui.
+   * point : endroit du terrain touché ou cliqué.
+   * aimant : aide à la visée, pour les joueurs seulement.
+   */
   B.avancer = function (b, ordres, dt) {
     if (b.fini) return;
     b.t += dt;
@@ -186,24 +304,33 @@
       b.fini = { gagnant: g, reste: Math.max(1, Math.ceil(b.forces[g] * B.courage(b, g) - 0.12)), horloge: n[0] > 0 && n[1] > 0 };
     }
   };
+  /** Le joueur touche un endroit du terrain : la catapulte le vise, les cavaliers chargent vers lui, dès que c'est prêt. */
+  function montrer(esc, p) {
+    if (esc.type === 'tireur' || esc.charge > 0) return;
+    if (esc.type === 'cata') esc.cible = { x: borner(p.x, 30, 1250), y: borner(p.y, HAUT, BAS) };
+    else {
+      if (esc.recharge > 0.6) return;
+      var ex = p.x - esc.x, ey = (p.y - esc.y) / PLAT, d = Math.sqrt(ex * ex + ey * ey);
+      if (d < 20) return;
+      esc.cap = { x: ex / d, y: ey / d };
+    }
+    esc.montre = true;
+  }
   function conduire(b, camp, esc, o, ennemis, dt) {
     var c = esc.camp, l = debout(esc), vite = camp.dons.vite;
     esc.recharge = Math.max(0, esc.recharge - dt);
     if (!l.length) return;
-    var x = o ? o.x || 0 : 0, y = o ? o.y || 0 : 0, n = Math.sqrt(x * x + y * y), vitesse = { tireur: 105, cavalier: 185, cata: 80 }[esc.type];
+    var x = o ? o.x || 0 : 0, y = o ? o.y || 0 : 0, n = Math.sqrt(x * x + y * y), vitesse = 105;
     if (n > 1) {
       x /= n;
       y /= n;
     }
     var hautes = Math.min.apply(null, l.map(function (u) { return u.oy; })), basses = Math.max.apply(null, l.map(function (u) { return u.oy; }));
-    if (esc.charge > 0) {
-      esc.charge -= dt;
-      esc.x += esc.dir * 430 * dt;
-      esc.y += y * 90 * dt;
-      if (esc.charge <= 0 || esc.x < GAUCHE + 10 || esc.x > DROITE - 10) esc.charge = 0;
-    } else if (esc.type === 'cata') {
-      esc.portee = borner(esc.portee + esc.dir * x * 420 * dt, 190, 1080);
-      esc.y += y * vitesse * dt;
+    if (esc.type === 'cata') {
+      if (o) viser(esc, o, x, y, Math.min(1, n), ennemis, dt);
+      else esc.tenu = 0;
+    } else if (esc.type === 'cavalier') {
+      chevaucher(esc, o, x, y, Math.min(1, n), ennemis, dt);
     } else {
       esc.x += x * vitesse * dt;
       esc.y += y * vitesse * dt;
@@ -213,20 +340,23 @@
         esc.dir = Math.sign(p.x - esc.x) || esc.dir;
       }
     }
+    if (o && o.point) montrer(esc, o.point);
+    var montre = !!esc.montre && !esc.recharge;
+    if (!o || montre) esc.montre = false;
+    esc.mene = !!o;
     esc.x = borner(esc.x, GAUCHE, DROITE);
     esc.y = borner(esc.y, HAUT - Math.max(-60, Math.min(0, hautes)) * 0.6, BAS - Math.min(60, Math.max(0, basses)) * 0.6);
-    if (o && o.a && !esc.recharge) {
+    if (o && (o.a || montre) && !esc.recharge) {
       if (esc.type === 'tireur') {
         tirer(b, esc, ennemis);
         esc.recharge = 1.25 * vite;
       } else if (esc.type === 'cata') {
-        lancer(b, esc, 26);
-        esc.recharge = 2.6 * vite;
+        lancer(b, esc, 14);
+        esc.recharge = RECHARGE_CATA * vite;
       } else {
-        var v = ennemis.length ? proche(ennemis, esc.x, esc.y) : null;
-        if (Math.abs(x) < 0.3 && v) esc.dir = Math.sign(v.x - esc.x) || esc.dir;
-        esc.charge = 1.15;
-        esc.recharge = 3.4 * vite;
+        // Le cap est déjà bon : vers la croix, ou vers l'ennemi le plus proche
+        esc.charge = ELAN;
+        esc.recharge = (ELAN + REPOS) * vite;
         l.forEach(function (u) { u.touches = []; });
         b.effets.push({ type: 'charge', x: esc.x, y: esc.y });
       }
@@ -237,9 +367,9 @@
         tirer(b, esc, ennemis);
         esc.recharge = 2.7 * lent * vite;
       } else if (esc.type === 'cata') {
-        esc.portee = borner(Math.abs(cible.x - esc.x), 190, 1080);
-        esc.y += borner(cible.y - esc.y, -40, 40);
-        lancer(b, esc, 190);
+        esc.cible = { x: cible.x, y: cible.y };
+        esc.dir = Math.sign(cible.x - esc.x) || esc.dir;
+        lancer(b, esc, 300);
         esc.recharge = 6.5 * lent * vite;
       }
     }
@@ -248,6 +378,7 @@
     u.tir = Math.max(0, u.tir - dt);
     u.coup = Math.max(0, u.coup - dt);
     u.touche = Math.max(0, u.touche - dt);
+    u.saut = Math.max(0, u.saut - dt);
     if (u.etat === 'parti') return;
     if (u.etat === 'fuite') {
       u.x += u.sens * 260 * dt;
@@ -263,7 +394,7 @@
       u.sonne -= dt;
       return;
     }
-    var charge = esc.charge > 0, bx = esc.x + u.ox, by = borner(esc.y + u.oy, HAUT, BAS), dx = bx - u.x, dy = by - u.y, d = Math.sqrt(dx * dx + dy * dy), max = (charge ? 470 : { tireur: 135, cavalier: 235, cata: 90 }[u.type]) * dt;
+    var charge = esc.charge > 0, bx = esc.x + u.ox, by = borner(esc.y + u.oy, HAUT, BAS), dx = bx - u.x, dy = by - u.y, d = Math.sqrt(dx * dx + dy * dy), max = (charge ? 640 : { tireur: 135, cavalier: 330, cata: 90 }[u.type]) * dt, avantX = u.x, avantY = u.y;
     if (d > 1.5) {
       var k = Math.min(1, max / d);
       u.x += dx * k;
@@ -276,9 +407,21 @@
       if (ob.type === 'mare') return;
       var ex = u.x - ob.x, ey = (u.y - ob.y) * 1.5, r = ob.r + 14, e = Math.sqrt(ex * ex + ey * ey);
       if (e >= r) return;
-      if (charge && u.type === 'cavalier' && e < r - 8) {
-        u.sonne = 1.1;
-        u.vx = -esc.dir * 200;
+      if (charge && u.type === 'cavalier') {
+        // Un cheval au galop saute le foin et les buissons ; il ne se cogne que de face, contre un mur ou un arbre
+        if (ob.type === 'foin' || ob.type === 'buisson') {
+          u.saut = Math.max(u.saut, 0.22);
+          return;
+        }
+        if (Math.abs(ex * esc.cap.y - ey * esc.cap.x) > ob.r * 0.6 || ex * esc.cap.x + ey * esc.cap.y > 0) {
+          e = e || 1;
+          u.x = ob.x + ex / e * r;
+          u.y = ob.y + ey / e * r / 1.5;
+          return;
+        }
+        u.sonne = 0.7;
+        u.vx = -esc.cap.x * 200;
+        u.vy = -esc.cap.y * 120;
         b.effets.push({ type: 'choc', x: u.x, y: u.y - 30 });
       }
       e = e || 1;
@@ -287,12 +430,32 @@
     });
     u.x = borner(u.x, 12, 1268);
     u.y = borner(u.y, HAUT - 10, BAS + 10);
-    if (charge && u.type === 'cavalier') B.vivants(b, 1 - u.camp).forEach(function (v) {
+    // Allure, pour que la cible de la catapulte devance un groupe qui marche
+    u.ax += ((u.x - avantX) / dt - u.ax) * Math.min(1, dt * 5);
+    u.ay += ((u.y - avantY) / dt - u.ay) * Math.min(1, dt * 5);
+    if (u.type !== 'cavalier') return;
+    if (!charge) {
+      sabrer(b, u, dt);
+      return;
+    }
+    B.vivants(b, 1 - u.camp).forEach(function (v) {
       if (Math.abs(v.x - u.x) > 34 || Math.abs(v.y - u.y) > 26 || u.touches.indexOf(v) >= 0) return;
       u.touches.push(v);
-      if (v.type === 'cavalier') toucher(b, u, 1, [-esc.dir * 180, 0]);
-      toucher(b, v, v.type === 'cavalier' ? 1 : 2, [esc.dir * 260, (b.hasard() - 0.5) * 160]);
+      if (v.type === 'cavalier') toucher(b, u, 1, [-esc.cap.x * 180, -esc.cap.y * 110]);
+      toucher(b, v, v.type === 'cavalier' ? 1 : 2, [esc.cap.x * 260, esc.cap.y * 160 + (b.hasard() - 0.5) * 160]);
     });
+  }
+  /** Entre deux charges, un cavalier donne tout seul un coup d'épée à l'ennemi collé à lui. */
+  function sabrer(b, u, dt) {
+    u.lame -= dt;
+    if (u.lame > 0) return;
+    var v = B.vivants(b, 1 - u.camp).filter(function (e) { return Math.abs(e.x - u.x) < 60 && Math.abs(e.y - u.y) < 40; })[0];
+    if (!v) return;
+    u.lame = LAME;
+    u.sens = Math.sign(v.x - u.x) || u.sens;
+    u.coup = 0.3;
+    toucher(b, v, 1, [u.sens * 120, 0]);
+    b.effets.push({ type: 'coup', x: (u.x + v.x) / 2, y: u.y - 32 });
   }
   function volerTirs(b, vivants, dt) {
     b.tirs = b.tirs.filter(function (t) {
@@ -357,17 +520,9 @@
     m.t = n[0] * (0.7 + 0.6 * b.hasard());
     m.x = m.y = 0;
     if (esc.type === 'cata') {
-      var amas = null, max = -1;
-      ennemis.forEach(function (u) {
-        var k = ennemis.filter(function (v) { return Math.abs(v.x - u.x) < 80 && Math.abs(v.y - u.y) < 60; }).length;
-        if (k > max) {
-          max = k;
-          amas = u;
-        }
-      });
-      var ex = Math.abs(amas.x - esc.x) + m.ecart - esc.portee, ey = amas.y - esc.y;
-      m.x = Math.abs(ex) > 25 ? esc.dir * Math.sign(ex) * Math.min(1, Math.abs(ex) / (420 * m.t)) : 0;
-      m.y = Math.abs(ey) > 25 ? Math.sign(ey) * Math.min(1, Math.abs(ey) / (80 * m.t)) : 0;
+      var amas = groupe(ennemis), ex = amas.x + m.ecart - esc.cible.x, ey = amas.y + m.ecart * 0.5 - esc.cible.y;
+      m.x = Math.abs(ex) > 25 ? Math.sign(ex) * Math.min(1, Math.abs(ex) / (450 * m.t)) : 0;
+      m.y = Math.abs(ey) > 25 ? Math.sign(ey) * Math.min(1, Math.abs(ey) / (360 * m.t)) : 0;
       if (!esc.recharge && Math.abs(ex) < 60 && Math.abs(ey) < 60) o.a = true;
     } else {
       var cible = proche(ennemis, esc.x, esc.y), dx = cible.x - esc.x, dy = cible.y - esc.y + m.ecart * 0.4, sens = Math.sign(dx) || camp.sens;
@@ -376,15 +531,19 @@
         m.x = Math.abs(ecart) > 40 ? sens * Math.sign(ecart) : 0;
         m.y = borner(dy / 60, -1, 1);
         if (!esc.recharge && Math.abs(dx) < PORTEE_TIR - 20 && Math.abs(dy) < 110) o.a = true;
-      } else if (esc.recharge > 0.3 && !esc.charge) {
+      } else if (esc.charge > 0) {
+        m.x = m.y = 0;
+      } else if (esc.recharge > 0.3) {
         m.x = Math.abs(dx) < 330 ? -sens : 0;
         m.y = borner(dy / 50, -1, 1);
       } else {
         m.x = Math.abs(dx) > 420 ? sens : 0;
         m.y = borner(dy / 40, -1, 1);
-        if (!esc.recharge && Math.abs(dx) < 470 && Math.abs(dy) < 60) {
+        var loin = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (!esc.recharge && loin < 440) {
           o.a = true;
-          m.x = sens;
+          m.x = dx / loin;
+          m.y = borner(dy / PLAT / loin, -1, 1);
         }
       }
     }
