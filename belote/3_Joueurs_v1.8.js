@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.7 - 29/12/2026
+ * 3_Joueurs - v1.8 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.7';
+  B.versions['3_Joueurs'] = '1.8';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -90,6 +90,9 @@
     // Un seul cas laisse le choix, au hasard (demande de Nicolas) : le valet pour voir les forces, ou autre chose qu'atout
     var autre = !!g && g.libre && Math.random() >= J.VALET[g.seul ? 0 : 1];
     if (g && !autre) return { carte: g.carte, regle: g.regle };
+    // L'as en troisième, derrière son partenaire : une base, pour tous
+    g = B.Manuel.asTroisieme(v);
+    if (g >= 0) return { carte: g, regle: 'troisieme' };
     // L'as en main, le dix encore caché : le poser, ou le garder pour gagner davantage ? Le caractère ne joue que si c'est payant
     g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS && o.niveau > 0 && Math.random() < p.feinte ? { carte: g.bas, feinte: true } : { carte: g.as };
@@ -242,6 +245,8 @@
   J.conseiller = function (v, habitudes, mondes) {
     var g = B.Manuel.atoutAJouer(v, habitudes);
     if (g) return { carte: g.carte, raison: J.raison(v, g.carte, habitudes) };
+    g = B.Manuel.asTroisieme(v);
+    if (g >= 0) return { carte: g, raison: B.Manuel.TEXTES.troisieme };
     g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS + 2 ? { carte: g.bas, raison: B.Manuel.TEXTES.garder } : { carte: g.as, raison: B.Manuel.TEXTES.prendre };
     g = B.Manuel.ruseAtout(v);

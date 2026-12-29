@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.7 - 29/12/2026
+ * 9_Manuel - v1.8 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.7';
+  B.versions['9_Manuel'] = '1.8';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -167,10 +167,15 @@
       return q;
     }
     function autresMoinsCheres(c) { return l.some(function (x) { return R.points(x, A) < R.points(c, A); }); }
+    var troisieme = X.asTroisieme(v);
     var gagne = pm && sur(carteM);
     function bat(x) { return R.maitre(v.pli.concat(x), A) === n; }
     l.forEach(function (c, i) {
       var s = c >> 3, r = c & 7, p = R.points(c, A), prend = R.maitre(v.pli.concat(c), A) === n, w = voisine(c), libre = s !== d && s !== A, tient = prend && sur(c);
+      if (c === troisieme) {
+        mettre(i, 40, 'troisieme');
+        return;
+      }
       if (pm && s === A && d !== A && autres) {
         // Couper son partenaire gaspille un atout
         mettre(i, -13);
@@ -287,6 +292,21 @@
     return r;
   };
   /**
+   * L'as en troisième : mon partenaire a ouvert une couleur, il tient encore le pli, un adversaire joue après moi et j'ai l'as.
+   * Je le pose : le garder laisse passer le roi ou le dix adverse, puis l'as se fait couper. 5 400 situations jouées des deux façons (outils/belote/as_troisieme.cjs) : +14 points.
+   * @return {number} L'as à poser, ou -1
+   */
+  X.asTroisieme = function (v) {
+    var d, as, o;
+    if (v.pli.length !== 2 || v.plis.length > 4 || R.maitre(v.pli, v.atout)) return -1;
+    d = v.pli[0] >> 3;
+    as = d * 8 + 7;
+    // Parti d'un dix : il est déjà maître. Deuxième tour dans la couleur, ou suivant qui n'en a plus : le calcul choisit
+    if (d === v.atout || !(v.main >>> as & 1) || (v.pli[0] & 7) === 3 || v.plis.some(function (t) { return t.cartes[0] >> 3 === d; })) return -1;
+    o = lire(v);
+    return o.vide[v.place + 1 & 3] >> d & 1 ? -1 : as;
+  };
+  /**
    * La base du jeu : mon équipe a pris, j'ai la main, il faut faire tomber les atouts. Même règle pour tous les personnages, tous les niveaux et le conseil.
    * Règles de Nicolas, vérifiées sur des milliers de donnes jouées des deux façons (outils/belote/atout_reel.cjs et atout_carte.cjs).
    * @return {{carte: number, regle: string}|null} null : rien d'imposé, le calcul choisit
@@ -345,6 +365,7 @@
     coupe: 'Peu d\'atouts : vide cette couleur pour couper ensuite.',
     couper: 'Coupe avec ton plus petit atout qui suffit.',
     sur: 'Prends ce pli à coup sûr.',
+    troisieme: 'Un adversaire joue après toi : pose ton as maintenant.',
     garder: 'Garde ton as : tu prendras leur dix plus tard.',
     prendre: 'Prends avec ton as : le garder ferait perdre des points.',
     aider: 'Ton partenaire a pris : joue atout pour lui.',

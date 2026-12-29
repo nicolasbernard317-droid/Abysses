@@ -1,11 +1,11 @@
 /**
- * 7_Table - v1.7 - 29/12/2026
+ * 7_Table - v1.8 - 29/12/2026
  * Ce qu'on voit et ce qu'on touche : tapis, cartes, places, bulles, commandes. Aucune règle du jeu ici.
  * Places à l'écran : 0 en bas, 1 à gauche, 2 en haut (le partenaire), 3 à droite.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin, S = B.Son, T = B.Table = { vitesse: 1 };
-  B.versions['7_Table'] = '1.7';
+  B.versions['7_Table'] = '1.8';
   var cafe = document.getElementById('cafe'), G = {}, els = [], sieges = [], bulles = [], horloge = 0, attentes = [], actif = null, main = null, minuteurs = {};
   function creer(balise, attributs, parent) {
     var e = document.createElement(balise);
@@ -38,7 +38,7 @@
     T.boutonPause = creer('button', { id: 'pause', className: 'rond', type: 'button', textContent: 'II', ariaLabel: 'Pause' });
     T.boutonConseil = creer('button', { id: 'aide', className: 'rond', type: 'button', textContent: '?', ariaLabel: 'Conseil' });
     T.boutonBelote = creer('button', { id: 'dire', className: 'rond', type: 'button', textContent: 'Belote', hidden: true });
-    T.boutonSignaler = creer('button', { id: 'signaler', className: 'rond', type: 'button', textContent: '👎', ariaLabel: 'Signaler un pli mal joué' });
+    T.boutonSignaler = creer('button', { id: 'signaler', className: 'rond', type: 'button', textContent: '👎', ariaLabel: 'Signaler le pli précédent' });
     for (i = 1; i < 4; i++) sieges[i] = creer('div', { className: 'siege', html: '<div class="visage"></div><b></b><i></i><div class="dos-mini"></div>' });
     for (i = 0; i < 4; i++) bulles[i] = creer('div', { className: 'bulle' });
     for (i = 0; i < 32; i++) {

@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.7 - 29/12/2026
+ * 8_Jeu - v1.8 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.7';
-  B.versions['8_Jeu'] = '1.7';
+  B.VERSION = '1.8';
+  B.versions['8_Jeu'] = '1.8';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -87,7 +87,7 @@
   };
   function lancerOuvrier() {
     try {
-      ouvrier = new Worker('4_Ouvrier_v1.7.js');
+      ouvrier = new Worker('4_Ouvrier_v1.8.js');
       ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
       ouvrier.onerror = function () {
         ouvrier = null;
@@ -306,7 +306,10 @@
     panneau({ titre: 'Dernier pli', haut: '<div class="grandPli">' + p.cartes.map(function (c, k) {
       var q = p.entame + k & 3;
       return '<div class="' + (q === p.gagnant ? 'gagne' : '') + '"><i class="c' + c + '"></i>' + (q ? echapper(personne(q)) : 'Toi') + '</div>';
-    }).join('') + '</div><p>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points.</p>', boutons: [{ nom: 'Continuer' }] }).then(arreterPause);
+    }).join('') + '</div><p>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points.</p>', retour: false, boutons: [{ nom: 'Continuer' }, { nom: '👎 Mal joué' }] }).then(function (i) {
+      if (i === 1) return detailler(d.plis.length - 1);
+      arreterPause();
+    });
   };
   function preneurDit(d) { return d.preneur ? echapper(personne(d.preneur)) : 'Toi'; }
   function personne(p) { return p ? J.PERSOS[P.persos[p]].nom : joueur ? joueur.nom : 'Robot'; }
@@ -1036,16 +1039,31 @@
       });
     });
   }
+  var dernierSignal = '';
+  /** Un appui : le pli précédent part dans le journal, sans couper la partie. Un deuxième appui sur le même pli : dire quelle carte. */
   T.surSignaler = function () {
     if (pause || ecranNom !== 'table' || robot || !P || !P.donne || P.donne.preneur < 0 || P.donne.fini || document.querySelector('.voile')) return;
-    var n = P.donne.plis.length;
+    var n = P.donne.plis.length, cle = P.donnes + '-' + n;
+    if (!n) return message('Attends la fin du premier pli.');
+    if (cle !== dernierSignal) {
+      dernierSignal = cle;
+      M.noter('Pli à revoir : donne ' + P.donnes + ', pli ' + n);
+      P.signaux = (P.signaux || 0) + 1;
+      sauver();
+      S.effet('fait');
+      message('Pli ' + n + ' signalé ! Quelle carte ? Encore 👎');
+      return;
+    }
+    detailler(n - 1);
+  };
+  function detailler(n) {
     pause = true;
     T.arret = true;
-    signaler(n ? P.donne.pli.length ? [n - 1, n] : [n - 1] : [0]).then(function (x) {
+    signaler([n]).then(function (x) {
       arreterPause();
       if (x) message('C\'est noté, merci !');
     });
-  };
+  }
   function menuPause() {
     panneau({ id: 'pause', titre: 'Pause', boutons: [{ nom: 'Reprendre' }, { nom: 'Recommencer', detail: 'Nouvelle partie de 1000 points' }, { nom: 'Mon carnet' }, { nom: 'Règles et manuel' }, { nom: 'Points des cartes' }, { nom: 'Options' }, { nom: 'Changer de joueur' }, { nom: 'Quitter', detail: 'La partie est gardée' }], colonnes: window.innerWidth > window.innerHeight ? 2 : 1 }).then(function (i) {
       if (i <= 0) arreterPause();
