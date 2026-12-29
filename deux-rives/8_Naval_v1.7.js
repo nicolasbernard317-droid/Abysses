@@ -1,15 +1,15 @@
 /**
- * 8_Naval - v1.6 - 29/12/2026
+ * 8_Naval - v1.7 - 29/12/2026
  * Bataille navale : flottes de 1 à 3 navires, jusqu'à 5 à l'entraînement, volées enflammées, éperon et récifs. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR, borner = DR.borner;
-  DR.versions['8_Naval'] = '1.6';
+  DR.versions['8_Naval'] = '1.7';
   var N = DR.Naval = { DUREE: 80, VIE: 15 }, HAUT = 250, BAS = 655, PORTEE = 470;
 
   /** Le camp 0 est toujours à gauche. forces : navires de chaque camp, chefs : [[noms], [noms]]. */
   N.creer = function (o) {
-    var h = DR.tirage(o.graine), b = { temps: N.DUREE, t: 0, forces: o.forces, attaquant: o.attaquant, aide: o.aide || [0, 0], dons: [0, 1].map(function (c) { return DR.Bataille.dons(o.chefs && o.chefs[c], true); }), navires: [], recifs: [], tirs: [], effets: [], tete: [null, null], fini: null, hasard: h, cerveaux: [{ t: 0, x: 0, y: 0 }, { t: 0, x: 0, y: 0 }] };
+    var h = DR.tirage(o.graine), b = { temps: o.temps || N.DUREE, calme: o.calme || [], t: 0, forces: o.forces, attaquant: o.attaquant, aide: o.aide || [0, 0], dons: [0, 1].map(function (c) { return DR.Bataille.dons(o.chefs && o.chefs[c], true); }), navires: [], recifs: [], tirs: [], effets: [], tete: [null, null], fini: null, hasard: h, cerveaux: [{ t: 0, x: 0, y: 0 }, { t: 0, x: 0, y: 0 }] };
     var ys = h() < 0.5 ? [330, 560] : [380, 600];
     [[440, ys[0]], [500, ys[1]]].forEach(function (p) {
       var dx = (h() - 0.5) * 80;
@@ -19,13 +19,24 @@
     [0, 1].forEach(function (c) {
       for (var i = 0; i < o.forces[c]; i++) {
         var y = 450 + (i - (o.forces[c] - 1) / 2) * Math.min(130, 390 / Math.max(1, o.forces[c] - 1)), x = 150 - (i % 2) * 40;
-        b.navires.push({ camp: c, x: c ? 1280 - x : x, y: y, vx: 0, vy: 0, vie: N.VIE, sens: c ? -1 : 1, recharge: 0.15 + i * 0.5, elan: 0, eperon: 1, sonne: 0, touche: 0, etat: 'ok', coule: 0, heurts: [], rang: i });
+        if (b.calme[c] === 'plots') {
+          // Radeaux cibles : dispersés dans leur moitié, loin des récifs
+          var k = 0, libre = function (n) { return Math.abs(n.x - x) > 150 || Math.abs(n.y - y) > 66; };
+          do {
+            x = 90 + 400 * h();
+            y = HAUT + 20 + (BAS - HAUT - 30) * h();
+            if (c) x = 1280 - x;
+          } while (++k < 300 && !(b.navires.every(libre) && b.recifs.every(function (r) { return Math.abs(r.x - x) > 125 || Math.abs(r.y - y) > 60; })));
+          if (c) x = 1280 - x;
+        }
+        b.navires.push({ plot: b.calme[c] === 'plots', camp: c, x: c ? 1280 - x : x, y: y, vx: 0, vy: 0, vie: N.VIE, sens: c ? -1 : 1, recharge: 0.15 + i * 0.5, elan: 0, eperon: 1, sonne: 0, touche: 0, etat: 'ok', coule: 0, heurts: [], rang: i });
       }
     });
+    b.navires.forEach(function (n) { if (n.plot) n.vie = 6; });
     return b;
   };
   N.vivants = function (b, c) { return b.navires.filter(function (n) { return n.camp === c && n.etat === 'ok'; }); };
-  N.courage = function (b, c) { return N.vivants(b, c).reduce(function (s, n) { return s + n.vie; }, 0) / (b.forces[c] * N.VIE); };
+  N.courage = function (b, c) { return N.vivants(b, c).reduce(function (s, n) { return s + n.vie; }, 0) / (b.forces[c] * (b.calme[c] === 'plots' ? 6 : N.VIE)); };
   function proche(l, n) {
     return l.reduce(function (m, v) { return !m || Math.hypot(v.x - n.x, (v.y - n.y) * 1.3) < Math.hypot(m.x - n.x, (m.y - n.y) * 1.3) ? v : m; }, null);
   }
@@ -75,7 +86,8 @@
     flottes.forEach(function (l, c) {
       if (!b.tete[c] || b.tete[c].etat !== 'ok') b.tete[c] = l[0] || null;
       l.forEach(function (n) {
-        var chef = n === b.tete[c], o = chef ? ordres[c] || {} : suivre(b, n, b.tete[c], flottes[1 - c]);
+        var chef = n === b.tete[c], o = n.plot ? {} : chef ? ordres[c] || {} : suivre(b, n, b.tete[c], flottes[1 - c]);
+        if (b.calme[c]) o = { x: o.x, y: o.y };
         ['recharge', 'eperon', 'elan', 'sonne', 'touche'].forEach(function (k) { n[k] = Math.max(0, n[k] - dt); });
         var x = n.sonne ? 0 : o.x || 0, y = n.sonne ? 0 : o.y || 0, d = Math.hypot(x, y);
         if (d > 1) {

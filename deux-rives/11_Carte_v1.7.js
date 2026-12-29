@@ -1,10 +1,10 @@
 /**
- * 11_Carte - v1.6 - 29/12/2026
+ * 11_Carte - v1.7 - 29/12/2026
  * Écran de conquête : choix d'une armée, déplacement, tour de l'ordinateur et enchaînement des combats.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles, borner = DR.borner, H = DR.Histoire;
-  DR.versions['11_Carte'] = '1.6';
+  DR.versions['11_Carte'] = '1.7';
   var FIN = { x: 1010, y: 664, l: 250, h: 48 }, ACHAT = { x: 1010, y: 604, l: 250, h: 48 };
   var SURPRISES = {
     banquet: ['Banquet !', 'Cette armée a trop mangé, elle ne bouge pas'],

@@ -1,11 +1,11 @@
 /**
- * 2_Bataille - v1.6 - 29/12/2026
+ * 2_Bataille - v1.7 - 29/12/2026
  * Bataille en direct : escouades, tirs, charges, rochers et cerveau de l'ordinateur. Aucun affichage ici.
  * Personne n'est blessé : un soldat découragé rentre chez lui.
  */
 (function (monde) {
   var DR = monde.DR;
-  DR.versions['2_Bataille'] = '1.6';
+  DR.versions['2_Bataille'] = '1.7';
   var COMPO = { 1: [5, 2, 1], 2: [8, 4, 1], 3: [11, 6, 2] }, COURAGE = { tireur: 2, cavalier: 3, cata: 4 }, TYPES = ['tireur', 'cavalier', 'cata'];
   var HAUT = 215, BAS = 665, GAUCHE = 45, DROITE = 1235, DUREE = 80;
   var PORTEE_TIR = 440, VIE_CHEF = 5;
@@ -48,10 +48,10 @@
 
   /**
    * Prépare une bataille. Le camp 0 est toujours à gauche.
-   * @param {Object} o forces [gauche, droite], troupes [[tireurs, cavaliers, catapultes], …] à la place des forces, attaquant (0 ou 1), terrain, graine, aide [oui, non], chefs [[noms], [noms]]
+   * @param {Object} o forces [gauche, droite], troupes [[tireurs, cavaliers, catapultes], …] à la place des forces, calme [camp : 'plots' ou 'paix'], temps, attaquant (0 ou 1), terrain, graine, aide [oui, non], chefs [[noms], [noms]]
    */
   B.creer = function (o) {
-    var b = { temps: DUREE, forces: o.forces, attaquant: o.attaquant, terrain: o.terrain, graine: o.graine, camps: [], tirs: [], rochers: [], obstacles: [], effets: [], fini: null, hasard: tirage(o.graine), aide: o.aide || [0, 0], t: 0 };
+    var b = { temps: o.temps || DUREE, calme: o.calme || [], forces: o.forces, attaquant: o.attaquant, terrain: o.terrain, graine: o.graine, camps: [], tirs: [], rochers: [], obstacles: [], effets: [], fini: null, hasard: tirage(o.graine), aide: o.aide || [0, 0], t: 0 };
     TERRAINS[o.terrain].forEach(function (m) {
       b.obstacles.push({ type: m[0], x: m[1], y: m[2], r: m[3] }, { type: m[0], x: 1280 - m[1], y: m[2], r: m[3] });
     });
@@ -83,10 +83,32 @@
         camp.escouades.push(esc);
       });
       if (!camp.escouades[0].unites.length) suivante(camp);
+      if (b.calme[c] === 'plots') planter(b, camp, bord, sens);
       b.camps.push(camp);
     });
     return b;
   };
+  /** Plots : dispersés dans leur moitié du terrain, loin des obstacles. Ils ne bougent plus. */
+  function planter(b, camp, bord, sens) {
+    var poses = [];
+    camp.depart = 0;
+    camp.escouades.forEach(function (esc) {
+      esc.unites.forEach(function (u) {
+        var x, y, k = 0, mini = 92;
+        do {
+          x = bord + sens * (90 + 470 * b.hasard());
+          y = HAUT + 40 + (BAS - HAUT - 60) * b.hasard();
+          if (++k % 40 === 0) mini -= 12;
+        } while (poses.some(function (p) { return Math.hypot(p[0] - x, (p[1] - y) * 1.4) < mini; }) || b.obstacles.some(function (o) { return Math.hypot(o.x - x, (o.y - y) * 1.5) < o.r + 44; }) && k < 400);
+        poses.push([x, y]);
+        u.x = x;
+        u.y = y;
+        u.plot = true;
+        u.vie = u.type === 'cata' ? 2 : 1;
+        camp.depart += u.vie;
+      });
+    });
+  }
   B.vivants = function (b, c) {
     var l = [];
     b.camps[c].escouades.forEach(function (s) { s.unites.forEach(function (u) { if (u.etat === 'ok') l.push(u); }); });
@@ -117,6 +139,11 @@
     }
     b.effets.push({ type: 'touche', x: u.x, y: u.y - 30, camp: u.camp });
     if (u.vie > 0) return;
+    if (u.plot) {
+      u.etat = 'parti';
+      b.effets.push({ type: 'plot', x: u.x, y: u.y, camp: u.camp });
+      return;
+    }
     u.etat = 'fuite';
     u.sens = u.camp ? 1 : -1;
     b.effets.push({ type: 'fuite', x: u.x, y: u.y - 30, camp: u.camp });
@@ -295,6 +322,8 @@
     var vivants = [B.vivants(b, 0), B.vivants(b, 1)];
     b.camps.forEach(function (camp, c) {
       var o = ordres[c] || {}, ennemis = vivants[1 - c];
+      if (b.calme[c] === 'plots') return;
+      if (b.calme[c]) o = { x: o.x, y: o.y, b: o.b };
       if (o.b) {
         suivante(camp);
         b.effets.push({ type: 'choix', camp: c });
@@ -326,6 +355,12 @@
     var c = esc.camp, l = debout(esc), vite = camp.dons.vite;
     esc.recharge = Math.max(0, esc.recharge - dt);
     if (!l.length) return;
+    if (b.calme[c] && !o) {
+      // Une troupe paisible se promène
+      esc.x = borner(esc.x + Math.sin(b.t * 0.5 + esc.type.length * 2) * 60 * dt, GAUCHE, DROITE);
+      esc.y = borner(esc.y + Math.cos(b.t * 0.7 + esc.type.length) * 70 * dt, HAUT + 60, BAS - 60);
+      return;
+    }
     var x = o ? o.x || 0 : 0, y = o ? o.y || 0 : 0, n = Math.sqrt(x * x + y * y), vitesse = 105;
     if (n > 1) {
       x /= n;
@@ -385,7 +420,7 @@
     u.coup = Math.max(0, u.coup - dt);
     u.touche = Math.max(0, u.touche - dt);
     u.saut = Math.max(0, u.saut - dt);
-    if (u.etat === 'parti') return;
+    if (u.etat === 'parti' || u.plot) return;
     if (u.etat === 'fuite') {
       u.x += u.sens * 260 * dt;
       u.anim += dt * 16;
@@ -454,7 +489,7 @@
   /** Entre deux charges, un cavalier donne tout seul un coup d'épée à l'ennemi collé à lui. */
   function sabrer(b, u, dt) {
     u.lame -= dt;
-    if (u.lame > 0) return;
+    if (u.lame > 0 || b.calme[u.camp]) return;
     var v = B.vivants(b, 1 - u.camp).filter(function (e) { return Math.abs(e.x - u.x) < 60 && Math.abs(e.y - u.y) < 40; })[0];
     if (!v) return;
     u.lame = LAME;

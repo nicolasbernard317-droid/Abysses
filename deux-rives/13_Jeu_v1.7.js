@@ -1,11 +1,11 @@
 /**
- * 13_Jeu - v1.6 - 29/12/2026
+ * 13_Jeu - v1.7 - 29/12/2026
  * Boucle du jeu, sauvegardes, joueurs, médailles, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, avant, medailles, coupables }, … } }
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, S = DR.Son, R = DR.Regles, C = DR.Commandes, M = window.MesJeux;
-  DR.versions['13_Jeu'] = '1.6';
+  DR.versions['13_Jeu'] = '1.7';
   var CLE = 'deux-rives:sauvegardes', REGLAGES = 'deux-rives:reglages', toile = document.getElementById('jeu'), x = toile.getContext('2d', { alpha: false });
   // Téléviseur : image plus légère d'emblée
   var TELE = !!window.TVBro || /\bTV\b|SmartTV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);

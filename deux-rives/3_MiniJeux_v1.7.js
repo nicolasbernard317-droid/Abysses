@@ -1,10 +1,10 @@
 /**
- * 3_MiniJeux - v1.6 - 29/12/2026
+ * 3_MiniJeux - v1.7 - 29/12/2026
  * L'assaut du donjon et la poursuite en bateau, avec les cerveaux de l'ordinateur. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR, borner = DR.borner;
-  DR.versions['3_MiniJeux'] = '1.6';
+  DR.versions['3_MiniJeux'] = '1.7';
 
   // Donjon : x de 340 à 940, y vers le haut, mât du drapeau tout en haut
   var MURG = 350, MURD = 930, SOMMET = 1330, HAUTE = 1850;
@@ -27,7 +27,8 @@
       j.plateformes.push({ x: x, x0: x, y: y, l: 150 - 25 * h(), type: mobile ? 'mobile' : 'bois', ampl: mobile ? 55 : 0, rythme: 0.8 + 0.5 * h(), phase: h() * 6 });
     }
     j.plateformes.push({ x: 640, y: j.sommet, l: 300, type: 'mat' });
-    [560, 1040, 1500].filter(function (yb) { return yb < j.sommet - 200; }).forEach(function (yb, i) { j.balanciers.push({ x: 640, y: yb + 170, long: 170, phase: i * 2, ampl: 0.85, rythme: 1.5 + 0.2 * i }); });
+    j.calme = !!o.calme;
+    if (!o.calme) [560, 1040, 1500].filter(function (yb) { return yb < j.sommet - 200; }).forEach(function (yb, i) { j.balanciers.push({ x: 640, y: yb + 170, long: 170, phase: i * 2, ampl: 0.85, rythme: 1.5 + 0.2 * i }); });
     j.heros = { x: 640, y: 0, vx: 0, vy: 0, sol: true, sauts: 0, sonne: 0, tombe: 0, sens: 1, anim: 0, abri: 0 };
     j.gardien = { x: 640, recharge: 1, sens: 1 };
     j.vue = 0;
@@ -51,7 +52,7 @@
   /** ordres : [attaquant, gardien] */
   T.avancer = function (j, ordres, dt) {
     if (j.fini) return;
-    var h = j.heros, g = j.gardien, o = ordres[0] || {}, d = ordres[1] || {};
+    var h = j.heros, g = j.gardien, o = ordres[0] || {}, d = j.calme ? {} : ordres[1] || {};
     j.t += dt;
     j.temps = Math.max(0, j.temps - dt);
     var avant = j.plateformes.map(function (p) { return p.x; });
@@ -292,35 +293,41 @@
     return c ? c[1] : 0;
   };
   C.total = function (j, c) { return j.lances[c].reduce(function (s, l) { return s + l.points; }, 0); };
-  /** @param {Object} o attaquant : le camp qui défie et tire en premier, niveau (0 à 2), graine */
+  /**
+   * @param {Object} o attaquant : le camp qui défie et tire en premier, niveau (0 à 2), graine.
+   *   À l'entraînement : seul (nombre de tirs, sans adversaire), mobile (la cible bouge), niveau -1 (ni vent ni tremblement)
+   */
   C.creer = function (o) {
-    var j = { attaquant: o.attaquant, tireur: o.attaquant, niveau: o.niveau, hasard: DR.tirage(o.graine), lances: [[], []], effets: [], fini: null, depart: false, vent: 0 };
+    var j = { attaquant: o.attaquant, tireur: o.attaquant, niveau: o.niveau, seul: !!o.seul, tirs: o.seul || C.TIRS, mobile: !!o.mobile, horloge: 0, hasard: DR.tirage(o.graine), lances: [[], []], effets: [], fini: null, depart: false, vent: 0 };
     souffler(j);
     viser(j);
     return j;
   };
   /** Le même vent pour les deux tireurs, à chaque manche. */
-  function souffler(j) { j.vent = Math.round(VENTS[j.niveau] * (2 * j.hasard() - 1)); }
+  function souffler(j) { j.vent = Math.round((VENTS[j.niveau] || 0) * (2 * j.hasard() - 1)); }
   function viser(j) {
     var a = j.hasard() * 6.28, r = 130 + 60 * j.hasard();
     j.phase = 'vise';
     j.t = 0;
-    j.temps = C.TEMPS;
+    j.temps = j.duree = j.niveau < 0 ? 30 : C.TEMPS;
     j.b = { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.8 };
     j.phi = j.hasard() * 6.28;
     j.tete = null;
     balancer(j);
   }
   function balancer(j) {
-    var k = BALANCE[j.niveau], t = j.t + j.phi;
+    var k = BALANCE[j.niveau] || 0, t = j.t + j.phi;
     j.x = j.b.x + k * (Math.sin(t * 1.9) + 0.45 * Math.sin(t * 3.7));
     j.y = j.b.y + k * (Math.cos(t * 1.5) + 0.45 * Math.sin(t * 3.1 + 1));
   }
+  /** Décalage de la cible mobile. */
+  C.ecart = function (j) { return j.mobile ? 170 * Math.sin(j.horloge * [0.7, 0.9, 1.2, 1.6][j.niveau + 1]) : 0; };
   /** ordres : [vikings, anglais] ; seul celui du tireur compte. */
   C.avancer = function (j, ordres, dt) {
     if (j.fini) return;
     var o = ordres[j.tireur] || {}, l = j.lances[j.tireur], n;
     j.t += dt;
+    j.horloge += dt;
     if (j.phase === 'vise') {
       j.temps = Math.max(0, j.temps - dt);
       j.b.x = borner(j.b.x + (o.x || 0) * 230 * dt, -300, 300);
@@ -335,14 +342,23 @@
     }
     if (j.phase === 'vol') {
       if (j.t < C.VOL) return;
-      n = C.points(j.but.x, j.but.y);
-      l.push({ x: j.but.x, y: j.but.y, points: n });
+      var bx = j.but.x - C.ecart(j);
+      n = C.points(bx, j.but.y);
+      l.push({ x: bx, y: j.but.y, points: n });
       j.phase = 'pause';
       j.t = 0;
-      j.effets.push({ type: n ? 'plante' : 'rate', x: j.but.x, y: j.but.y, n: n, camp: j.tireur });
+      j.effets.push({ type: n ? 'plante' : 'rate', x: bx, y: j.but.y, n: n, camp: j.tireur });
       return;
     }
     if (j.t < 1.2) return;
+    if (j.seul) {
+      if (l.length >= j.tirs) j.fini = { gagnant: j.attaquant, totaux: [C.total(j, 0), C.total(j, 1)] };
+      else {
+        souffler(j);
+        viser(j);
+      }
+      return;
+    }
     if (j.tireur === j.attaquant) {
       j.tireur = 1 - j.attaquant;
       viser(j);
