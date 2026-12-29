@@ -1,10 +1,10 @@
 /**
- * 5_Son - v1.7 - 29/12/2026
+ * 5_Son - v1.8 - 29/12/2026
  * Musiques et bruitages, tous fabriqués par le jeu : aucun fichier son.
  */
 (function () {
   var DR = window.DR, ctx = null, sortie = null, musique = null, bruit = null, coupe = false, theme = '', pas = 0, prochain = 0, muet = false;
-  DR.versions['5_Son'] = '1.7';
+  DR.versions['5_Son'] = '1.8';
   var S = DR.Son = {}, FORCE = 0.32, camp = 0, attente = 0, appuye = null, cible = null, FORTS = /^(mille|plante|attaque|assaut|cloche|sifflet|charge|splash|tour|cor|drapeau|loin|victoire|defaite|menu|oui|non)/;
   function lancer(nom, quand, rate) {
     cible = FORTS.test(nom) ? sortie : appuye;

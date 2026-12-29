@@ -1,11 +1,11 @@
 /**
- * 1_Regles - v1.7 - 29/12/2026
+ * 1_Regles - v1.8 - 29/12/2026
  * Règles de la conquête : régions, tours, écus, surprises et adversaire. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR = monde.DR || {};
-  DR.VERSION = '1.7';
-  DR.versions = { '1_Regles': '1.7' };
+  DR.VERSION = '1.8';
+  DR.versions = { '1_Regles': '1.8' };
 
   // Écus entiers : une région ordinaire rapporte 1, un port ou sa capitale 4. Avant la v1.4, tout valait la moitié.
   var PRIX_ARMEE = 16, FOIRE = 6, BUTIN = 10, MISE = 8, FORCE_MAX = 3, TOURS_MAX = 25, ILE = 14;

@@ -1,10 +1,10 @@
 /**
- * 9_Outils - v1.7 - 29/12/2026
+ * 9_Outils - v1.8 - 29/12/2026
  * Textes, panneaux, menus, particules et bandeaux communs à tous les écrans.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin;
-  DR.versions['9_Outils'] = '1.7';
+  DR.versions['9_Outils'] = '1.8';
   var MARINE = '#00205b', CIEL = '#7cc4fa', ORANGE = '#e07a00', PASTILLE = '#163a7a', BORD = '#3d65a8', TITRE = '"Lilita One","Segoe UI",sans-serif', TEXTE = 'Nunito,"Segoe UI",Roboto,sans-serif';
   var O = DR.Outils = { MARINE: MARINE, CIEL: CIEL, ORANGE: ORANGE };
 
@@ -57,8 +57,39 @@
     if (d === 'clavier') return { a: 'Entrée', b: 'Retour', start: 'Échap' }[t];
     return { a: 'A', b: 'B', start: 'Start' }[t];
   };
-  /** Pastilles d'aide : [['a', 'Tirer'], ...], centrées sur px. */
-  O.aides = function (x, l, px, py) {
+  // Au doigt, il n'y a ni A ni B : les mêmes actions deviennent de vrais boutons à toucher
+  var zones = [];
+  O.videZones = function () { zones = []; };
+  /** Bouton touché à cet endroit : 'a', 'b' ou rien. */
+  O.zone = function (p) {
+    var z = zones.filter(function (q) { return p.x >= q.x - 10 && p.x <= q.x + q.l + 10 && p.y >= q.y - 10 && p.y <= q.y + q.h + 10; })[0];
+    return z ? z.touche : '';
+  };
+  function aToucher(x, l, px, py) {
+    var surCarte = l.some(function (p) { return p[1] === 'Annuler'; });
+    l = l.filter(function (p) { return p[1] !== 'Choisir'; });
+    l.forEach(function (p, i) {
+      x.font = '34px ' + TITRE;
+      var texte = (p[0] === 'b' && !surCarte ? '← ' : '') + p[1], large = Math.max(150, x.measureText(texte).width + 52), h = 66, a, b;
+      if (p[0] === 'b' && !surCarte) {
+        // Le retour est toujours au même endroit : en haut à gauche
+        a = 18;
+        b = 14;
+      } else {
+        a = surCarte ? px + (i ? 14 : -14 - large) : px - large / 2;
+        b = Math.min(py - h / 2, 720 - h - 10);
+      }
+      O.panneau(x, a, b, large, h, { fond: p[0] === 'b' ? PASTILLE : '#0077c8', bord: CIEL, trait: 4 });
+      O.texte(x, texte, a + large / 2, b + h / 2 + 2, { taille: 34, titre: true });
+      zones.push({ touche: p[0], x: a, y: b, l: large, h: h });
+    });
+  }
+  /** Pastilles d'aide : [['a', 'Tirer'], ...], centrées sur px. combat : simple rappel des touches, rien à toucher. */
+  O.aides = function (x, l, px, py, combat) {
+    if (!combat && DR.Commandes.derniere === 'doigt') {
+      aToucher(x, l, px, py);
+      return;
+    }
     var tailles = l.map(function (p) {
       x.font = '800 24px ' + TEXTE;
       var n = O.touche(p[0]) || p[0], ln = x.measureText(n).width + 26;

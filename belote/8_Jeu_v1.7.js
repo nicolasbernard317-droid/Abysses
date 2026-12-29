@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.6 - 29/12/2026
+ * 8_Jeu - v1.7 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.6';
-  B.versions['8_Jeu'] = '1.6';
+  B.VERSION = '1.7';
+  B.versions['8_Jeu'] = '1.7';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -87,7 +87,7 @@
   };
   function lancerOuvrier() {
     try {
-      ouvrier = new Worker('4_Ouvrier_v1.6.js');
+      ouvrier = new Worker('4_Ouvrier_v1.7.js');
       ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
       ouvrier.onerror = function () {
         ouvrier = null;
@@ -119,6 +119,11 @@
       var v = T.creer('div', { className: 'voile ' + (o.classe || ''), id: o.id || '' }), z, l = [], fermer;
       v.innerHTML = lier((o.titre ? '<h2>' + o.titre + '</h2>' : '') + (o.haut || '') + '<div class="' + (o.grille || 'colonne') + '"></div>' + (o.bas || ''));
       z = v.querySelector('.' + (o.grille || 'colonne').split(' ')[0]);
+      // Au doigt, pas de bouton B : le même retour à toucher, sauf si l'écran en propose déjà un
+      if (o.retour !== false && o.id !== 'titre' && o.boutons.length > 1 && !o.boutons.some(function (b) { return /^(Retour|Fermer|Reprendre|Annuler)/.test(b.nom || ''); })) T.creer('button', { className: 'arriere', type: 'button', html: '←<i> Retour</i>' }, v).addEventListener('click', function () {
+        S.effet('non');
+        finir(-1);
+      });
       if (o.colonnes) z.style.gridTemplateColumns = 'repeat(' + o.colonnes + ',1fr)';
       o.boutons.forEach(function (b, i) {
         var e = T.creer('button', { className: 'bt' + (b.non ? ' ferme' : ''), type: 'button', html: b.html || b.nom + (b.detail ? '<small>' + b.detail + '</small>' : '') }, z);

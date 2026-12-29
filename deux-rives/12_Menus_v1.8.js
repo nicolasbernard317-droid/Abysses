@@ -1,11 +1,11 @@
 /**
- * 12_Menus - v1.7 - 29/12/2026
+ * 12_Menus - v1.8 - 29/12/2026
  * Titre, mode, camp, difficulté, aide, options, médailles, pause et fin de partie.
  * « Qui joue ? », les parties et les noms viennent du socle commun (manette.js).
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles;
-  DR.versions['12_Menus'] = '1.7';
+  DR.versions['12_Menus'] = '1.8';
   DR.NIVEAUX = [
     { nom: 'Écuyer', texte: 'L\'ennemi est lent, tes troupes t\'aident beaucoup' },
     { nom: 'Chevalier', texte: 'L\'ennemi vise bien et protège sa capitale' },
@@ -126,7 +126,7 @@
         O.texte(x, l, 640, 210 + i * 86, { taille: 46, titre: true, contour: '#00205b', max: 1180 });
       });
       x.globalAlpha = 1;
-      O.aides(x, [['a', 'Commencer']], 640, 660);
+      O.aides(x, [['a', 'Commencer'], ['b', 'Revenir']], 640, 660);
     };
     return s;
   };

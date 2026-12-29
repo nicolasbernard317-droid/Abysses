@@ -1,12 +1,12 @@
 /**
- * 15_Entrainement - v1.7 - 29/12/2026
+ * 15_Entrainement - v1.8 - 29/12/2026
  * Camp d'entraînement : champ de bataille, mer, donjon et tir, avec l'adversaire et le nombre d'unités au choix.
  * Force de l'adversaire : -2 mannequins, -1 il ne riposte pas, 0 à 2 les difficultés du jeu.
  * Aucune partie n'est touchée. Gardés sur l'appareil : les derniers réglages et les records.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles, J, E = DR.Entrainement = {};
-  DR.versions['15_Entrainement'] = '1.7';
+  DR.versions['15_Entrainement'] = '1.8';
   var TROUPES = [[['tireur', 'Haches'], ['cavalier', 'Cavaliers'], ['cata', 'Catapultes']], [['tireur', 'Archers'], ['cavalier', 'Chevaliers'], ['cata', 'Catapultes']]];
   // Le plus que le terrain peut accueillir sans se gêner
   var MAX = { bataille: [15, 8, 3], naval: [5] }, TIRS = [3, 5, 10];

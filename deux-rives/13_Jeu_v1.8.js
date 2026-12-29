@@ -1,11 +1,11 @@
 /**
- * 13_Jeu - v1.7 - 29/12/2026
+ * 13_Jeu - v1.8 - 29/12/2026
  * Boucle du jeu, sauvegardes, joueurs, médailles, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, avant, medailles, coupables }, … } }
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, S = DR.Son, R = DR.Regles, C = DR.Commandes, M = window.MesJeux;
-  DR.versions['13_Jeu'] = '1.7';
+  DR.versions['13_Jeu'] = '1.8';
   var CLE = 'deux-rives:sauvegardes', REGLAGES = 'deux-rives:reglages', toile = document.getElementById('jeu'), x = toile.getContext('2d', { alpha: false });
   // Téléviseur : image plus légère d'emblée
   var TELE = !!window.TVBro || /\bTV\b|SmartTV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
@@ -320,6 +320,13 @@
       cmd.joueurs.forEach(function (o, i) { ['a', 'b'].forEach(function (k) { o[k] = o[k] || garde[i][k]; }); });
       garde = null;
     }
+    // Un bouton dessiné pour le doigt vaut la touche A ou B
+    cmd.clics = cmd.clics.filter(function (p) {
+      var z = O.zone(p);
+      if (z) cmd.tous[z] = cmd.joueurs[0][z] = true;
+      return !z;
+    });
+    O.videZones();
     if (cmd.tous.a || cmd.tous.b || cmd.clics.length || cmd.pause) S.reveiller();
     else if (S.bloque() && navigator.userActivation && navigator.userActivation.hasBeenActive && !M.fige()) S.reveiller();
     S.suivre();
@@ -336,11 +343,13 @@
     scene.dessiner(x);
     if (!pause && scene.action && scene.action() && C.tactile() && !robot) DR.dessinerDoigt(x, J.ecran === 'defi');
     if (!pause && C.tactile() && J.partie && !robot && ['carte', 'bataille', 'naval', 'donjon', 'poursuite', 'defi'].indexOf(J.ecran) >= 0) {
-      var px = J.ecran === 'carte' ? 750 : 607, py = J.ecran === 'carte' ? 10 : 78;
-      O.panneau(x, px, py, 66, 56, { r: 14 });
+      // En combat, le mot « Pause » en plus : c'est aussi par là qu'on revient en arrière
+      var enCombat = J.ecran !== 'carte', px = enCombat ? 556 : 750, py = enCombat ? 78 : 10, large = enCombat ? 168 : 66;
+      O.panneau(x, px, py, large, 56, { r: 14, bord: O.CIEL });
+      if (enCombat) O.texte(x, 'Pause', px + 106, py + 30, { taille: 30, titre: true });
       D.membre(x, [px + 23, py + 16, px + 23, py + 40], '#fff', 5);
       D.membre(x, [px + 43, py + 16, px + 43, py + 40], '#fff', 5);
-      if (cmd.clics.some(function (p) { return p.x > px - 10 && p.x < px + 76 && p.y > py - 10 && p.y < py + 66; })) basculerPause();
+      if (cmd.clics.some(function (p) { return p.x > px - 10 && p.x < px + large + 10 && p.y > py - 10 && p.y < py + 66; })) basculerPause();
     }
     if (S.bloque() && !robot && C.derniere === 'manette') O.texte(x, 'Pas de son ? Touche l\'écran ou le clavier une fois', 640, J.ecran === 'carte' ? 88 : 18, { taille: 22, contour: '#00205b' });
     if (pause) DR.dessinerPause(x, pause);

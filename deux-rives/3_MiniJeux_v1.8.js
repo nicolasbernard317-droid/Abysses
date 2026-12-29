@@ -1,10 +1,10 @@
 /**
- * 3_MiniJeux - v1.7 - 29/12/2026
+ * 3_MiniJeux - v1.8 - 29/12/2026
  * L'assaut du donjon et la poursuite en bateau, avec les cerveaux de l'ordinateur. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR, borner = DR.borner;
-  DR.versions['3_MiniJeux'] = '1.7';
+  DR.versions['3_MiniJeux'] = '1.8';
 
   // Donjon : x de 340 à 940, y vers le haut, mât du drapeau tout en haut
   var MURG = 350, MURD = 930, SOMMET = 1330, HAUTE = 1850;

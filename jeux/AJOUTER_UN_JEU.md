@@ -25,6 +25,7 @@ Pour des enfants : mêmes touches partout, rien à garder appuyé, jamais de sor
 - Lire `navigator.getGamepads()` à chaque image et prendre la première manette.
 - Dérouler le jeu avec `requestAnimationFrame` et limiter le temps écoulé entre deux images : l'écran commun peut le figer.
 - Tout faire à la manette, au clavier et au doigt. L'élément choisi est toujours très visible.
+- **Au doigt, il n'y a pas de touche B** : chaque écran où B revient en arrière montre un bouton « ← Retour » en haut à gauche. Les questions de `manette.js` l'ont déjà. L'essayer au doigt sur chaque écran, téléphone debout et couché.
 - Un bouton « Quitter » appelle `window.close()` : le socle ramène à « Mes jeux ».
 - Pas de plein écran automatique sur téléviseur.
 - Sauvegarder tout seul, avant chaque sortie. Textes très courts, gros, lisibles à 3 mètres.

@@ -1,10 +1,10 @@
 /**
- * 10_Combats - v1.7 - 29/12/2026
+ * 10_Combats - v1.8 - 29/12/2026
  * Écrans d'action : bataille à terre, bataille navale, assaut du donjon et poursuite en mer.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, B = DR.Bataille, N = DR.Naval, T = DR.Donjon, V = DR.Poursuite, borner = DR.borner, M = window.MesJeux, R = DR.Regles, PAS = 1 / 60;
-  DR.versions['10_Combats'] = '1.7';
+  DR.versions['10_Combats'] = '1.8';
   var NOMS = [{ tireur: 'Haches', cavalier: 'Cavaliers', cata: 'Catapulte' }, { tireur: 'Archers', cavalier: 'Chevaliers', cata: 'Catapulte' }];
 
   /**
@@ -104,7 +104,7 @@
       x.restore();
       if (s.phase === 'annonce') {
         O.bandeau(x, k.titre, k.sous, s.t, k.camp, k.chefs);
-        O.aides(x, k.aides, 640, k.chefs ? 486 : 470);
+        O.aides(x, k.aides, 640, k.chefs ? 486 : 470, true);
       }
       if (s.phase === 'fin') {
         if (s.t < 1.6 && s.bilan.bien && Math.random() < 0.5) O.eclat(s.p, 5, { x: Math.random() * 1280, y: -10, v: 40, angle: 1.57, g: 160, vie: 2.4, r: 8, c: ['#ffd15c', '#7fe6e0', '#ff8f9a', '#fff'], forme: 'papier' });
@@ -389,7 +389,7 @@
       }
       if (!m || s.phase !== 'jeu' || t - s.vus['depuis' + c] > 6) return;
       if (DR.Commandes.derniere === 'doigt') O.texte(x, m.doigt, 640, 700, { taille: 28, contour: '#00205b' });
-      else O.aides(x, m.aides, DR.Jeu.partie.joueurs === 2 ? 330 + 620 * c : 640, 694);
+      else O.aides(x, m.aides, DR.Jeu.partie.joueurs === 2 ? 330 + 620 * c : 640, 694, true);
     });
   }
   /** o : region, attaquant, forces, chefs, fini(gagnant, reste) */

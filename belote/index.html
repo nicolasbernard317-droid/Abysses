@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
-  Belote du café - v1.6 - 29/12/2026
+  Belote du café - v1.7 - 29/12/2026
   Belote classique, un joueur et trois ordinateurs. À la manette, au clavier, à la souris ou au doigt.
   Versions
+  v1.7 : au doigt, un bouton « Retour » sur chaque écran.
   v1.6 : valet troisième sans as, tantôt le valet pour voir les forces, tantôt autre chose. Après un premier tour d'atout, le preneur s'adapte à ce qui est tombé. Conseil corrigé quand le valet est déjà tombé.
   v1.5 : les bases d'abord. L'équipe qui a pris fait tomber les atouts, toujours : le preneur part du valet, sinon de son plus petit ; son partenaire part d'un gros atout, jamais du neuf. Sans le valet, on ne prend plus avec deux atouts.
   v1.4 : ruse à l'atout. Jeter un gros atout condamné pour faire croire qu'on n'en a plus, et couper plus tard. Les ordinateurs s'y laissent prendre, et la font aussi. Le conseil la propose.
@@ -77,6 +78,10 @@ h1,h2{font-family:"Lilita One","Arial Black",Arial,sans-serif;font-weight:400;ma
 .bt .sym{width:1.25em;height:1.25em;padding:.1em;border-radius:.25em;background:#fffdf7;margin-left:.2em}
 .bt small{display:block;font-size:max(14px,.66em);color:#dcebfb}
 .voile{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(9px,2.3vmin,26px);padding:3vmin;background:rgba(0,16,50,.92);text-align:center;overflow:auto;touch-action:pan-y}
+.arriere{display:none;position:absolute;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));min-height:46px;padding:4px 16px;border-radius:.7em;background:#163a7a;box-shadow:0 0 0 2px #7cc4fa;font-size:max(17px,3vmin)}
+@media(pointer:coarse){.arriere{display:block}}
+.arriere i{font-style:normal}
+@media(max-width:400px) and (max-height:740px),(max-height:480px) and (max-width:760px){.arriere{width:46px;padding:0}.arriere i{display:none}}
 .voile h1{font-size:clamp(42px,13vmin,150px);color:#ffe08a;text-shadow:0 .5vmin 0 #7a3b12,0 1.2vmin 3vmin rgba(0,0,0,.6)}
 .voile h2{font-size:clamp(28px,7vmin,76px);color:#ffe08a}
 .voile p{margin:0;font-size:max(16px,3vmin)}
@@ -152,13 +157,13 @@ tr.total td{border-top:2px solid #7cc4fa;font:400 1.45em "Lilita One",Arial,sans
 <main id="cafe"><div id="feutre"></div></main>
 <div id="charge">On prépare la table…</div>
 <script src="manette.js"></script>
-<script src="1_Regles_v1.6.js"></script>
-<script src="2_Cerveau_v1.6.js"></script>
-<script src="9_Manuel_v1.6.js"></script>
-<script src="3_Joueurs_v1.6.js"></script>
-<script src="5_Dessin_v1.6.js"></script>
-<script src="6_Son_v1.6.js"></script>
-<script src="7_Table_v1.6.js"></script>
-<script src="8_Jeu_v1.6.js"></script>
+<script src="1_Regles_v1.7.js"></script>
+<script src="2_Cerveau_v1.7.js"></script>
+<script src="9_Manuel_v1.7.js"></script>
+<script src="3_Joueurs_v1.7.js"></script>
+<script src="5_Dessin_v1.7.js"></script>
+<script src="6_Son_v1.7.js"></script>
+<script src="7_Table_v1.7.js"></script>
+<script src="8_Jeu_v1.7.js"></script>
 </body>
 </html>

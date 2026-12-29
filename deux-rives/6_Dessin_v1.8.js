@@ -1,10 +1,10 @@
 /**
- * 6_Dessin - v1.7 - 29/12/2026
+ * 6_Dessin - v1.8 - 29/12/2026
  * Personnages, machines, bateaux et objets, dessinés par le jeu puis gardés en images prêtes à poser.
  */
 (function () {
   var DR = window.DR, TRAIT = '#20202c';
-  DR.versions['6_Dessin'] = '1.7';
+  DR.versions['6_Dessin'] = '1.8';
   var D = DR.Dessin = { echelle: 1.5 }, cache = {};
   D.oublier = function () { cache = {}; };
 

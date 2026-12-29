@@ -1,11 +1,11 @@
 /**
- * 14_Histoire - v1.7 - 29/12/2026
+ * 14_Histoire - v1.8 - 29/12/2026
  * L'affaire du Grand Cor : personnages, scènes à bulles, coupable de la partie, chèvre de la carte et petites phrases.
  * Dans la partie : histoire = { coupable: 0 à 2, vues: [scènes déjà montrées], tour: tour de la dernière scène }.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles, TRAIT = '#20202c';
-  DR.versions['14_Histoire'] = '1.7';
+  DR.versions['14_Histoire'] = '1.8';
   DR.scenes = DR.scenes || {};
   var H = DR.Histoire = {}, TOPAZE = 0, CORBEAU = 1, CHEVRE = 2;
   function hasard(l) { return l[Math.floor(Math.random() * l.length)]; }
