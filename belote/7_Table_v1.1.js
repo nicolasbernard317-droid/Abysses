@@ -1,11 +1,11 @@
 /**
- * 7_Table - v1.0 - 29/12/2026
+ * 7_Table - v1.1 - 29/12/2026
  * Ce qu'on voit et ce qu'on touche : tapis, cartes, places, bulles, commandes. Aucune règle du jeu ici.
  * Places à l'écran : 0 en bas, 1 à gauche, 2 en haut (le partenaire), 3 à droite.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin, S = B.Son, T = B.Table = { vitesse: 1 };
-  B.versions['7_Table'] = '1.0';
+  B.versions['7_Table'] = '1.1';
   var cafe = document.getElementById('cafe'), G = {}, els = [], sieges = [], bulles = [], horloge = 0, attentes = [], actif = null, main = null, minuteurs = {};
   function creer(balise, attributs, parent) {
     var e = document.createElement(balise);
@@ -36,6 +36,8 @@
     T.choix = creer('div', { id: 'choix', hidden: true });
     T.boutonPause = creer('button', { id: 'pause', className: 'rond', type: 'button', textContent: 'II', ariaLabel: 'Pause' });
     T.boutonConseil = creer('button', { id: 'aide', className: 'rond', type: 'button', textContent: '?', ariaLabel: 'Conseil' });
+    T.boutonBelote = creer('button', { id: 'dire', className: 'rond', type: 'button', textContent: 'Belote', hidden: true });
+    T.boutonSignaler = creer('button', { id: 'signaler', className: 'rond', type: 'button', textContent: '👎', ariaLabel: 'Signaler un pli mal joué' });
     for (i = 1; i < 4; i++) sieges[i] = creer('div', { className: 'siege', html: '<div class="visage"></div><b></b><i></i><div class="dos-mini"></div>' });
     for (i = 0; i < 4; i++) bulles[i] = creer('div', { className: 'bulle' });
     for (i = 0; i < 32; i++) {
@@ -93,9 +95,13 @@
     T.boutonPause.style.top = m + 'px';
     T.boutonConseil.style.right = m + 'px';
     T.boutonConseil.style.top = yb + 'px';
+    T.boutonSignaler.style.right = m + 'px';
+    T.boutonSignaler.style.top = yb - r - Math.max(10, H * 0.02) + 'px';
     T.message.style.top = T.choix.style.top = 'auto';
     T.message.style.bottom = H - G.my + G.ch * 0.5 + (haut ? 22 : 8) + G.ch * 0.09 + 'px';
     T.choix.style.bottom = H - G.my + G.ch * 0.5 + (haut ? 22 : 8) + 'px';
+    T.boutonBelote.style.right = m + 'px';
+    T.boutonBelote.style.top = yb - 2 * (r + Math.max(10, H * 0.02)) + 'px';
     T.jetonMoi.style.left = m + 'px';
     T.jetonMoi.style.top = yb + 'px';
     T.jetonMoi.style.fontSize = Math.max(20, r * 0.5) + 'px';
@@ -239,11 +245,12 @@
     plusTard('bulle' + p, duree || 1.7, function () { b.classList.remove('on'); });
   };
   T.taire = function () { bulles.forEach(function (b) { b.classList.remove('on'); }); };
-  T.ecrireScore = function (score, donne) {
+  T.ecrireScore = function (score, donne, but) {
     var d = T.score.children;
     [0, 1].forEach(function (i) {
       d[i].querySelector('strong').textContent = score[i];
-      d[i].querySelector('em').textContent = donne ? '+ ' + donne[i] : '';
+      d[i].querySelector('em').textContent = donne ? but && but.camp === i ? donne[i] + ' / ' + but.points : '+ ' + donne[i] : '';
+      d[i].classList.toggle('atteint', !!(donne && but && but.camp === i && donne[i] >= but.points));
     });
   };
   T.ecrireAtout = function (s, nom) {
@@ -347,7 +354,7 @@
       if (i >= 0 || e.clientY < G.my - G.ch * 0.72 && e.clientY > G.H * 0.2) valider(T.mainAffichee[main.rang]);
     });
     window.addEventListener('pointercancel', function () { tenue = false; });
-    var touches = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'haut', ArrowDown: 'bas', Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b', p: 'start', P: 'start', c: 'y', C: 'y' };
+    var touches = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'haut', ArrowDown: 'bas', Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b', p: 'start', P: 'start', b: 'b', B: 'b', c: 'y', C: 'y', s: 'x', S: 'x' };
     window.addEventListener('keydown', function (e) {
       var t = touches[e.key];
       if (!t || e.repeat && (t === 'a' || t === 'b' || t === 'start')) return;
@@ -360,6 +367,10 @@
       if (T.surPause) T.surPause();
       return;
     }
+    if (t === 'x') {
+      if (T.surSignaler) T.surSignaler();
+      return;
+    }
     if (actif) {
       if (actif.autres[t]) actif.autres[t]();
       else if (t === 'a') { if (actif.boutons.length) actif.boutons[actif.rang].click(); } else if (t === 'b') { if (actif.retour) actif.retour(); } else if (t !== 'y') deplacer(t === 'gauche' ? -1 : t === 'droite' ? 1 : 0, t === 'haut' ? -1 : t === 'bas' ? 1 : 0);
@@ -367,6 +378,10 @@
     }
     if (t === 'y') {
       if (T.surConseil) T.surConseil();
+      return;
+    }
+    if (t === 'b') {
+      if (T.surAnnonce) T.surAnnonce();
       return;
     }
     if (!main) return;
@@ -390,7 +405,7 @@
       return;
     }
     function b(i) { return !!m.buttons[i] && (m.buttons[i].pressed || m.buttons[i].value > 0.5); }
-    e = { gauche: b(14) || m.axes[0] < -0.6, droite: b(15) || m.axes[0] > 0.6, haut: b(12) || m.axes[1] < -0.6, bas: b(13) || m.axes[1] > 0.6, a: b(0), b: b(1), y: b(3) || b(2), start: b(9) };
+    e = { gauche: b(14) || m.axes[0] < -0.6, droite: b(15) || m.axes[0] > 0.6, haut: b(12) || m.axes[1] < -0.6, bas: b(13) || m.axes[1] > 0.6, a: b(0), b: b(1), y: b(3), x: b(2), start: b(9) };
     Object.keys(e).forEach(function (k) {
       if (e[k] && !avant[k]) {
         repete[k] = t + 380;

@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.0 - 29/12/2026
+ * 3_Joueurs - v1.1 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.0';
+  B.versions['3_Joueurs'] = '1.1';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -27,13 +27,16 @@
     comtesse: { nom: 'Comtesse', style: 'Panache', phrase: 'Prudente, puis soudain grandiose.', seuil: 2, humeur: 16, envie: 2, victoires: 10 }
   };
   J.NIVEAUX = [
-    { nom: 'J\'apprends', detail: 'On te montre la bonne carte, et pourquoi.', adverse: { flou: 1.6 }, ami: { mondes: 40, fin: 3, temps: 300 }, aide: 2, retient: false },
-    { nom: 'Facile', detail: 'Adversaires distraits. Conseil quand tu veux.', adverse: { flou: 0.55 }, ami: { mondes: 40, fin: 3, temps: 300 }, aide: 1, retient: false },
-    { nom: 'Moyen', detail: 'Ils progressent quand tu gagnes. Conseil quand tu veux.', adverse: { mondes: 4, fin: 2, temps: 350 }, ami: { mondes: 40, fin: 4, temps: 400 }, aide: 1, retient: true },
+    { nom: 'J\'apprends', detail: 'On te montre la bonne carte, et pourquoi.', adverse: { reflexe: 0.7 }, ami: { mondes: 40, fin: 3, temps: 300 }, aide: 2, retient: false },
+    { nom: 'Facile', detail: 'Ils jouent bien, sans tout compter. Conseil quand tu veux.', adverse: { reflexe: 0.35 }, ami: { mondes: 40, fin: 3, temps: 300 }, aide: 1, retient: false },
+    { nom: 'Moyen', detail: 'Ils progressent quand tu gagnes. Conseil quand tu veux.', adverse: { mondes: 10, fin: 3, temps: 350 }, ami: { mondes: 60, fin: 4, temps: 450 }, aide: 1, retient: true },
     { nom: 'Champion', detail: 'Ils comptent les cartes. Aucun conseil.', adverse: { mondes: 160, fin: 4, temps: 900 }, ami: { mondes: 160, fin: 4, temps: 900 }, aide: 0, retient: true }
   ];
+  /** Le manuel pèse partout ; la première idée compense un calcul court. */
+  J.MANUEL = 1.8;
+  J.IDEE = 30;
   /** Niveau Moyen : répartitions imaginées par les adversaires, cran par cran. Un cran de plus par victoire, un de moins par défaite. */
-  J.CRANS = [2, 3, 4, 6, 8, 11, 15, 20, 28, 40];
+  J.CRANS = [8, 11, 15, 20, 28, 40, 60, 90, 130, 180];
   J.CRAN_DEPART = 2;
   /** Humeur du jour : tirée au début de chaque donne, gardée jusqu'à la fin. */
   J.humeur = function (perso) { return J.PERSOS[perso].seuil + (Math.random() + Math.random() - 1) * J.PERSOS[perso].humeur; };
@@ -54,24 +57,24 @@
       if (o.marque[0] > o.cible * 0.85 && o.marque[0] - o.marque[1] > 200) seuil += 3;
     }
     // Les distraits jugent mal leur main
-    if (a.flou) m += (Math.random() + Math.random() - 1) * 14 * a.flou - 3 * a.flou;
+    if (a.reflexe) m += (Math.random() + Math.random() - 1) * 10 * a.reflexe;
     return m >= seuil ? c : -1;
   };
   /** Choisit une carte. Renvoie { carte, valeurs }. */
   J.jouer = function (v, o) {
     var a = J.NIVEAUX[o.niveau][o.ami ? 'ami' : 'adverse'], l = R.cartes(R.permises(v.main, v.pli, v.atout)), p = J.PERSOS[o.perso], r, plus, s, x, w;
-    if (o.niveau === 2 && !o.ami && o.cran !== undefined) a = Object.assign({}, a, { mondes: J.CRANS[o.cran], fin: o.cran > 5 ? 3 : 2 });
+    if (o.niveau === 2 && !o.ami && o.cran !== undefined) a = Object.assign({}, a, { mondes: J.CRANS[o.cran], fin: o.cran > 4 ? 4 : 3, temps: 600 });
     if (l.length === 1) return { carte: l[0] };
-    if (a.flou) return { carte: C.vite(v, C.POIDS, a.flou * (p.expert ? 0.6 : 1)) };
-    r = C.analyser(v, Object.assign({}, a, { modeles: o.modeles, mondes: a.mondes * (p.expert ? 2 : 1) }, o.modeles && a.mondes >= 40 ? { jeu: 0.5 } : null));
+    if (a.reflexe) return { carte: C.vite(v, C.POIDS, a.reflexe * (p.expert ? 0.5 : 1), 0.25) };
+    r = C.analyser(v, Object.assign({}, a, { modeles: o.modeles, habitudes: o.habitudes, manuel: J.MANUEL, idee: J.IDEE, mondes: a.mondes * (p.expert ? 2 : 1) }, o.modeles && a.mondes >= 40 ? { jeu: 0.5 } : null));
     plus = Math.max.apply(null, r.valeurs);
-    // Les cartes presque aussi bonnes ont leur chance : on ne devine pas son jeu
-    w = r.valeurs.map(function (y) { return plus - y > p.envie * 3 ? 0 : Math.exp((y - plus) / p.envie); });
+    // Les cartes presque aussi bonnes ont leur chance : on ne devine pas son jeu. Jamais au prix d'une faute
+    w = r.valeurs.map(function (y) { return plus - y > Math.min(6, p.envie * 2) ? 0 : Math.exp((y - plus) / p.envie); });
     s = w.reduce(function (y, z) { return y + z; }, 0);
     x = Math.random() * s;
     for (var i = 0; i < w.length; i++) {
       x -= w[i];
-      if (x < 0) return { carte: r.cartes[i], mondes: r.mondes };
+      if (x < 0) return { carte: r.cartes[i], regle: r.regles[i], mondes: r.mondes };
     }
     return { carte: r.cartes[r.valeurs.indexOf(plus)], mondes: r.mondes };
   };
@@ -130,9 +133,23 @@
         R.jouer(g, c);
       }
     });
+    // Sa façon d'appeler : dans la bonne couleur, dans la couleur sœur, ou pas du tout
+    var q = B.Manuel.observerAppel(d, place);
+    if (q) {
+      m.appels = m.appels || { vus: 0, direct: 0, indirect: 0 };
+      m.appels.vus++;
+      if (q.direct) m.appels.direct++;
+      if (q.indirect) m.appels.indirect++;
+    }
     m.poids = poids.map(function (y) { return Math.round(y * 1000) / 1000; });
     m.seuil = m.seuil.map(function (y) { return Math.round(y * 10) / 10; });
     return m;
+  };
+  /** Que valent les appels de chaque place ? L'ordinateur appelle comme dans le manuel ; le joueur, on l'apprend. */
+  J.habitudes = function (m) {
+    var X = B.Manuel, a = m && m.appels || { vus: 0, direct: 0, indirect: 0 };
+    // Au début on suppose qu'il appelle direct, puis ses vraies donnes comptent de plus en plus
+    return [{ direct: (a.direct + X.HABITUDE.direct * 6) / (a.vus + 6), indirect: (a.indirect + X.HABITUDE.indirect * 6) / (a.vus + 6) }, X.ORDINATEUR, X.ORDINATEUR, X.ORDINATEUR];
   };
   /** Le style d'un joueur, en un mot, d'après ses prises. */
   J.styleDe = function (m) {
@@ -143,7 +160,9 @@
 
   // Conseils
   /** Pourquoi cette carte : une raison courte, tirée de la situation. */
-  J.raison = function (v, c) {
+  J.raison = function (v, c, habitudes) {
+    var manuel = B.Manuel.raison(v, c, habitudes);
+    if (manuel && R.cartes(R.permises(v.main, v.pli, v.atout)).length > 1) return manuel;
     var a = c >> 3 === v.atout, camp = (v.preneur & 1) === (v.place & 1), vues = v.main, demandee, g, pm, gagne, l = R.cartes(R.permises(v.main, v.pli, v.atout)), pts = R.points(c, v.atout), f = R.force(c, v.atout), dernier = v.pli.length === 3;
     v.plis.forEach(function (p) { p.cartes.forEach(function (x) { vues |= 1 << x; }); });
     v.pli.forEach(function (x) { vues |= 1 << x; });
@@ -169,10 +188,16 @@
   /** Meilleure carte d'une réflexion. À valeur presque égale, la plus facile à comprendre : l'atout le plus fort en entamant, la plus petite dans un pli perdu. */
   J.meilleure = function (v, a) {
     var i = a.valeurs.indexOf(Math.max.apply(null, a.valeurs)), c = a.cartes[i];
+    if (a.regles && a.regles[i]) return c;
     if (!v.pli.length && c >> 3 === v.atout) a.cartes.forEach(function (x, k) { if (x >> 3 === v.atout && a.valeurs[i] - a.valeurs[k] < 3 && R.force(x, v.atout) > R.force(c, v.atout)) c = x; });
     var n = v.pli.length, autre = function (x) { return n && x >> 3 === c >> 3 && R.maitre(v.pli.concat(x), v.atout) !== n; };
     if (n && autre(c) && (n - R.maitre(v.pli, v.atout)) % 2) a.cartes.forEach(function (x, k) { if (autre(x) && a.valeurs[i] - a.valeurs[k] < 3 && (R.points(x, v.atout) - R.points(c, v.atout) || R.force(x, v.atout) - R.force(c, v.atout)) < 0) c = x; });
     return c;
+  };
+  /** La carte à conseiller, et pourquoi. */
+  J.conseiller = function (v, habitudes, mondes) {
+    var a = C.analyser(v, { mondes: mondes || 120, fin: 4, temps: 450, manuel: J.MANUEL, idee: J.IDEE, habitudes: habitudes }), c = J.meilleure(v, a);
+    return { carte: c, raison: J.raison(v, c, habitudes) };
   };
   /** Conseil pour la prise : { couleur, force: 0 à 1 }. */
   J.conseilPrise = function (v) {

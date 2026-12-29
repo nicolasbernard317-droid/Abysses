@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.0 - 29/12/2026
+ * 8_Jeu - v1.1 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.0';
-  B.versions['8_Jeu'] = '1.0';
+  B.VERSION = '1.1';
+  B.versions['8_Jeu'] = '1.1';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -58,6 +58,9 @@
     return typeof c === 'number' ? c : J.CRAN_DEPART;
   }
 
+  /** Ce que valent les appels de chacun : ceux du joueur s'apprennent donne après donne. */
+  function habitudes() { return J.habitudes(joueur && !robot ? memoire.joueurs[joueur.id] : null); }
+
   // Réflexion à côté de la page. Sans elle, ou si elle tarde, la page réfléchit elle-même
   function reflechir(type, m) {
     return new Promise(function (ok) {
@@ -78,14 +81,13 @@
   B.Taches = {
     carte: function (m) { return J.jouer(m.vue, m.o); },
     conseil: function (m) {
-      var a = C.analyser(m.vue, { mondes: 40, fin: 3, temps: 250 }), c = J.meilleure(m.vue, a);
-      return { carte: c, raison: J.raison(m.vue, c) };
+      return J.conseiller(m.vue, m.habitudes, 60);
     },
     revue: function (m) { return { remarques: [], memoire: J.apprendre(m.memoire || J.nouvelleMemoire(), m.donne, 0) }; }
   };
   function lancerOuvrier() {
     try {
-      ouvrier = new Worker('4_Ouvrier_v1.0.js');
+      ouvrier = new Worker('4_Ouvrier_v1.1.js');
       ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
       ouvrier.onerror = function () {
         ouvrier = null;
@@ -157,9 +159,10 @@
     T.taire();
     montrerTable(false);
     var l = Object.keys(J.PERSOS).filter(function (k) { return !J.PERSOS[k].victoires; }).sort(function () { return Math.random() - 0.5; }).slice(0, 4);
-    panneau({ id: 'titre', haut: '<div class="bande">' + l.map(function (k) { return visage(k, 'content'); }).join('') + '</div><h1>Belote du café</h1>', boutons: [{ nom: 'Jouer' }, { nom: 'Options' }, { nom: 'Quitter', detail: 'Retour à Mes jeux' }], bas: '<p style="opacity:.75">v' + B.VERSION + '</p>', retour: false }).then(function (i) {
+    panneau({ id: 'titre', haut: '<div class="bande">' + l.map(function (k) { return visage(k, 'content'); }).join('') + '</div><h1>Belote du café</h1>', boutons: [{ nom: 'Jouer' }, { nom: 'Points des cartes' }, { nom: 'Options' }, { nom: 'Quitter', detail: 'Retour à Mes jeux' }], bas: '<p style="opacity:.75">v' + B.VERSION + '</p>', retour: false }).then(function (i) {
       if (i === 0) quiJoue();
-      else if (i === 1) options(titre);
+      else if (i === 1) fichePoints().then(titre);
+      else if (i === 2) options(titre);
       else quitter();
     });
   }
@@ -260,7 +263,7 @@
     lancer(false);
   }
   function montrerTable(oui) {
-    ['score', 'boutonPause', 'boutonConseil', 'message'].forEach(function (k) { T[k].style.visibility = oui ? '' : 'hidden'; });
+    ['score', 'boutonPause', 'boutonConseil', 'boutonSignaler', 'boutonBelote', 'message'].forEach(function (k) { T[k].style.visibility = oui ? '' : 'hidden'; });
     [].forEach.call(document.querySelectorAll('.siege'), function (s) { s.style.visibility = oui ? '' : 'hidden'; });
   }
 
@@ -319,13 +322,20 @@
     T.vider();
     T.mainAffichee = [];
     montrerTable(true);
+    nommerBelote(P.donne);
     T.boutonConseil.style.visibility = J.NIVEAUX[P.niveau].aide ? '' : 'hidden';
     asseoir();
-    T.ecrireScore(P.score, enDonne(P.donne));
+    T.ecrireScore(P.score, enDonne(P.donne), P.donne && objectif(P.donne));
     M.commencer('Partie ' + J.NIVEAUX[P.niveau].nom, function () { return 'donne ' + (P ? P.donnes : 0); });
     boucle(neuve);
   }
   async function boucle(neuve) {
+    // Première partie avec aide : la fiche des points d'abord
+    if (neuve && !robot && J.NIVEAUX[P.niveau].aide === 2 && !reglages['fiche ' + joueur.id]) {
+      reglages['fiche ' + joueur.id] = true;
+      ecrire(REGLAGES, reglages);
+      await tenir(fichePoints('C\'est parti !'));
+    }
     if (neuve && !robot) {
       T.dire(2, 'On fait équipe, ' + echapper(personne(0)) + ' !', 2);
       T.humeur(2, 'content', 2);
@@ -359,6 +369,7 @@
     sauver();
     T.vider();
     T.taire();
+    nommerBelote(d);
     jeton(d);
     T.ecrireScore(P.score, null);
     message(P.donneur ? echapper(personne(P.donneur)) + ' distribue' : 'Tu distribues');
@@ -427,7 +438,7 @@
     S.effet('donner');
     T.montrerMain(d.mains[0], d.atout, [T.geometrie().cx, T.geometrie().cy]);
     dosDe(d);
-    T.ecrireScore(P.score, enDonne(d));
+    T.ecrireScore(P.score, enDonne(d), objectif(d));
     await souffler(0.7);
     return true;
   }
@@ -460,6 +471,27 @@
     }));
   }
   var fermerPrise = null;
+  // Belote : le joueur la dit avant de poser le roi ou la dame d'atout. S'il oublie, elle ne compte pas
+  var armee = false;
+  function armer(oui) {
+    armee = oui;
+    T.boutonBelote.classList.toggle('vise', oui);
+  }
+  function nommerBelote(d) {
+    T.boutonBelote.textContent = d && d.belote === 0 && d.dites === 1 && !d.muette ? 'Rebelote' : 'Belote';
+    T.boutonBelote.hidden = !d || d.preneur < 0 || !!d.fini;
+  }
+  T.surAnnonce = function () {
+    var d = P && P.donne;
+    if (pause || robot || ecranNom !== 'table' || !d || d.preneur < 0 || d.fini || document.querySelector('.voile')) return;
+    if (d.belote !== 0 || d.dites > 1) message(d.dites > 1 ? 'Belote et rebelote : c\'est fait' : 'Il faut le roi et la dame d\'atout ' + D.icone(d.atout, true));
+    else if (d.muette) message('Trop tard : belote oubliée');
+    else {
+      armer(!armee);
+      S.effet(armee ? 'belote' : 'choix');
+      message(armee ? '« ' + (d.dites ? 'Rebelote' : 'Belote') + ' ! » Pose le roi ou la dame d\'atout' : '');
+    }
+  };
   function raisonPrise(c) {
     if (c.couleur >= 0) return (c.points > C.SEUIL[0] + 18 ? 'Très belle main : prends à ' : 'Prends à ') + R.COULEURS[c.couleur] + ' ' + D.icone(c.couleur, true);
     return c.points > C.SEUIL[0] - 8 ? 'Un peu juste : passe' : 'Main trop faible : passe';
@@ -470,18 +502,22 @@
   }
   async function jouerDonne() {
     var d = P.donne, niveau = J.NIVEAUX[P.niveau], p, r, c, rep, connus = modeles(), g;
+    armer(false);
+    nommerBelote(d);
     if (d.annonces && !d.plis.length && !d.pli.length) await direAnnonces(d);
     while (!d.fini) {
       p = d.main;
       T.tour(p);
       if (p || robot) {
         T.humeur(p, 'pense');
-        rep = await tenir(Promise.all([reflechir('carte', { vue: C.vue(d, p), o: { niveau: robot && !p ? robot.niveau : P.niveau, ami: p === 2 || !!robot && !p && robot.niveau > 1, perso: P.persos[p] || 'marcel', modeles: connus, cran: cran() } }), T.attendre(0.32 + Math.random() * 0.45)]));
+        rep = await tenir(Promise.all([reflechir('carte', { vue: C.vue(d, p), o: { niveau: robot && !p ? robot.niveau : P.niveau, ami: p === 2 || !!robot && !p && robot.niveau > 1, perso: P.persos[p] || 'marcel', modeles: connus, cran: cran(), habitudes: habitudes() } }), T.attendre(0.32 + Math.random() * 0.45)]));
         c = rep[0].carte;
         T.humeur(p, 'normal');
       } else c = await demanderCarte(d, niveau);
       g = d.pli.length;
-      r = R.jouer(d, c);
+      r = R.jouer(d, c, !p && !robot && !armee);
+      armer(false);
+      nommerBelote(d);
       if (d.fini) compter(d);
       sauver();
       T.jouer(c, p, g);
@@ -510,7 +546,7 @@
       } else if (r.pli.points >= 21 && !(r.pli.gagnant & 1)) T.humeur(1 + 2 * (Math.random() < 0.5), 'fache', 1.6);
       await souffler(0.95);
       T.ramasser(r.pli.cartes, r.pli.gagnant, r.pli.points);
-      T.ecrireScore(P.score, enDonne(d));
+      T.ecrireScore(P.score, enDonne(d), objectif(d));
       await souffler(0.42);
     }
   }
@@ -527,10 +563,11 @@
     var v = C.vue(d, 0), ok = R.permises(v.main, v.pli, v.atout), rep = null, rang = -1, debut = d.pli.length === 0;
     message('');
     if (niveau.aide === 2) {
-      rep = await tenir(reflechir('conseil', { vue: v }));
+      rep = await tenir(reflechir('conseil', { vue: v, habitudes: habitudes() }));
       rang = rep.carte;
-      message('★ ' + rep.raison);
-    } else if (debut && d.plis.length === 0) message('À toi de commencer');
+      message(d.belote === 0 && !d.muette && rep.carte >> 3 === d.atout && ((rep.carte & 7) === 5 || (rep.carte & 7) === 6) ? '★ Dis d\'abord « ' + (d.dites ? 'Rebelote' : 'Belote') + ' », puis joue cette carte' : '★ ' + rep.raison);
+    } else if (debut && niveau.aide && appelDuPartenaire(v)) message(appelDuPartenaire(v));
+    else if (debut && d.plis.length === 0) message('À toi de commencer');
     else if (d.plis.length < 2 && P.donnes < 3) message('À toi !');
     S.effet('tour');
     var promesse = T.demanderCarte(ok, ok !== v.main, rang);
@@ -539,7 +576,7 @@
       if (conseilEnCours) return;
       conseilEnCours = true;
       message('…');
-      tenir(reflechir('conseil', { vue: v })).then(function (r) {
+      tenir(reflechir('conseil', { vue: v, habitudes: habitudes() })).then(function (r) {
         conseilEnCours = false;
         if (P.donne !== d || d.main !== 0 || d.fini) return;
         message('★ ' + r.raison);
@@ -551,6 +588,11 @@
     T.surConseil = null;
     message('');
     return c;
+  }
+  /** Le partenaire a montré une couleur en se défaussant : le dire à celui qui apprend. */
+  function appelDuPartenaire(v) {
+    var a = B.Manuel.appels(v, habitudes()).filter(function (x) { return x.place === 2 && v.main >>> 8 * x.couleur & 255; })[0];
+    return a ? personne(2) + ' t\'appelle à ' + R.COULEURS[a.couleur] + ' ' + D.icone(a.couleur, true) : '';
   }
   /** Pourquoi une carte est interdite. */
   function refus(v, c) {
@@ -591,7 +633,7 @@
   /** Une ligne par donne dans le journal, avec la donne entière : de quoi la rejouer et améliorer les ordinateurs. */
   function noterDonne(d) {
     var f = d.fini;
-    M.noter('Donne [' + R.coder(d) + '] ' + J.NIVEAUX[P.niveau].nom + ', ' + (d.preneur ? personne(d.preneur) + ' prend' : 'prise') + ', ' + f.resultat + ', nous ' + f.marque[0] + ', eux ' + f.marque[1]);
+    M.noter('Donne ' + P.donnes + ' [' + R.coder(d) + '] ' + J.NIVEAUX[P.niveau].nom + ', ' + (d.preneur ? personne(d.preneur) + ' prend' : 'prise') + ', ' + f.resultat + ', nous ' + f.marque[0] + ', eux ' + f.marque[1] + (d.muette ? ', belote oubliée' : ''));
   }
   function apprendre(d) {
     var id = joueur.id, moi = P;
@@ -629,6 +671,8 @@
     if (f.recu) lignes += ligne('Litige gagné', f.recuPar ? '' : f.recu, f.recuPar ? f.recu : '');
     lignes += ligne('Marqués', f.marque[0] + (f.recu && !f.recuPar ? f.recu : 0), f.marque[1] + (f.recu && f.recuPar ? f.recu : 0), 'total') + '</table>';
     var explique = f.resultat === 'dedans' ? (t ? nom + ' a pris et n\'a pas fait la moitié.' : (d.preneur ? nom + ' a' : 'Tu as') + ' pris, il fallait plus de la moitié.') : f.resultat === 'litige' ? f.litige + ' points en jeu à la prochaine donne.' : d.preneur ? nom + ' avait pris à ' + R.COULEURS[d.atout] + '.' : 'Tu avais pris à ' + R.COULEURS[d.atout] + '.';
+    if (d.muette && d.belote === 0) explique += '<br>Belote oubliée : 20 points perdus.';
+    nommerBelote(null);
     for (;;) {
       ecranNom = 'compte';
       i = await tenir(panneau({ id: 'compte', titre: titreFin, haut: '<p>' + explique + '</p>' + lignes + jauges(), colonnes: 2, retour: false, boutons: [{ nom: P.fini ? 'Résultat' : 'Donne suivante' }, { nom: 'Revoir la donne', detail: ' ' }], pret: function (v, l) {
@@ -666,9 +710,13 @@
         return '<div class="mainj" data-p="' + p + '"><b style="min-width:max(58px,9vw)">' + echapper(p ? personne(p) : 'Toi') + '</b><span>' + T.ranger(d.depart[p], d.atout).map(function (c) { return '<i class="mini c' + c + '" data-c="' + c + '"></i>'; }).join('') + '</span></div>';
       }).join('') + '<p></p><div class="ligne" style="display:flex;gap:max(10px,1.8vmin)"></div>';
       z = v.lastChild;
-      l = ['Avant', 'Après', 'Fini'].map(function (n, i) {
+      l = ['Avant', 'Après', 'Fini', '👎'].map(function (n, i) {
         var b = T.creer('button', { className: 'bt', type: 'button', textContent: n }, z);
         b.addEventListener('click', function () {
+          if (i === 3) {
+            signaler([k]).then(function (x) { if (x) v.querySelector('p').innerHTML = '<span>C\'est noté, merci !</span>'; });
+            return;
+          }
           if (i === 2 || i === 1 && k === 7) return fin();
           S.effet('choix');
           k = Math.max(0, k + (i ? 1 : -1));
@@ -698,6 +746,27 @@
       fermer = T.activer(l, 1, fin, { gauche: function () { l[0].click(); }, droite: function () { if (k < 7) l[1].click(); } });
       montrer();
     });
+  }
+
+  /** Fiche des points : l'atout, les autres couleurs, et l'objectif. */
+  function fichePoints(bouton) {
+    var A = P && P.donne && P.donne.atout >= 0 ? P.donne.atout : 1, autre = A === 0 || A === 3 ? 1 : 0;
+    function rangee(s, atout) {
+      var l = [0, 1, 2, 3, 4, 5, 6, 7].map(function (r) { return s * 8 + r; }).sort(function (a, b) { return R.force(b, atout) - R.force(a, atout); });
+      return '<div class="echelle">' + l.map(function (c) { var p = R.points(c, atout); return '<div><i class="c' + c + '"></i><b class="' + (p ? '' : 'nul') + '">' + p + '</b></div>'; }).join('') + '</div>';
+    }
+    return panneau({ id: 'fiche', titre: 'Points des cartes', haut: '<p class="tete1">À l\'atout ' + D.icone(A, true) + '</p>' + rangee(A, A) + '<p class="tete1">Dans les autres couleurs</p>' + rangee(autre, A) + '<p>La plus forte est à gauche.</p><div class="objectif"><strong>82</strong><span>C\'est l\'objectif de l\'équipe qui prend, sur 162 points. Dernier pli : 10 de plus. Avec une belote, il faut 92.</span></div>', colonnes: 2, boutons: [{ nom: 'Suite' }, { nom: 'Fermer' }] }).then(function (i) { return i === 0 ? ficheBelote(A, bouton) : null; });
+  }
+  /** Belote et rebelote : ce que c'est, et comment la faire. */
+  function ficheBelote(A, bouton) {
+    return panneau({ id: 'ficheBelote', titre: 'Belote et rebelote', haut: '<div class="paire"><i class="c' + (A * 8 + 6) + '"></i><i class="c' + (A * 8 + 5) + '"></i></div><p>Il faut le roi et la dame d\'atout dans la même main.</p><p>1. Appuie sur « Belote » (B à la manette), puis pose l\'un des deux.</p><p>2. Plus tard, appuie sur « Rebelote », puis pose l\'autre.</p><p>Ton équipe gagne 20 points, même si elle perd ces plis.</p><p>Tu oublies de le dire avant de poser ? Les 20 points sont perdus.</p>', boutons: [{ nom: bouton || 'Compris !' }] });
+  }
+  /** Points à atteindre pour celui qui a pris : plus de la moitié de tout ce qui est en jeu. */
+  function objectif(d) {
+    if (d.preneur < 0) return null;
+    var t = 162 + (d.dites === 2 ? 20 : 0);
+    d.tirages.forEach(function (a) { if (a.compte) t += a.points; });
+    return { camp: d.preneur & 1, points: Math.floor(t / 2) + 1 };
   }
 
   // Médailles
@@ -794,6 +863,7 @@
     var m = memoire.joueurs[joueur.id], ici = reunir('medailles'), g = reunir('gagnees'), n = reunir('jouees'), style = J.styleDe(m), t;
     t = !m || m.donnes < 10 ? 'Les ordinateurs apprennent à te connaître : ' + (m ? m.donnes : 0) + ' donnes sur 10.' : 'Ils ont retenu ' + m.donnes + ' donnes. ' + (style === 'Attaque' ? 'Ton style : Attaque, tu prends souvent.' : style === 'Sécurité' ? 'Ton style : Sécurité, tu attends du solide.' : 'Ton style : Équilibre.');
     t += '<br>Tes adversaires en Moyen : cran ' + (cran() + 1) + ' sur ' + J.CRANS.length + '.';
+    if (m && m.appels && m.appels.vus >= 8) t += '<br>Tes appels : ' + (m.appels.indirect > m.appels.direct ? 'indirects' : m.appels.direct * 2 >= m.appels.vus ? 'directs' : 'peu fiables') + ', ils en tiennent compte.';
     if (m && m.prises) t += '<br>Tes prises : ' + m.faites + ' réussies sur ' + m.prises + '.';
     return panneau({ titre: 'Carnet de ' + echapper(joueur.nom), haut: '<p>' + g + (g > 1 ? ' parties gagnées' : ' partie gagnée') + ' sur ' + n + '</p><p>' + t + '</p><div class="medailles">' + MEDAILLES.map(function (x) { return '<div class="' + (ici.indexOf(x[0]) < 0 ? 'non' : '') + '"><span>' + (ici.indexOf(x[0]) < 0 ? '🔒' : x[1]) + '</span>' + x[2] + '</div>'; }).join('') + '</div>', boutons: [{ nom: 'Retour' }] });
   }
@@ -916,8 +986,40 @@
     menuPause();
   }
   T.surPause = basculerPause;
+  // Signaler un pli mal joué : la carte, puis la raison. Tout va dans le journal, avec la donne entière
+  var RAISONS = ['Il fallait jouer atout', 'Carte trop forte', 'Il fallait donner des points', 'Il n\'a pas écouté mon appel', 'Autre raison'];
+  function signaler(plis) {
+    var l = [], d = P.donne;
+    plis.forEach(function (n) {
+      var t = d.plis[n] || { cartes: d.pli, entame: d.entame };
+      t.cartes.forEach(function (c, k) { if (t.entame + k & 3) l.push({ pli: n + 1, carte: c, place: t.entame + k & 3 }); });
+    });
+    if (!l.length) return panneau({ titre: 'Rien à signaler', haut: '<p>Attends qu\'une carte soit jouée.</p>', boutons: [{ nom: 'D\'accord' }] });
+    return panneau({ titre: 'Quelle carte était mal jouée ?', grille: 'plis', boutons: l.map(function (x) { return { html: '<i class="carton c' + x.carte + '"></i>' + echapper(personne(x.place)) + '<small>Pli ' + x.pli + '</small>' }; }).concat({ nom: 'Annuler' }), choisi: 0 }).then(function (i) {
+      var x = l[i];
+      if (!x) return null;
+      return panneau({ titre: 'Pourquoi ?', haut: '<p>' + echapper(personne(x.place)) + ' : ' + R.nom(x.carte) + '</p>', boutons: RAISONS.map(function (n) { return { nom: n }; }), choisi: RAISONS.length - 1 }).then(function (k) {
+        if (k < 0) return null;
+        M.noter('Mal joué : donne ' + P.donnes + ', pli ' + x.pli + ', ' + personne(x.place) + ', ' + R.nom(x.carte) + ' : ' + RAISONS[k].toLowerCase());
+        P.signaux = (P.signaux || 0) + 1;
+        sauver();
+        S.effet('fait');
+        return x;
+      });
+    });
+  }
+  T.surSignaler = function () {
+    if (pause || ecranNom !== 'table' || robot || !P || !P.donne || P.donne.preneur < 0 || P.donne.fini || document.querySelector('.voile')) return;
+    var n = P.donne.plis.length;
+    pause = true;
+    T.arret = true;
+    signaler(n ? P.donne.pli.length ? [n - 1, n] : [n - 1] : [0]).then(function (x) {
+      arreterPause();
+      if (x) message('C\'est noté, merci !');
+    });
+  };
   function menuPause() {
-    panneau({ id: 'pause', titre: 'Pause', boutons: [{ nom: 'Reprendre' }, { nom: 'Recommencer', detail: 'Nouvelle partie de 1000 points' }, { nom: 'Mon carnet' }, { nom: 'Règles du jeu' }, { nom: 'Options' }, { nom: 'Changer de joueur' }, { nom: 'Quitter', detail: 'La partie est gardée' }], colonnes: window.innerWidth > window.innerHeight ? 2 : 1 }).then(function (i) {
+    panneau({ id: 'pause', titre: 'Pause', boutons: [{ nom: 'Reprendre' }, { nom: 'Recommencer', detail: 'Nouvelle partie de 1000 points' }, { nom: 'Mon carnet' }, { nom: 'Règles et manuel' }, { nom: 'Points des cartes' }, { nom: 'Options' }, { nom: 'Changer de joueur' }, { nom: 'Quitter', detail: 'La partie est gardée' }], colonnes: window.innerWidth > window.innerHeight ? 2 : 1 }).then(function (i) {
       if (i <= 0) arreterPause();
       else if (i === 1) panneau({ titre: 'Recommencer à zéro ?', haut: '<p>Le score de cette partie sera perdu.</p>', boutons: [{ nom: 'Non' }, { nom: 'Oui, recommencer' }], colonnes: 2 }).then(function (r) {
         if (r !== 1) return menuPause();
@@ -930,11 +1032,12 @@
       });
       else if (i === 2) carnet().then(menuPause);
       else if (i === 3) regles().then(menuPause);
-      else if (i === 4) options(menuPause, true);
+      else if (i === 4) fichePoints().then(menuPause);
+      else if (i === 5) options(menuPause, true);
       else {
         sauver();
         fermerPriseEtCarte();
-        if (i === 6) return quitter();
+        if (i === 7) return quitter();
         M.finir('arrêté', P.score.join(' à '));
         fil++;
         P = null;
@@ -957,10 +1060,13 @@
       ['Le but', 'Toi et ton partenaire, contre les deux autres. Celui qui prend choisit l\'atout : son équipe doit faire plus de la moitié des points. Sinon elle est « dedans » et les autres marquent tout.'],
       ['Les cartes', 'À l\'atout, du plus fort au plus faible : valet 20, neuf 14, as 11, dix 10, roi 4, dame 3, huit, sept. Dans les autres couleurs : as 11, dix 10, roi 4, dame 3, valet 2, neuf, huit, sept.'],
       ['Jouer', 'Tu dois fournir la couleur demandée. Si tu n\'en as pas, tu coupes à l\'atout, sauf si ton partenaire gagne le pli. À l\'atout, il faut monter si tu peux.'],
-      ['En plus', 'Le dernier pli vaut 10 points. Roi et dame d\'atout dans la même main : belote, 20 points. Tous les plis : capot, 252 points.']
+      ['En plus', 'Le dernier pli vaut 10 points. Roi et dame d\'atout dans la même main : belote, 20 points, si tu l\'annonces avant de poser. Tous les plis : capot, 252 points.'],
+      ['Bien jouer : l\'atout', 'Ton équipe a pris ? Pars atout, avec le plus fort : les autres ne pourront plus couper tes as. Pas le plus fort ? Pars petit. Quand ils n\'en ont plus, garde les tiens. En défense, ne joue jamais atout.'],
+      ['Bien jouer : les points', 'Le pli est à vous ? Donne des points. Tu as l\'as et le dix ? L\'as d\'abord : un point de plus. Ils sont maîtres ? Donne ta plus petite. Ne pars jamais d\'un dix si l\'as n\'est pas tombé.'],
+      ['Bien jouer : les appels', 'Tu n\'as plus la couleur, et ton partenaire gagne ? Jette un petit 7, 8 ou 9 dans la couleur où tu as l\'as : il saura où jouer. Jeter l\'as montre le dix.']
     ];
     function page(k) {
-      return panneau({ titre: pages[k][0], haut: '<p style="max-width:34em;font-size:max(18px,3.4vmin);line-height:1.45">' + pages[k][1] + '</p>', boutons: [{ nom: k < 3 ? 'Suite' : 'Compris !' }, { nom: 'Fermer' }].slice(0, k < 3 ? 2 : 1), colonnes: k < 3 ? 2 : 1 }).then(function (i) { return i === 0 && k < 3 ? page(k + 1) : null; });
+      return panneau({ titre: pages[k][0], haut: '<p style="max-width:34em;font-size:max(18px,3.4vmin);line-height:1.45">' + pages[k][1] + '</p>', boutons: [{ nom: k < pages.length - 1 ? 'Suite' : 'Compris !' }, { nom: 'Fermer' }].slice(0, k < pages.length - 1 ? 2 : 1), colonnes: k < pages.length - 1 ? 2 : 1 }).then(function (i) { return i === 0 && k < pages.length - 1 ? page(k + 1) : null; });
     }
     return page(0);
   }
@@ -1007,6 +1113,14 @@
     T.installer();
     T.brancher();
     T.boutonPause.addEventListener('click', basculerPause);
+    T.atout.addEventListener('click', function () {
+      if (pause || ecranNom !== 'table' || robot || document.querySelector('.voile')) return;
+      pause = true;
+      T.arret = true;
+      fichePoints().then(arreterPause);
+    });
+    T.boutonBelote.addEventListener('click', function () { T.surAnnonce(); });
+    T.boutonSignaler.addEventListener('click', function () { T.surSignaler(); });
     T.boutonConseil.addEventListener('click', function () { if (T.surConseil) T.surConseil(); });
     regler();
     info.remove();

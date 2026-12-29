@@ -1,5 +1,5 @@
 /**
- * 1_Regles - v1.0 - 29/12/2026
+ * 1_Regles - v1.1 - 29/12/2026
  * Règles de la belote classique, sans affichage : distribution, prise, cartes permises, points, annonces, codage d'une donne.
  * Carte : couleur * 8 + rang. Couleurs : 0 pique, 1 cœur, 2 carreau, 3 trèfle. Rangs : 7 8 9 10 V D R A.
  * Main : un entier, un bit par carte. Places : 0 le joueur, puis dans le sens du jeu ; 0 et 2 jouent ensemble.
@@ -7,8 +7,8 @@
  */
 (function (racine) {
   var B = racine.Belote = racine.Belote || {}, R = B.Regles = {};
-  B.VERSION = '1.0';
-  B.versions = { '1_Regles': '1.0' };
+  B.VERSION = '1.1';
+  B.versions = { '1_Regles': '1.1' };
   R.COULEURS = ['pique', 'cœur', 'carreau', 'trèfle'];
   R.RANGS = ['7', '8', '9', '10', 'V', 'D', 'R', 'A'];
   R.NOMS = ['sept', 'huit', 'neuf', 'dix', 'valet', 'dame', 'roi', 'as'];
@@ -122,13 +122,17 @@
     for (p = 0; p < 4; p++) if ((d.mains[p] & br) === br) d.belote = p;
     if (d.annonces) d.tirages = R.annoncer(d);
   };
+  /** tu : le joueur pose le roi ou la dame d'atout sans annoncer sa belote ; elle ne compte plus. */
   /** Joue une carte. Renvoie { belote: 0, 1 ou 2, pli: null ou { gagnant, points, cartes, entame } }. */
-  R.jouer = function (d, c) {
+  R.jouer = function (d, c, tu) {
     var p = d.main, r = { belote: 0, pli: null }, g, i, s = 0;
     if (!(R.permises(d.mains[p], d.pli, d.atout) >>> c & 1)) throw new Error('Carte interdite');
     d.mains[p] &= ~(1 << c);
     d.pli.push(c);
-    if (p === d.belote && c >> 3 === d.atout && ((c & 7) === 5 || (c & 7) === 6)) r.belote = ++d.dites;
+    if (p === d.belote && c >> 3 === d.atout && ((c & 7) === 5 || (c & 7) === 6)) {
+      if (tu) d.muette = true;
+      if (!d.muette) r.belote = ++d.dites;
+    }
     if (d.pli.length < 4) {
       d.main = (p + 1) % 4;
       return r;
@@ -148,7 +152,7 @@
   /** Points marqués par chaque camp. litige : points mis de côté pour la donne suivante. */
   R.compte = function (d) {
     var t = d.preneur & 1, bel = [0, 0], ann = [0, 0], p = d.pts.slice(), capot = d.faits[0] === 8 ? 0 : d.faits[1] === 8 ? 1 : -1, s, r;
-    if (d.belote >= 0) bel[d.belote & 1] = 20;
+    if (d.belote >= 0 && !d.muette) bel[d.belote & 1] = 20;
     d.tirages.forEach(function (a) { if (a.compte) ann[a.place & 1] += a.points; });
     if (capot >= 0) {
       p[capot] = 252;

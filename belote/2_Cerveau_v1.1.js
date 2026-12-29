@@ -1,5 +1,5 @@
 /**
- * 2_Cerveau - v1.0 - 29/12/2026
+ * 2_Cerveau - v1.1 - 29/12/2026
  * Comment l'ordinateur joue. Il ne reçoit qu'une « vue » : ses cartes et ce qui s'est passé devant tout le monde.
  * 1. Il imagine des répartitions possibles des cartes cachées, et garde surtout celles qui collent avec les prises et les cartes jouées.
  * 2. Il essaie chaque carte permise dans chacune, et calcule jusqu'au bout les derniers plis.
@@ -7,7 +7,7 @@
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau = {};
-  B.versions['2_Cerveau'] = '1.0';
+  B.versions['2_Cerveau'] = '1.1';
   var POINTS = R.POINTS, FORCE = R.FORCE, SUP = R.SUP, compter = R.compter;
   var NT = C.NT = 31, ND = C.ND = 14;
   // Poids appris sur des milliers de donnes jouées entre ordinateurs (outils/belote/apprendre.cjs)
@@ -264,7 +264,7 @@
 
   /** Ce que voit un joueur, et rien d'autre. */
   C.vue = function (d, place) {
-    return { place: place, main: d.mains[place], retourne: d.retourne, donneur: d.donneur, tour: d.tour, paroles: d.paroles, preneur: d.preneur, atout: d.atout, entame: d.entame, pli: d.pli.slice(), plis: d.plis, pts: d.pts.slice(), faits: d.faits.slice(), belote: d.dites || d.belote === place ? d.belote : -1, annonces: d.tirages.filter(function (a) { return a.compte; }).map(function (a) { return { place: a.place, points: a.points }; }) };
+    return { muette: !!d.muette && place === d.belote, place: place, main: d.mains[place], retourne: d.retourne, donneur: d.donneur, tour: d.tour, paroles: d.paroles, preneur: d.preneur, atout: d.atout, entame: d.entame, pli: d.pli.slice(), plis: d.plis, pts: d.pts.slice(), faits: d.faits.slice(), belote: d.dites || d.belote === place ? d.belote : -1, annonces: d.tirages.filter(function (a) { return a.compte; }).map(function (a) { return { place: a.place, points: a.points }; }) };
   };
 
   // Place des cartes cachées
@@ -450,6 +450,14 @@
     val = liste.map(function () { return 0; });
     pts = val.slice();
     relire(v);
+    // Première idée, celle d'un bon joueur : elle pèse d'autant plus que le calcul est court
+    var idee = null, part = 0;
+    if (o.idee) {
+      idee = C.idees(v, C.POIDS);
+      part = o.idee / (o.idee + o.mondes);
+    }
+    // Le manuel : ses règles, et ce que disent les appels
+    var avis = o.manuel && B.Manuel ? B.Manuel.juger(v, o.habitudes) : null, sur = fixe.slice();
     for (i = 0; i < 4; i++) {
       sVIDE[i] = VIDE[i];
       sMENE[i] = MENE[i];
@@ -457,13 +465,17 @@
     atoutsRD = 3 << 8 * v.atout + 5;
     for (w = 0; w < o.mondes; w++) {
       if (o.temps && w > 5 && (racine.performance ? racine.performance.now() : Date.now()) - depart > o.temps) break;
+      if (avis && avis.appels.length) {
+        for (p = 0; p < 4; p++) fixe[p] = sur[p];
+        avis.appels.forEach(function (x) { if (Math.random() < x.chance && !(interdit[x.place] >>> x.carte & 1) && !((fixe[0] | fixe[1] | fixe[2] | fixe[3]) >>> x.carte & 1) && compter(fixe[x.place]) < manque[x.place]) fixe[x.place] |= 1 << x.carte; });
+      }
       if (!imaginer(v.place)) break;
       poids = 1;
       if (o.prises) for (p = 0; p < 4; p++) if (p !== v.place && modeles[p].sait) poids *= vraisemblancePrise(v, p, M[p] | joueesPar[p], modeles[p]);
       if (o.jeu && plis0 + v.pli.length) poids *= vraisemblanceJeu(v, modeles, o.jeu);
       if (poids < 1e-9) poids = 1e-9;
       bel = -1;
-      for (p = 0; p < 4; p++) if (((M[p] | joueesPar[p]) & atoutsRD) === atoutsRD) bel = p & 1;
+      if (!v.muette) for (p = 0; p < 4; p++) if (((M[p] | joueesPar[p]) & atoutsRD) === atoutsRD) bel = p & 1;
       somme += poids;
       fait++;
       monde = monde + 1 & 0xffffff;
@@ -494,12 +506,35 @@
         val[k] += poids * (camp ? -x : x);
       }
     }
-    return { cartes: liste, valeurs: val.map(function (y) { return y / (somme || 1); }), points: pts.map(function (y) { return y / (somme || 1); }), mondes: fait };
+    return { regles: avis ? avis.regles : null, cartes: liste, valeurs: val.map(function (y, h) { return (1 - part) * y / (somme || 1) + (idee ? part * 14 * idee[h] : 0) + (avis ? avis.points[h] * o.manuel : 0); }), points: pts.map(function (y) { return y / (somme || 1); }), mondes: fait };
+  };
+
+  /** Note de chaque carte permise, dans l'ordre de R.cartes, pour une façon de jouer. */
+  C.idees = function (v, poids) {
+    var l = R.cartes(R.permises(v.main, v.pli, v.atout)), k, i, z = l.map(function () { return 0; }), m = 0;
+    relire(v);
+    for (i = 0; i < 4; i++) H[i] = 0;
+    H[v.place] = v.main;
+    tombees = jouees;
+    entame = v.entame;
+    plis = v.plis.length;
+    n = v.pli.length;
+    haut = -1;
+    for (i = 0; i < n; i++) {
+      T[i] = v.pli[i];
+      if (T[i] >> 3 === atout && FORCE[1][T[i] & 7] > haut) haut = FORCE[1][T[i] & 7];
+    }
+    if (n) maitre = R.maitre(v.pli, atout);
+    k = evaluer(v.place, poids);
+    if (k < 2) return z;
+    for (i = 0; i < k; i++) z[l.indexOf(carte[i])] = note[i];
+    m = Math.max.apply(null, z);
+    return z.map(function (y) { return y - m; });
   };
 
   /** Choix rapide, sans réfléchir : la façon de jouer d'un joueur correct. hasard : 0 toujours pareil. */
-  C.vite = function (v, poids, hasard) {
-    var k, i, g = 0, s = 0, plus = -1e9, x;
+  C.vite = function (v, poids, hasard, manuel) {
+    var k, i, g = 0, s = 0, plus = -1e9, x, avis = manuel && B.Manuel ? B.Manuel.juger(v) : null;
     relire(v);
     for (i = 0; i < 4; i++) H[i] = 0;
     H[v.place] = v.main;
@@ -515,6 +550,7 @@
     if (n) maitre = R.maitre(v.pli, atout);
     k = evaluer(v.place, poids);
     if (k === 1) return carte[0];
+    if (avis) for (i = 0; i < k; i++) note[i] += manuel * avis.points[avis.cartes.indexOf(carte[i])];
     for (i = 0; i < k; i++) if (note[i] > plus) {
       plus = note[i];
       g = i;
