@@ -631,7 +631,7 @@
     var explique = f.resultat === 'dedans' ? (t ? nom + ' a pris et n\'a pas fait la moitié.' : (d.preneur ? nom + ' a' : 'Tu as') + ' pris, il fallait plus de la moitié.') : f.resultat === 'litige' ? f.litige + ' points en jeu à la prochaine donne.' : d.preneur ? nom + ' avait pris à ' + R.COULEURS[d.atout] + '.' : 'Tu avais pris à ' + R.COULEURS[d.atout] + '.';
     for (;;) {
       ecranNom = 'compte';
-      i = await tenir(panneau({ titre: titreFin, haut: '<p>' + explique + '</p>' + lignes + jauges(), colonnes: 2, retour: false, boutons: [{ nom: P.fini ? 'Résultat' : 'Donne suivante' }, { nom: 'Revoir la donne', detail: ' ' }], pret: function (v, l) {
+      i = await tenir(panneau({ id: 'compte', titre: titreFin, haut: '<p>' + explique + '</p>' + lignes + jauges(), colonnes: 2, retour: false, boutons: [{ nom: P.fini ? 'Résultat' : 'Donne suivante' }, { nom: 'Revoir la donne', detail: ' ' }], pret: function (v, l) {
         setTimeout(function () { [].forEach.call(v.querySelectorAll('.jauge u'), function (u) { u.style.width = u.dataset.l + '%'; }); }, 60);
         var ecrit = function (r) {
           var e = l[1].querySelector('small');
@@ -653,7 +653,7 @@
     await tenir(montrerMedailles());
   }
   function jauges() {
-    return [0, 1].map(function (i) { return '<div style="display:flex;align-items:center;gap:.6em"><b style="width:3em;text-align:right">' + ['Nous', 'Eux'][i] + '</b><div class="jauge' + (i ? ' eux' : '') + '" style="width:min(56vw,64vmin)"><u data-l="' + Math.min(100, P.score[i] / CIBLE * 100) + '"></u></div><b style="width:3em;text-align:left">' + P.score[i] + '</b></div>'; }).join('') + '<p>Premier à ' + CIBLE + '</p>';
+    return [0, 1].map(function (i) { return '<div style="display:flex;align-items:center;gap:.6em"><b style="width:3em;text-align:right">' + ['Nous', 'Eux'][i] + '</b><div class="jauge' + (i ? ' eux' : '') + '" style="width:min(56vw,64vmin)"><u data-l="' + Math.min(100, P.score[i] / CIBLE * 100) + '"></u></div><b style="width:3em;text-align:left">' + P.score[i] + '</b></div>'; }).join('') + '<p class="fin">Premier à ' + CIBLE + '</p>';
   }
 
   /** La donne à cartes ouvertes, pli par pli : chacun voit que rien n'était arrangé, et où il aurait gagné des points. */

@@ -2,7 +2,7 @@
  * sw - v1.0 - 29/12/2026
  * Garde le jeu sur l'appareil pour y jouer sans réseau. À chaque nouvelle version du jeu, changer VERSION et la liste.
  */
-var VERSION = 'belote-v1.0';
+var VERSION = 'belote-v1.0b';
 var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'lilita-one.woff2', 'nunito-800.woff2', 'manette.js', '1_Regles_v1.0.js', '2_Cerveau_v1.0.js', '3_Joueurs_v1.0.js', '4_Ouvrier_v1.0.js', '5_Dessin_v1.0.js', '6_Son_v1.0.js', '7_Table_v1.0.js', '8_Jeu_v1.0.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
