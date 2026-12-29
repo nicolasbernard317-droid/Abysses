@@ -1,11 +1,11 @@
 /**
- * 12_Menus - v1.5 - 29/12/2026
+ * 12_Menus - v1.6 - 29/12/2026
  * Titre, mode, camp, difficulté, aide, options, médailles, pause et fin de partie.
  * « Qui joue ? », les parties et les noms viennent du socle commun (manette.js).
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles;
-  DR.versions['12_Menus'] = '1.5';
+  DR.versions['12_Menus'] = '1.6';
   DR.NIVEAUX = [
     { nom: 'Écuyer', texte: 'L\'ennemi est lent, tes troupes t\'aident beaucoup' },
     { nom: 'Chevalier', texte: 'L\'ennemi vise bien et protège sa capitale' },
@@ -67,8 +67,8 @@
   DR.scenes.titre = function () {
     return ecran({
       clair: true,
-      options: [{ t: 'Jouer', f: function () { DR.Jeu.quiJoue(); } }, { t: 'Comment jouer', f: function () { aller('aide'); } }, { t: 'Options', f: function () { aller('options', { retour: 'titre' }); } }, { t: 'Quitter', f: function () { DR.Jeu.quitter(); } }],
-      zone: { x: 480, y: 372, l: 320, h: 62, ecart: 14 },
+      options: [{ t: 'Jouer', f: function () { DR.Jeu.quiJoue(); } }, { t: 'Entraînement', f: function () { DR.Entrainement.ouvrir(); } }, { t: 'Comment jouer', f: function () { aller('aide'); } }, { t: 'Options', f: function () { aller('options', { retour: 'titre' }); } }, { t: 'Quitter', f: function () { DR.Jeu.quitter(); } }],
+      zone: { x: 480, y: 350, l: 320, h: 56, ecart: 12 },
       avant: function (x, s) {
         O.grandTitre(x, 'Les Deux Rives', 640, 150 + Math.sin(s.t * 1.4) * 4, 118);
         O.texte(x, 'Vikings contre Anglais', 640, 246, { taille: 42, titre: true, contour: '#00205b' });
@@ -295,6 +295,7 @@
 
   /** Pause, posée par-dessus la partie. */
   DR.creerPause = function (fermer) {
+    if (DR.Jeu.partie.entrainement) return DR.Entrainement.pause(fermer);
     var e = DR.Jeu.partie, l = [
       { t: 'Reprendre', f: fermer },
       { t: function () { return 'Batailles : ' + (e.batailles ? 'je joue' : 'automatiques'); }, g: function () { e.batailles = !e.batailles; } },

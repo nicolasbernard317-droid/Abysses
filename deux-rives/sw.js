@@ -1,9 +1,9 @@
 /**
- * sw - v1.5 - 29/12/2026
+ * sw - v1.6 - 29/12/2026
  * Garde le jeu sur l'appareil pour y jouer sans réseau. À chaque nouvelle version du jeu, changer VERSION et la liste.
  */
-var VERSION = 'deux-rives-v1.5';
-var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'lilita-one.woff2', 'nunito-800.woff2', 'manette.js', '1_Regles_v1.5.js', '2_Bataille_v1.5.js', '3_MiniJeux_v1.5.js', '4_Commandes_v1.5.js', '5_Son_v1.5.js', '6_Dessin_v1.5.js', '7_Decors_v1.5.js', '8_Naval_v1.5.js', '9_Outils_v1.5.js', '10_Combats_v1.5.js', '11_Carte_v1.5.js', '12_Menus_v1.5.js', '13_Jeu_v1.5.js', '14_Histoire_v1.5.js'];
+var VERSION = 'deux-rives-v1.6';
+var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'lilita-one.woff2', 'nunito-800.woff2', 'manette.js', '1_Regles_v1.6.js', '2_Bataille_v1.6.js', '3_MiniJeux_v1.6.js', '4_Commandes_v1.6.js', '5_Son_v1.6.js', '6_Dessin_v1.6.js', '7_Decors_v1.6.js', '8_Naval_v1.6.js', '9_Outils_v1.6.js', '10_Combats_v1.6.js', '11_Carte_v1.6.js', '12_Menus_v1.6.js', '13_Jeu_v1.6.js', '14_Histoire_v1.6.js', '15_Entrainement_v1.6.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
     return c.addAll(FICHIERS.map(function (f) { return new Request(f, { cache: 'reload' }); }));

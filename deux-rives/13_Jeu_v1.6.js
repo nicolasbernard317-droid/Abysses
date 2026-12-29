@@ -1,11 +1,11 @@
 /**
- * 13_Jeu - v1.5 - 29/12/2026
+ * 13_Jeu - v1.6 - 29/12/2026
  * Boucle du jeu, sauvegardes, joueurs, médailles, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, avant, medailles, coupables }, … } }
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, S = DR.Son, R = DR.Regles, C = DR.Commandes, M = window.MesJeux;
-  DR.versions['13_Jeu'] = '1.5';
+  DR.versions['13_Jeu'] = '1.6';
   var CLE = 'deux-rives:sauvegardes', REGLAGES = 'deux-rives:reglages', toile = document.getElementById('jeu'), x = toile.getContext('2d', { alpha: false });
   // Téléviseur : image plus légère d'emblée
   var TELE = !!window.TVBro || /\bTV\b|SmartTV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
@@ -36,8 +36,8 @@
       return { id: c, nom: p.partie, detail: (q.joueurs === 2 ? 'À deux' : DR.CAMPS[q.humain].nom + ', ' + DR.NIVEAUX[q.niveau].nom) + ', tour ' + Math.min(q.tour, R.TOURS_MAX), modifie: p.modifie };
     }).sort(function (a, b) { return b.modifie.localeCompare(a.modifie); });
   };
-  /** « Qui joue ? », puis « On reprend ? » : écrans du socle commun. */
-  J.quiJoue = function () {
+  /** « Qui joue ? », puis « On reprend ? » : écrans du socle commun. suite : à la place de « On reprend ? », pour l'entraînement. */
+  J.quiJoue = function (suite) {
     var dernier = M.dernierJoueur(), l = M.JOUEURS.slice();
     J.sauvegardes = lire();
     if (dernier.invite) l.push({ id: M.idJoueur(dernier.invite), nom: dernier.invite });
@@ -47,16 +47,20 @@
       return { nom: j.nom, detail: n ? n + (n > 1 ? ' parties' : ' partie') : 'Nouveau' };
     }).concat({ nom: 'Invité', detail: 'Écris ton prénom' }), colonnes: 2, choisi: 0 }).then(function (i) {
       if (i < 0) J.aller('titre');
-      else if (l[i]) entrer(l[i].id, l[i].nom);
+      else if (l[i]) entrer(l[i].id, l[i].nom, suite);
       else M.nommer({}).then(function (nom) {
-        if (nom === null) J.quiJoue();
-        else entrer(M.idJoueur(nom), nom);
+        if (nom === null) J.quiJoue(suite);
+        else entrer(M.idJoueur(nom), nom, suite);
       });
     });
   };
-  function entrer(id, nom) {
+  function entrer(id, nom, suite) {
     M.retenirJoueur(id, nom);
     J.joueur = { id: id, nom: nom };
+    if (suite) {
+      suite();
+      return;
+    }
     M.choisirPartie({ joueur: id, prenom: nom, parties: J.partiesDe(id) }).then(function (r) {
       if (!r) J.quiJoue();
       else if (!r.nouvelle) J.reprendre(r.id);

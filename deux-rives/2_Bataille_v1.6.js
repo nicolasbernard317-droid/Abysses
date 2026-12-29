@@ -1,11 +1,11 @@
 /**
- * 2_Bataille - v1.5 - 29/12/2026
+ * 2_Bataille - v1.6 - 29/12/2026
  * Bataille en direct : escouades, tirs, charges, rochers et cerveau de l'ordinateur. Aucun affichage ici.
  * Personne n'est blessé : un soldat découragé rentre chez lui.
  */
 (function (monde) {
   var DR = monde.DR;
-  DR.versions['2_Bataille'] = '1.5';
+  DR.versions['2_Bataille'] = '1.6';
   var COMPO = { 1: [5, 2, 1], 2: [8, 4, 1], 3: [11, 6, 2] }, COURAGE = { tireur: 2, cavalier: 3, cata: 4 }, TYPES = ['tireur', 'cavalier', 'cata'];
   var HAUT = 215, BAS = 665, GAUCHE = 45, DROITE = 1235, DUREE = 80;
   var PORTEE_TIR = 440, VIE_CHEF = 5;
@@ -48,7 +48,7 @@
 
   /**
    * Prépare une bataille. Le camp 0 est toujours à gauche.
-   * @param {Object} o forces [gauche, droite], attaquant (0 ou 1), terrain, graine, aide [oui, non], chefs [[noms], [noms]]
+   * @param {Object} o forces [gauche, droite], troupes [[tireurs, cavaliers, catapultes], …] à la place des forces, attaquant (0 ou 1), terrain, graine, aide [oui, non], chefs [[noms], [noms]]
    */
   B.creer = function (o) {
     var b = { temps: DUREE, forces: o.forces, attaquant: o.attaquant, terrain: o.terrain, graine: o.graine, camps: [], tirs: [], rochers: [], obstacles: [], effets: [], fini: null, hasard: tirage(o.graine), aide: o.aide || [0, 0], t: 0 };
@@ -58,7 +58,7 @@
     if (o.terrain === 'moulin') b.obstacles.push({ type: 'moulin', x: 640, y: 420, r: 58 });
     [0, 1].forEach(function (c) {
       var sens = c ? -1 : 1, bord = c ? 1280 : 0, chefs = o.chefs && o.chefs[c] || [], camp = { escouades: [], actif: 0, sens: sens, depart: 0, attente: 0, dons: B.dons(chefs), chefs: chefs };
-      COMPO[o.forces[c]].forEach(function (n, k) {
+      (o.troupes ? o.troupes[c] : COMPO[o.forces[c]]).forEach(function (n, k) {
         var type = TYPES[k], esc = { type: type, camp: c, x: bord + sens * [225, 130, 75][k], y: 440, unites: [], recharge: k * 0.4, charge: 0, dir: sens, cible: { x: bord + sens * 595, y: 440 }, cap: { x: sens, y: 0 }, cote: sens, mene: false, tenu: 0, ordre: 0 };
         // Les chefs prennent la place de cavaliers, au milieu de la pointe
         var meneurs = type === 'cavalier' ? chefs : [], debut = Math.floor((n - meneurs.length) / 2);
@@ -82,6 +82,7 @@
         }
         camp.escouades.push(esc);
       });
+      if (!camp.escouades[0].unites.length) suivante(camp);
       b.camps.push(camp);
     });
     return b;

@@ -1,10 +1,10 @@
 /**
- * 10_Combats - v1.5 - 29/12/2026
+ * 10_Combats - v1.6 - 29/12/2026
  * Écrans d'action : bataille à terre, bataille navale, assaut du donjon et poursuite en mer.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, B = DR.Bataille, N = DR.Naval, T = DR.Donjon, V = DR.Poursuite, borner = DR.borner, M = window.MesJeux, R = DR.Regles, PAS = 1 / 60;
-  DR.versions['10_Combats'] = '1.5';
+  DR.versions['10_Combats'] = '1.6';
   var NOMS = [{ tireur: 'Haches', cavalier: 'Cavaliers', cata: 'Catapulte' }, { tireur: 'Archers', cavalier: 'Chevaliers', cata: 'Catapulte' }];
 
   /**
@@ -16,7 +16,7 @@
     var s = { j: k.creer(), p: [], phase: 'annonce', t: 0, total: 0, reste: 0, secousse: 0, gel: 0, calme: 0, parti: false, k: k };
     var e = DR.Jeu.partie, humain = [0, 1].filter(function (c) { return DR.Jeu.joueurDe(c) >= 0; });
     s.entrer = function () {
-      if (humain.length) M.commencer(k.nom + (e.joueurs === 2 ? ' à deux' : ' ' + DR.NIVEAUX[e.niveau].nom));
+      if (humain.length) M.commencer((e.entrainement ? 'Entraînement ' + k.nom.toLowerCase() : k.nom) + (e.joueurs === 2 ? ' à deux' : ' ' + DR.NIVEAUX[e.niveau].nom));
       S.jouer(k.theme, k.camp);
       if (k.preparer) k.preparer(s);
     };
@@ -366,12 +366,12 @@
   /** o : region, attaquant, forces, chefs, fini(gagnant, reste) */
   DR.scenes = DR.scenes || {};
   DR.scenes.bataille = function (o) {
-    var graine = Math.floor(Math.random() * 1e6), e = DR.Jeu.partie, lieu = DR.REGIONS[o.region], terrain = lieu.t === 'capitale' ? 'village' : lieu.t === 'port' ? (graine % 2 ? 'village' : 'marais') : lieu.t === 'ile' ? 'moulin' : B.TERRAINS[graine % 5];
+    var graine = Math.floor(Math.random() * 1e6), e = DR.Jeu.partie, lieu = o.entrainement ? { nom: 'Entraînement', t: 'pre' } : DR.REGIONS[o.region], terrain = lieu.t === 'capitale' ? 'village' : lieu.t === 'port' ? (graine % 2 ? 'village' : 'marais') : lieu.t === 'ile' ? 'moulin' : B.TERRAINS[graine % 5];
     return action({
-      nom: 'Bataille', lieu: lieu.nom, perte: function (e) { return e.type === 'fuite' && DR.Jeu.joueurDe(e.camp) >= 0 ? 'troupe perdue' : ''; },
+      nom: 'Bataille', lieu: o.details || lieu.nom, perte: function (e) { return e.type === 'fuite' && DR.Jeu.joueurDe(e.camp) >= 0 ? 'troupe perdue' : ''; },
       chefs: presenter(o.chefs), theme: o.debarquement ? 'debarquement' : 'bataille', camp: o.attaquant, titre: o.debarquement ? 'Débarquement !' : 'Bataille !', sous: lieu.nom + ' : ' + DR.CAMPS[o.attaquant].nom + ' à l\'attaque',
       aides: [['a', 'Attaquer'], ['b', 'Changer de troupe']],
-      creer: function () { return B.creer({ forces: o.forces, chefs: o.chefs, attaquant: o.attaquant, terrain: terrain, graine: graine, aide: DR.Jeu.aides(e) }); },
+      creer: function () { return B.creer({ forces: o.forces, troupes: o.troupes, chefs: o.chefs, attaquant: o.attaquant, terrain: terrain, graine: graine, aide: DR.Jeu.aides(e) }); },
       preparer: function (s) {
         s.fond = F.champ(terrain, graine);
         s.j.obstacles.forEach(function (m) { if (m.type === 'mare') F.mare(s.fond.x, m); });
@@ -491,8 +491,8 @@
   DR.scenes.naval = function (o) {
     var graine = Math.floor(Math.random() * 1e6), e = DR.Jeu.partie;
     return action({
-      nom: 'Combat en mer', lieu: DR.REGIONS[o.region].nom, perte: function (e) { return e.type === 'coule' && DR.Jeu.joueurDe(e.camp) >= 0 ? 'navire coulé' : ''; },
-      chefs: presenter(o.chefs), theme: 'mer', camp: o.attaquant, titre: 'Bataille navale !', sous: 'Coule la flotte ennemie pour débarquer',
+      nom: 'Combat en mer', lieu: o.details || DR.REGIONS[o.region].nom, perte: function (e) { return e.type === 'coule' && DR.Jeu.joueurDe(e.camp) >= 0 ? 'navire coulé' : ''; },
+      chefs: presenter(o.chefs), theme: 'mer', camp: o.attaquant, titre: 'Bataille navale !', sous: 'Coule la flotte ennemie' + (o.entrainement ? '' : ' pour débarquer'),
       aides: [['a', 'Tirer'], ['b', 'Coup d\'éperon']],
       creer: function () { return N.creer({ forces: o.forces, chefs: o.chefs, attaquant: o.attaquant, graine: graine, aide: DR.Jeu.aides(e) }); },
       pas: function (j, cmd, premier) {
@@ -501,7 +501,7 @@
       effet: effetNaval, dessiner: dessinerNaval,
       bilan: function (j) {
         var g = j.fini.gagnant, a = g === o.attaquant;
-        return { bien: bonCote(g), camp: g, titre: bonCote(g) ? 'La mer est à nous !' : 'Flotte repoussée !', sous: a ? 'Les ' + DR.CAMPS[g].nom + ' débarquent' : 'Personne ne passe', prise: a ? '' : DR.sortDesChefs(o.chefs && o.chefs[o.attaquant], o.attaquant) };
+        return { bien: bonCote(g), camp: g, titre: bonCote(g) ? 'La mer est à nous !' : 'Flotte repoussée !', sous: o.entrainement ? 'Les ' + DR.CAMPS[g].nom + ' gagnent' : a ? 'Les ' + DR.CAMPS[g].nom + ' débarquent' : 'Personne ne passe', prise: a ? '' : DR.sortDesChefs(o.chefs && o.chefs[o.attaquant], o.attaquant) };
       }
     }, function (j) { o.fini(j.fini.gagnant, j.fini.reste); });
   };
@@ -661,12 +661,12 @@
     D.bouclier(x, 1037, 604 - 420 * part, 20, j.attaquant);
     O.texte(x, 'Monte hisser ton drapeau !', 160, 60, { taille: 25, max: 290, contour: '#20202c' });
   }
-  /** o : region, attaquant, fini(gagne) */
+  /** o : region, attaquant, fini(gagne). À l'entraînement, sans région : capitale (la grande tour) */
   DR.scenes.donjon = function (o) {
-    var c = o.attaquant, capitale = DR.REGIONS[o.region].t === 'capitale', humain = DR.Jeu.joueurDe(c) >= 0, garde = DR.Jeu.joueurDe(1 - c) >= 0, e = DR.Jeu.partie;
+    var c = o.attaquant, tour = o.entrainement ? 'La tour' : DR.REGIONS[o.region].nom, capitale = o.entrainement ? o.capitale : DR.REGIONS[o.region].t === 'capitale', humain = DR.Jeu.joueurDe(c) >= 0, garde = DR.Jeu.joueurDe(1 - c) >= 0, e = DR.Jeu.partie;
     var temps = (humain && garde ? 50 : humain ? [85, 62, 46][e.niveau] : 30) + (capitale ? 14 : 0) + (humain && DR.Jeu.enSerie(e) ? 15 : 0) + 8 * Math.min(3, (e.breches || {})[o.region] || 0);
     return action({
-      nom: 'Donjon', lieu: DR.REGIONS[o.region].nom, perte: function (e, j) { return e.type === 'choc' && humain ? 'rocher reçu à ' + 25 * Math.floor(4 * j.heros.y / j.sommet) + ' %' : ''; },
+      nom: 'Donjon', lieu: o.details || tour, perte: function (e, j) { return e.type === 'choc' && humain ? 'rocher reçu à ' + 25 * Math.floor(4 * j.heros.y / j.sommet) + ' %' : ''; },
       theme: capitale ? 'capitale' : 'donjon', camp: c, titre: capitale ? 'Assaut de la capitale !' : 'Assaut du donjon !', sous: humain ? 'Grimpe tout en haut et hisse ton drapeau' : 'Empêche l\'ennemi de grimper !',
       aides: humain ? [['a', 'Sauter, deux fois pour aller plus haut']] : [['a', 'Lâcher un rocher']],
       creer: function () { return T.creer({ attaquant: c, graine: Math.floor(Math.random() * 1e6), temps: temps, capitale: capitale }); },
@@ -676,7 +676,7 @@
       effet: effetDonjon, dessiner: dessinerDonjon, fete: function (j) { return j.fini.gagne; },
       bilan: function (j) {
         var g = j.fini.gagne ? c : 1 - c;
-        return { bien: bonCote(g), camp: g, titre: j.fini.gagne ? 'Le donjon est pris !' : 'Le donjon tient bon !', sous: DR.REGIONS[o.region].nom + (j.fini.gagne ? ' change de drapeau' : ' résiste encore') };
+        return { bien: bonCote(g), camp: g, titre: j.fini.gagne ? 'Le donjon est pris !' : 'Le donjon tient bon !', sous: tour + (j.fini.gagne ? ' change de drapeau' : ' résiste encore') };
       }
     }, function (j) { o.fini(j.fini.gagne); });
   };
