@@ -1,12 +1,14 @@
 /**
- * 13_Jeu - v1.4 - 29/12/2026
+ * 13_Jeu - v1.5 - 29/12/2026
  * Boucle du jeu, sauvegardes, joueurs, médailles, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, avant, medailles, coupables }, … } }
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, S = DR.Son, R = DR.Regles, C = DR.Commandes, M = window.MesJeux;
-  DR.versions['13_Jeu'] = '1.4';
+  DR.versions['13_Jeu'] = '1.5';
   var CLE = 'deux-rives:sauvegardes', REGLAGES = 'deux-rives:reglages', toile = document.getElementById('jeu'), x = toile.getContext('2d', { alpha: false });
+  // Téléviseur : image plus légère d'emblée
+  var TELE = !!window.TVBro || /\bTV\b|SmartTV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
   var scene = null, suivante = null, fondu = 0, pause = null, dernier = 0, qualite = 1, mesure = { n: 0, t: 0 }, garde = null, robot = null;
   var J = DR.Jeu = { partie: null, joueur: null, emplacement: null, horloge: 0, reglages: ouvrirCle(REGLAGES) || {}, sauvegardes: null };
   J.sauvegardes = lire();
@@ -262,12 +264,13 @@
     fondu = 1;
   }
   function tailler() {
-    var r = Math.min(window.innerWidth / 1280, window.innerHeight / 720), k = Math.min(1.5, Math.max(0.75, r * (window.devicePixelRatio || 1))) * qualite;
+    var r = Math.min(window.innerWidth / 1280, window.innerHeight / 720), k = Math.min(TELE ? 1 : 1.5, Math.max(0.75, r * (window.devicePixelRatio || 1))) * qualite;
     toile.style.width = Math.floor(1280 * r) + 'px';
     toile.style.height = Math.floor(720 * r) + 'px';
     toile.width = Math.round(1280 * k);
     toile.height = Math.round(720 * k);
-    x.imageSmoothingQuality = 'medium';
+    // Le réglage moyen refait des copies réduites de chaque image à chaque instant : il coûte plus cher que ce que la finesse réduite fait gagner
+    x.imageSmoothingQuality = TELE || qualite < 1 ? 'low' : 'medium';
   }
   window.addEventListener('resize', tailler);
   /** Au doigt, le premier appui passe en plein écran ; le socle l'empêche sur un téléviseur. */
@@ -296,7 +299,7 @@
       J.sauver();
       return;
     }
-    if (!J.partie || ['carte', 'bataille', 'naval', 'donjon', 'poursuite'].indexOf(J.ecran) < 0) return;
+    if (!J.partie || ['carte', 'bataille', 'naval', 'donjon', 'poursuite', 'defi'].indexOf(J.ecran) < 0) return;
     S.effet('non');
     pause = DR.creerPause(basculerPause);
   }
@@ -308,6 +311,7 @@
     surveiller(ecart);
     var cmd = C.lire(dt);
     cmd.dt = dt;
+    cmd.ecart = Math.min(0.5, ecart);
     if (garde) {
       cmd.joueurs.forEach(function (o, i) { ['a', 'b'].forEach(function (k) { o[k] = o[k] || garde[i][k]; }); });
       garde = null;
@@ -326,8 +330,8 @@
     var k = toile.width / 1280;
     x.setTransform(k, 0, 0, k, 0, 0);
     scene.dessiner(x);
-    if (!pause && scene.action && scene.action() && C.tactile() && !robot) DR.dessinerDoigt(x);
-    if (!pause && C.tactile() && J.partie && !robot && ['carte', 'bataille', 'naval', 'donjon', 'poursuite'].indexOf(J.ecran) >= 0) {
+    if (!pause && scene.action && scene.action() && C.tactile() && !robot) DR.dessinerDoigt(x, J.ecran === 'defi');
+    if (!pause && C.tactile() && J.partie && !robot && ['carte', 'bataille', 'naval', 'donjon', 'poursuite', 'defi'].indexOf(J.ecran) >= 0) {
       var px = J.ecran === 'carte' ? 750 : 607, py = J.ecran === 'carte' ? 10 : 78;
       O.panneau(x, px, py, 66, 56, { r: 14 });
       D.membre(x, [px + 23, py + 16, px + 23, py + 40], '#fff', 5);

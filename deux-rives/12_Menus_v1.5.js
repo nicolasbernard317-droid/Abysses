@@ -1,11 +1,11 @@
 /**
- * 12_Menus - v1.4 - 29/12/2026
+ * 12_Menus - v1.5 - 29/12/2026
  * Titre, mode, camp, difficulté, aide, options, médailles, pause et fin de partie.
  * « Qui joue ? », les parties et les noms viennent du socle commun (manette.js).
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles;
-  DR.versions['12_Menus'] = '1.4';
+  DR.versions['12_Menus'] = '1.5';
   DR.NIVEAUX = [
     { nom: 'Écuyer', texte: 'L\'ennemi est lent, tes troupes t\'aident beaucoup' },
     { nom: 'Chevalier', texte: 'L\'ennemi vise bien et protège sa capitale' },
@@ -216,6 +216,7 @@
       ['La bataille', [['A : ta troupe attaque. B : tu en changes.'], ['Haches et arcs : tirent loin, frappent de près.'], ['Cavaliers : dirige-les, A charge tout droit.'], ['Catapulte : place la cible, A lance le rocher.']]],
       ['En mer et sur les tours', [['Le fleuve se traverse seulement en bateau.'], ['A tire, B donne un coup d\'éperon.'], ['Gagne en mer, puis débarque et bats la garnison.'], ['Donjon : saute deux fois, évite les rochers.']]],
       ['Les écus', [['Un port ou ta capitale : 4 écus par tour.'], ['Les autres régions : 1 écu. Jour de foire : 6.'], ['16 écus : une armée, ou un renfort où tu veux.'], ['Navire marchand : jusqu\'à 10 écus volés.']]],
+      ['Le défi de tir', [['Tu perds, et il te manque des écus ? Défie !'], ['Trois tirs chacun, le plus gros total gagne.'], ['Le viseur bouge tout seul : corrige, puis tire.'], ['Le gagnant prend jusqu\'à 8 écus à l\'autre.']]],
       ['Les chefs', [['Olga et Prudence : troupes plus rapides.'], ['Bjorn et Latasse : troupes plus solides.'], ['Armée battue : son chef est capturé.'], ['Il revient après 3 tours, ou contre 8 écus.']]]
     ], n = 0, s = { t: 0 };
     s.entrer = function () {};
@@ -243,7 +244,8 @@
         if (n === 1) [function () { O.panneau(x, a - 34, y - 34, 68, 68, { r: 34, fond: '#0077c8' }); O.texte(x, 'A', a, y + 2, { taille: 44, titre: true }); }, function () { D.poser(x, D.soldat('tireur', 1, 'vise', 0), a, y + 38, 1, 0.95); }, function () { D.poser(x, D.soldat('cavalier', 0, 'charge', 1), a, y + 40, 1, 0.85); }, function () { D.poser(x, D.soldat('cata', 1, 'pose', 0), a, y + 38, 1, 0.9); }][i]();
         if (n === 2) [function () { D.poser(x, D.navire(0, 0), a, y + 36, 1, 0.42); }, function () { D.poser(x, D.navire(1, 0), a, y + 36, 1, 0.42); }, function () { D.poser(x, D.soldat('tireur', 0, 'coup', 0), a, y + 38, 1, 0.95); }, function () { D.poser(x, D.grimpeur(1, 'saut', 0), a, y + 40, 1, 0.95); }][i]();
         if (n === 3) [function () { D.poser(x, D.objet('port'), a, y + 26, 1, 1.4); }, function () { D.poser(x, D.objet('hameau'), a, y + 26, 1, 1.4); }, function () { O.ecu(x, a, y, 30); }, function () { D.poser(x, D.navire(1, 1), a, y + 36, 1, 0.42); }][i]();
-        if (n === 4) DR.Histoire.dessinerPersonnage(x, ['olga', 'bjorn', 'latasse', 'prudence'][i], a, y + 46, 1, 0.31);
+        if (n === 4) [function () { D.bouclier(x, a, y, 32, 0); }, function () { [[36, '#f6f1e2'], [27, '#3f8fd8'], [18, '#e0483c'], [8, '#ffd15c']].forEach(function (q) { D.rond(x, a, y, q[0], q[0], q[1], 2); }); }, function () { D.poser(x, D.soldat('tireur', 1, 'vise', 0), a, y + 38, 1, 0.95); }, function () { D.poser(x, D.coffre(), a, y + 16, 1, 1.3); }][i]();
+        if (n === 5) DR.Histoire.dessinerPersonnage(x, ['olga', 'bjorn', 'latasse', 'prudence'][i], a, y + 46, 1, 0.31);
         O.texte(x, l[0], 280, y, { taille: 35, aligne: 'left', max: 870 });
       });
       O.aides(x, [['a', n < pages.length - 1 ? 'Suite' : 'Compris !'], ['b', 'Revenir']], 640, 654);

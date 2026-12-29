@@ -1,10 +1,10 @@
 /**
- * 6_Dessin - v1.4 - 29/12/2026
+ * 6_Dessin - v1.5 - 29/12/2026
  * Personnages, machines, bateaux et objets, dessinés par le jeu puis gardés en images prêtes à poser.
  */
 (function () {
   var DR = window.DR, TRAIT = '#20202c';
-  DR.versions['6_Dessin'] = '1.4';
+  DR.versions['6_Dessin'] = '1.5';
   var D = DR.Dessin = { echelle: 1.5 }, cache = {};
   D.oublier = function () { cache = {}; };
 
@@ -476,10 +476,14 @@
     return l;
   };
   D.ombre = function (x, px, py, rx, ry) {
-    x.fillStyle = 'rgba(10,20,30,.28)';
-    x.beginPath();
-    x.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
-    x.fill();
+    // Une image étirée : bien moins coûteuse à dessiner qu'un contour, et il y en a partout
+    var im = image('ombre', 64, 24, 0, 0, function (d) {
+      d.fillStyle = 'rgba(10,20,30,.28)';
+      d.beginPath();
+      d.ellipse(32, 12, 32, 12, 0, 0, Math.PI * 2);
+      d.fill();
+    });
+    x.drawImage(im.c, px - rx, py - ry, 2 * rx, 2 * ry);
   };
   D.hacheVolante = function () { return image('hache', 50, 50, 25, 25, function (x) { hache(x, -3, 6, 0, 0.95); }); };
   D.flecheVolante = function () { return image('fleche', 50, 20, 30, 10, function (x) { D.fleche(x, 0, 0, 0); }); };

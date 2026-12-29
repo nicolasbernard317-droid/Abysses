@@ -1,11 +1,11 @@
 /**
- * 2_Table - v3.15 - 28/12/2026
+ * 2_Table - v3.16 - 29/12/2026
  * Plateau « Abysses » et réglages.
  */
 (function (racine) {
   var F = racine.Flipper = racine.Flipper || {};
   F.versions = F.versions || {};
-  F.versions.table = '3.15';
+  F.versions.table = '3.16';
   F.BORNES = {
     gravite: [600, 2000, 10, 'Pente de la table', 'Plus haut : la bille redescend plus vite'],
     puissance: [16, 44, 0.5, 'Force des batteurs', 'Plus haut : tirs plus rapides'],

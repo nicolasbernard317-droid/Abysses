@@ -1,11 +1,11 @@
 /**
- * 2_Bataille - v1.4 - 29/12/2026
+ * 2_Bataille - v1.5 - 29/12/2026
  * Bataille en direct : escouades, tirs, charges, rochers et cerveau de l'ordinateur. Aucun affichage ici.
  * Personne n'est blessé : un soldat découragé rentre chez lui.
  */
 (function (monde) {
   var DR = monde.DR;
-  DR.versions['2_Bataille'] = '1.4';
+  DR.versions['2_Bataille'] = '1.5';
   var COMPO = { 1: [5, 2, 1], 2: [8, 4, 1], 3: [11, 6, 2] }, COURAGE = { tireur: 2, cavalier: 3, cata: 4 }, TYPES = ['tireur', 'cavalier', 'cata'];
   var HAUT = 215, BAS = 665, GAUCHE = 45, DROITE = 1235, DUREE = 80;
   var PORTEE_TIR = 440, VIE_CHEF = 5;
@@ -92,6 +92,11 @@
     return l;
   };
   B.courage = function (b, c) { return B.vivants(b, c).reduce(function (s, u) { return s + u.vie; }, 0) / b.camps[c].depart; };
+  /** Longueur des barres du haut : le courage de chaque camp, à la même échelle, celle du plus gros au départ. */
+  B.barres = function (b) {
+    var m = Math.max(b.camps[0].depart, b.camps[1].depart);
+    return [0, 1].map(function (c) { return B.courage(b, c) * b.camps[c].depart / m; });
+  };
   function debout(esc) { return esc.unites.filter(function (u) { return u.etat === 'ok'; }); }
   B.debout = debout;
 

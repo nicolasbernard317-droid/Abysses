@@ -1,14 +1,14 @@
 /**
- * 1_Regles - v1.4 - 29/12/2026
+ * 1_Regles - v1.5 - 29/12/2026
  * Règles de la conquête : régions, tours, écus, surprises et adversaire. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR = monde.DR || {};
-  DR.VERSION = '1.4';
-  DR.versions = { '1_Regles': '1.4' };
+  DR.VERSION = '1.5';
+  DR.versions = { '1_Regles': '1.5' };
 
   // Écus entiers : une région ordinaire rapporte 1, un port ou sa capitale 4. Avant la v1.4, tout valait la moitié.
-  var PRIX_ARMEE = 16, FOIRE = 6, BUTIN = 10, FORCE_MAX = 3, TOURS_MAX = 25, ILE = 14;
+  var PRIX_ARMEE = 16, FOIRE = 6, BUTIN = 10, MISE = 8, FORCE_MAX = 3, TOURS_MAX = 25, ILE = 14;
   DR.CAMPS = [{ nom: 'Vikings', clair: '#7fe6e0', vif: '#159a9c', fonce: '#0a4a50' }, { nom: 'Anglais', clair: '#ffb0a0', vif: '#c8283c', fonce: '#6a1020' }];
 
   // t : capitale, port, île ou pré
@@ -210,6 +210,26 @@
     e.raidTour[e.camp] = e.tour;
     e.coffre[1 - e.camp] -= pris;
     e.coffre[e.camp] += pris;
+    return pris;
+  };
+
+  /**
+   * Défi de tir : le camp qui tient le moins de régions et n'a pas de quoi payer une armée peut défier l'autre, une fois tous les trois tours.
+   * Chacun mise jusqu'à 8 écus, ou tout ce qu'il a s'il est plus pauvre. Le gagnant prend la mise de l'autre.
+   */
+  R.MISE = MISE;
+  R.mises = function (e) { return e.coffre.map(function (c) { return Math.min(MISE, Math.floor(c)); }); };
+  R.defiPossible = function (e) {
+    var c = e.camp;
+    return e.fini === null && e.tour > 1 && R.regions(e, c) < R.regions(e, 1 - c) && e.coffre[c] < PRIX_ARMEE && R.mises(e)[1 - c] > 0 && e.tour >= ((e.defiTour || [])[c] || -9) + 3;
+  };
+  /** Rend les écus gagnés par le vainqueur. */
+  R.apresDefi = function (e, gagnant) {
+    var pris = R.mises(e)[1 - gagnant];
+    e.defiTour = e.defiTour || [-9, -9];
+    e.defiTour[e.camp] = e.tour;
+    e.coffre[1 - gagnant] -= pris;
+    e.coffre[gagnant] += pris;
     return pris;
   };
 

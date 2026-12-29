@@ -1,10 +1,10 @@
 /**
- * 10_Dessin3D - v3.15 - 28/12/2026
+ * 10_Dessin3D - v3.16 - 29/12/2026
  * Rendu en relief de la table, façon flipper de bar. Lit la partie, ne la modifie jamais.
  */
 (function () {
   var F = window.Flipper, T = window.THREE;
-  F.versions.dessin3d = '3.15';
+  F.versions.dessin3d = '3.16';
   var X0 = 250, Y0 = 440;
   var calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Couleurs du plateau : plus riches que celles des menus, comme sur une vraie machine
@@ -285,7 +285,8 @@
   })();
 
   F.creerDessin3D = function (canevas, scene2, plat, qualite0) {
-    var rendu = new T.WebGLRenderer({ canvas: canevas, antialias: true, powerPreference: 'high-performance' });
+    // Téléviseur : le lissage recalculé à chaque image prend près de la moitié du temps. Seul le décor est lissé, une fois pour toutes
+    var rendu = new T.WebGLRenderer({ canvas: canevas, antialias: !F.tele, powerPreference: 'high-performance' });
     rendu.outputColorSpace = T.SRGBColorSpace;
     rendu.toneMapping = T.ACESFilmicToneMapping;
     rendu.toneMappingExposure = 1.0;
@@ -990,10 +991,14 @@
       camera.layers.set(FIXE);
       rendu.render(monde, camera);
       rendu.setRenderTarget(null);
+      // Sans lissage, le décor est dessiné deux fois plus grand puis réduit : ses bords restent nets
+      var fin = rendu.getPixelRatio();
+      if (F.tele) rendu.setPixelRatio(2 * fin);
       rendu.render(monde, camera);
-      fond = new T.FramebufferTexture(L, H);
+      fond = new T.FramebufferTexture(canevas.width, canevas.height);
       fond.minFilter = fond.magFilter = T.LinearFilter;
       rendu.copyFramebufferToTexture(new T.Vector2(0, 0), fond);
+      if (F.tele) rendu.setPixelRatio(fin);
       camera.layers.set(MOBILE);
       ecranFond.material.uniforms.image.value = fond;
       ecranFond.material.uniforms.loin.value = profondeur.depthTexture;
@@ -1005,7 +1010,7 @@
     }
     // Allègement : nombre de points dessinés selon ce que l'appareil supporte
     var POINTS = [450000, 850000, 1500000, 2300000], mesure = { n: -5, t: 0, lentes: 0, avant: 0 };
-    qualite = qualite0 === undefined ? (window.TVBro ? 1 : 3) : qualite0;
+    qualite = qualite0 === undefined ? (F.tele ? 1 : 3) : qualite0;
     /** Mesure le vrai temps entre deux images et allège vite, en une demi-seconde de jeu. */
     function surveiller() {
       var a = performance.now(), d = a - mesure.avant;
@@ -1015,7 +1020,7 @@
       mesure.t += d;
       mesure.lentes += d > 25 ? 1 : 0;
       if (mesure.n < 40 && (mesure.t < 1000 || mesure.n < 5)) return;
-      var moyen = mesure.t / mesure.n, lent = mesure.lentes > mesure.n * (window.TVBro ? 0.2 : 0.5);
+      var moyen = mesure.t / mesure.n, lent = mesure.lentes > mesure.n * (F.tele ? 0.2 : 0.5);
       mesure = { n: 0, t: 0, lentes: 0, avant: a };
       if (!lent) return;
       if (qualite > 0) {
@@ -1265,6 +1270,7 @@
         // Points gagnés, par-dessus
         if (!textes.length && !calque.plein) return;
         calque.plein = textes.length > 0;
+        calque.style.visibility = calque.plein ? '' : 'hidden';
         var g = dessusCtx, dpr = calque.width / largeur;
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, largeur, haut);

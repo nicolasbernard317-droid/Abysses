@@ -1,10 +1,10 @@
 /**
- * 9_Outils - v1.4 - 29/12/2026
+ * 9_Outils - v1.5 - 29/12/2026
  * Textes, panneaux, menus, particules et bandeaux communs à tous les écrans.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin;
-  DR.versions['9_Outils'] = '1.4';
+  DR.versions['9_Outils'] = '1.5';
   var MARINE = '#00205b', CIEL = '#7cc4fa', ORANGE = '#e07a00', PASTILLE = '#163a7a', BORD = '#3d65a8', TITRE = '"Lilita One","Segoe UI",sans-serif', TEXTE = 'Nunito,"Segoe UI",Roboto,sans-serif';
   var O = DR.Outils = { MARINE: MARINE, CIEL: CIEL, ORANGE: ORANGE };
 

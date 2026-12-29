@@ -1,5 +1,5 @@
 /**
- * 4_Affichage - v3.15 - 28/12/2026
+ * 4_Affichage - v3.16 - 29/12/2026
  * Écrans, sons, commandes et mesures. Ne modifie ni la physique ni les règles.
  */
 (function () {
@@ -9,18 +9,18 @@
     $('erreur').style.display = 'block';
     $('erreur').textContent = 'Erreur : ' + message;
   };
-  F.versions.affichage = '3.15';
+  F.versions.affichage = '3.16';
   Object.keys(F.versions).forEach(function (f) {
-    if (F.versions[f] !== '3.15') throw new Error('fichier non à jour, ' + f);
+    if (F.versions[f] !== '3.16') throw new Error('fichier non à jour, ' + f);
   });
   // Réglages et mesures de l'appareil dans CLE ; progression de chaque joueur dans CLE_JOUEURS
   var CLE = 'flipper-abysses-2', CLE_JOUEURS = 'abysses:sauvegardes', M = window.MesJeux;
-  var etat = { son: true, reglages: {}, parties: {}, vue: '3d' }, joueurs = { jeu: 'abysses', version: 2, emplacements: {} }, moi, ecrit = '';
+  var etat = { son: true, reglages: {}, parties: {}, vue: '3d', rendu: 2 }, joueurs = { jeu: 'abysses', version: 2, emplacements: {} }, moi, ecrit = '';
   function lireFichier(cle) {
     try { return JSON.parse(localStorage.getItem(cle)); } catch (e) { return null; }
   }
   var garde = lireFichier(CLE), gardes = lireFichier(CLE_JOUEURS);
-  if (garde) etat = { son: garde.son !== false, reglages: garde.reglages || {}, parties: garde.parties || {}, vue: garde.vue || '3d', appareil: garde.appareil, qualite: garde.qualite, anciens: garde.anciens };
+  if (garde) etat = { son: garde.son !== false, reglages: garde.reglages || {}, parties: garde.parties || {}, vue: garde.vue || '3d', appareil: garde.appareil, rendu: 2, qualite: garde.rendu === 2 || !F.tele ? garde.qualite : undefined, anciens: garde.anciens };
   if (gardes && gardes.emplacements) joueurs = gardes;
   // Avant la v3.14, une seule progression pour tout le monde : elle attend d'être donnée à un joueur
   if (garde && garde.records) {
@@ -186,7 +186,7 @@
     if (ecran === 'demo' || ecran === 'accueil' || partie.ecole || partie.enregistree || !partie.mesures.billes.length) return;
     partie.enregistree = true;
     var liste = mesParties()[partie.cle] = mesParties()[partie.cle] || [];
-    liste.push({ version: '3.15', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
+    liste.push({ version: '3.16', finie: finie, mission: partie.missionMax, victoires: partie.victoires, score: partie.score, duree: jeu.t, asphyxies: partie.asphyxies, sauvees: partie.sauvees, comboMax: partie.comboMax, aide: partie.cran, mesures: partie.mesures });
     if (liste.length > 30) liste.shift();
     moi.derniere = partie.cle;
     if (partie.score > (moi.records[partie.cle] || 0)) moi.records[partie.cle] = partie.score;
@@ -683,7 +683,7 @@
       bouton.textContent = 'Mesurer mes réglages';
       return;
     }
-    try { ouvrier = new Worker('9_Ouvrier_v3.15.js'); } catch (e) {
+    try { ouvrier = new Worker('9_Ouvrier_v3.16.js'); } catch (e) {
       bouton.textContent = 'Mesure impossible ici';
       return;
     }
@@ -728,7 +728,7 @@
   }
   function texteReglages(cle) {
     var r = reglagesDe(cle);
-    return 'Abysses v3.15, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
+    return 'Abysses v3.16, ' + F.DIFFICULTES[cle].nom + ' : ' + Object.keys(F.BORNES).map(function (k) { return k + ' ' + nombre(r[k]); }).join(', ');
   }
   $('copier').addEventListener('click', function () { copier(this, texteReglages(partie.cle)); });
   $('copierMesures').addEventListener('click', function () {

@@ -1,11 +1,11 @@
 /**
- * 5_Son - v1.4 - 29/12/2026
+ * 5_Son - v1.5 - 29/12/2026
  * Musiques et bruitages, tous fabriqués par le jeu : aucun fichier son.
  */
 (function () {
   var DR = window.DR, ctx = null, sortie = null, musique = null, bruit = null, coupe = false, theme = '', pas = 0, prochain = 0, muet = false;
-  DR.versions['5_Son'] = '1.4';
-  var S = DR.Son = {}, FORCE = 0.32, camp = 0, attente = 0, appuye = null, cible = null, FORTS = /^(attaque|assaut|cloche|sifflet|charge|splash|tour|cor|drapeau|loin|victoire|defaite|menu|oui|non)/;
+  DR.versions['5_Son'] = '1.5';
+  var S = DR.Son = {}, FORCE = 0.32, camp = 0, attente = 0, appuye = null, cible = null, FORTS = /^(mille|plante|attaque|assaut|cloche|sifflet|charge|splash|tour|cor|drapeau|loin|victoire|defaite|menu|oui|non)/;
   function lancer(nom, quand, rate) {
     cible = FORTS.test(nom) ? sortie : appuye;
     EFFETS[nom](quand, rate);
@@ -43,6 +43,10 @@
     capitale: { tempo: 112, base: 50, gamme: [0, 2, 3, 5, 7, 8, 10], caisse: '6000303060003366', grosse: '9000000090007090',
       a: ['0 - - 0 4 - - -', '3 - 2 - 1 - - -', '2 - - 2 6 - - -', '5 - 4 - 4 - - .', '7 - - 7 6 - 5 -', '4 - - 3 2 - - -', '1 - 2 - 3 - 1 -', '0 - - - - - . .'], accordsA: [0, 6, 2, 4, 5, 0, 4, 0],
       b: ['4 - - 5 6 - - -', '7 - 6 - 4 - - -', '9 - - 8 7 - 5 -', '6 - - - 6 - 4 -', '7 - - 8 9 - - -', '10 - 9 - 7 - - -', '8 - 7 - 6 - 8 -', '7 - - - - - . .'], accordsB: [2, 0, 5, 2, 0, 3, 4, 0] },
+    // Défi de tir : on retient son souffle, le tambour compte
+    defi: { tempo: 104, base: 57, gamme: [0, 2, 3, 5, 7, 8, 11], caisse: '4000200040002033', grosse: '8000000050000000', pique: true,
+      a: ['0 . 2 . 4 - - .', '3 . 2 . 1 - - .', '2 . 4 . 7 - - .', '6 . 5 . 4 - - .', '0 . 2 . 4 - - .', '5 . 4 . 3 - - .', '4 . 2 . 1 . 6 .', '7 - - - . . . .'], accordsA: [0, 4, 0, 4, 0, 3, 4, 0],
+      b: ['7 . 7 . 9 - 7 .', '8 . 8 . 6 - 4 .', '7 . 5 . 3 - 5 .', '4 - - - . . 4 .', '7 . 7 . 9 - 7 .', '5 . 7 . 8 - 7 .', '6 . 4 . 2 . 1 .', '0 - - - . . . .'], accordsB: [0, 4, 3, 4, 0, 3, 4, 0] },
     // Poursuite : gigue de voleurs
     poursuite: { tempo: 168, base: 60, temps: 6, gamme: [0, 2, 4, 5, 7, 9, 10], caisse: '600300600300', grosse: '800000500000',
       a: ['4 2 0 4 2 0', '5 3 1 5 - .', '4 5 4 2 4 2', '1 - 4 1 - .', '4 2 0 4 2 0', '5 3 1 5 - 7', '6 5 3 8 6 3', '7 - - 7 . .'], accordsA: [0, 1, 0, 4, 0, 3, 6, 0],
@@ -275,6 +279,9 @@
     coup: function (q) { ton(q, 1900, 0.16, 'square', 0.05, null, 1500); ton(q, 2750, 0.22, 'triangle', 0.13); souffle(q, 0.06, 3000, 0.3); },
     touche: function (q) { souffle(q, 0.09, 700, 0.4); ton(q, 220, 0.08, 'triangle', 0.18, null, 130); },
     fuite: function (q) { ton(q, 520, 0.24, 'triangle', 0.14, null, 980); },
+    // Défi de tir : la lame se plante dans le bois, et la foule quand c'est en plein centre
+    plante: function (q) { ton(q, 170, 0.14, 'square', 0.12, null, 90); souffle(q, 0.08, 900, 0.5); ton(q + 0.03, 420, 0.22, 'triangle', 0.1, null, 380); },
+    mille: function (q) { ton(q, 170, 0.14, 'square', 0.12, null, 90); souffle(q, 0.08, 900, 0.5); ton(q + 0.06, 1245, 0.8, 'triangle', 0.16); ton(q + 0.06, 2490, 0.5, 'sine', 0.06); cri(q + 0.16, 7); },
     poc: function (q) { souffle(q, 0.05, 1100, 0.22); },
     choc: function (q) { ton(q, 150, 0.2, 'square', 0.12, null, 70); souffle(q, 0.14, 500, 0.4); },
     saut: function (q) { ton(q, 280, 0.16, 'triangle', 0.18, null, 560); },
