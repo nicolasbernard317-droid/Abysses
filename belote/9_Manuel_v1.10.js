@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.9 - 29/12/2026
+ * 9_Manuel - v1.10 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.9';
+  B.versions['9_Manuel'] = '1.10';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -167,11 +167,15 @@
       return q;
     }
     function autresMoinsCheres(c) { return l.some(function (x) { return R.points(x, A) < R.points(c, A); }); }
-    var troisieme = X.asTroisieme(v);
+    var troisieme = X.asTroisieme(v), coupeRoi = X.couperRoi(v);
     var gagne = pm && sur(carteM);
     function bat(x) { return R.maitre(v.pli.concat(x), A) === n; }
     l.forEach(function (c, i) {
       var s = c >> 3, r = c & 7, p = R.points(c, A), prend = R.maitre(v.pli.concat(c), A) === n, w = voisine(c), libre = s !== d && s !== A, tient = prend && sur(c);
+      if (c === coupeRoi) {
+        mettre(i, 40, 'couperRoi');
+        return;
+      }
       if (c === troisieme) {
         mettre(i, 40, 'troisieme');
         return;
@@ -307,6 +311,24 @@
     return o.vide[v.place + 1 & 3] >> d & 1 ? -1 : as;
   };
   /**
+   * Couper le roi de son partenaire (remarque de Nicolas) : il est parti d'un roi que l'as ou le dix peut encore battre, un adversaire joue après moi,
+   * je n'ai plus la couleur et notre équipe a pris. Couper petit garde les points : +19 par rapport à une défausse (outils/belote/couper_partenaire.cjs).
+   * En défense, le gain n'est pas prouvé : le calcul choisit.
+   * @return {number} L'atout à poser, ou -1
+   */
+  X.couperRoi = function (v) {
+    var A = v.atout, d, atouts, o, l;
+    if (v.pli.length !== 2 || (v.preneur & 1) !== (v.place & 1) || R.maitre(v.pli, A) || (v.pli[0] & 7) !== 6) return -1;
+    d = v.pli[0] >> 3;
+    atouts = v.main >>> 8 * A & COULEUR;
+    if (d === A || !atouts || v.main >>> 8 * d & COULEUR) return -1;
+    o = lire(v);
+    // Le roi est maître, ou plus aucun atout en face : rien ne presse
+    if ((o.tombees >>> 8 * d & 136) === 136 || !(COULEUR & ~(o.tombees >>> 8 * A) & ~atouts)) return -1;
+    l = R.cartes(v.main).filter(function (c) { return c >> 3 === A; }).sort(function (x, y) { return R.force(x, A) - R.force(y, A); });
+    return l[0];
+  };
+  /**
    * La base du jeu : mon équipe a pris, j'ai la main, il faut faire tomber les atouts. Même règle pour tous les personnages, tous les niveaux et le conseil.
    * Règles de Nicolas, vérifiées sur des milliers de donnes jouées des deux façons (outils/belote/atout_reel.cjs et atout_carte.cjs).
    * @return {{carte: number, regle: string}|null} null : rien d'imposé, le calcul choisit
@@ -365,6 +387,7 @@
     coupe: 'Peu d\'atouts : vide cette couleur pour couper ensuite.',
     couper: 'Coupe avec ton plus petit atout qui suffit.',
     sur: 'Prends ce pli à coup sûr.',
+    couperRoi: 'Le roi de ton partenaire peut se faire prendre : coupe petit.',
     troisieme: 'Un adversaire joue après toi : pose ton as maintenant.',
     garder: 'Garde ton as : tu prendras leur dix plus tard.',
     prendre: 'Prends avec ton as : le garder ferait perdre des points.',
