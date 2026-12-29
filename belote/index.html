@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<!--
+  Belote du café - v1.0 - 29/12/2026
+  Belote classique, un joueur et trois ordinateurs. À la manette, au clavier, à la souris ou au doigt.
+  Versions
+  v1.0 : première version. 4 niveaux, 14 personnages dont 4 à débloquer, mémoire des joueurs, donnes entières dans le journal, donne à revoir carte par carte.
+-->
+<html lang="fr" data-jeu="belote">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#3a2114">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Belote du café</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<style>
+@font-face{font-family:"Lilita One";src:url(lilita-one.woff2) format("woff2");font-display:block}
+@font-face{font-family:Nunito;font-weight:800;src:url(nunito-800.woff2) format("woff2");font-display:block}
+:root{--t:clamp(15px,2.7vmin,30px);--g:clamp(20px,4.2vmin,46px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#3a2114;overscroll-behavior:none}
+body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font:800 var(--t)/1.25 Nunito,"Segoe UI",Roboto,Arial,sans-serif;color:#fff}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
+h1,h2{font-family:"Lilita One","Arial Black",Arial,sans-serif;font-weight:400;margin:0;line-height:1.05}
+.sym{width:1em;height:1em;vertical-align:-.12em}
+#cafe{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 38%,rgba(255,196,110,.34),transparent 62%),repeating-linear-gradient(92deg,#4b2b18 0 9vmin,#54311c 9vmin 9.4vmin,#472716 9.4vmin 18vmin,#3f2213 18vmin 18.3vmin)}
+#feutre{position:absolute;border-radius:12vmin;background:radial-gradient(ellipse at 50% 40%,#2c8a5b,#17603f 58%,#0e4630);box-shadow:0 0 0 1.5vmin #6d3f20,0 0 0 2vmin #3a1f0f,0 2vmin 5vmin 2vmin rgba(0,0,0,.5),inset 0 0 6vmin rgba(0,0,0,.4)}
+#feutre:after{content:"";position:absolute;inset:3vmin;border:.35vmin solid rgba(255,255,255,.13);border-radius:10vmin}
+.carte{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);background-size:100% 100%;border-radius:calc(var(--cw)*.09);transform-origin:50% 50%;transition:transform .3s cubic-bezier(.2,.75,.3,1),filter .2s,opacity .2s;will-change:transform;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.carte.non{filter:brightness(.52) saturate(.6)}
+.carte.vise{filter:drop-shadow(0 0 0 #e07a00) drop-shadow(0 0 1.4vmin #ffb347)}
+.carte.vise:before{content:"";position:absolute;inset:-3%;border:clamp(3px,.6vmin,7px) solid #e07a00;border-radius:inherit}
+.carte.conseil:after{content:"★";position:absolute;right:-8%;top:-9%;width:1.35em;height:1.35em;border-radius:50%;background:#e07a00;color:#fff;font:800 calc(var(--cw)*.27)/1.35 Arial,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.carte.maitre{filter:drop-shadow(0 0 1.3vmin #ffe08a)}
+.siege{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);width:var(--sg)}
+.siege .tete{width:100%;display:block;border-radius:50%;box-shadow:0 0 0 .5vmin #00205b,0 1vmin 2vmin rgba(0,0,0,.45);transition:box-shadow .2s}
+.siege.joue .tete{box-shadow:0 0 0 .9vmin #ffb347,0 0 3vmin #ffb347}
+.siege b{margin-top:-.55em;padding:.02em .6em;border-radius:1em;background:#00205b;font-size:max(15px,calc(var(--sg)*.17));z-index:1;white-space:nowrap}
+.siege i{font-style:normal;font-size:max(13px,calc(var(--sg)*.145));color:#ffe3b3;text-shadow:0 1px 3px #000;white-space:nowrap}
+.yeux{transform-origin:50% 50%;transform-box:fill-box;animation:cil 5s infinite}
+.siege:nth-child(odd) .yeux{animation-delay:-2.3s}
+@keyframes cil{0%,96%,100%{transform:scaleY(1)}98%{transform:scaleY(.08)}}
+.dos-mini{position:absolute;top:0;right:-8%;display:flex}
+.dos-mini u{width:calc(var(--sg)*.2);height:calc(var(--sg)*.3);margin-left:calc(var(--sg)*-.14);background-size:100% 100%;border-radius:2px;box-shadow:0 0 2px #000}
+.jeton{position:absolute;left:-12%;top:-4%;min-width:1.6em;height:1.6em;padding:0 .25em;border-radius:1em;background:#fffdf7;color:#14213d;font-size:max(17px,calc(var(--sg)*.21));line-height:1.6em;text-align:center;box-shadow:0 0 0 .3vmin #e07a00,0 2px 6px rgba(0,0,0,.5)}
+.bulle{position:absolute;z-index:30;max-width:min(62vw,20em);padding:.4em .8em;border-radius:1.1em;background:#fffdf7;color:#14213d;font-size:max(17px,3vmin);line-height:1.2;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.45);opacity:0;transform:scale(.6);transition:opacity .18s,transform .18s;pointer-events:none}
+.bulle.on{opacity:1;transform:scale(1)}
+#score{position:absolute;display:flex;gap:.5em;align-items:stretch;z-index:20}
+#score div{min-width:4.6em;padding:.25em .6em;border-radius:.7em;background:rgba(0,20,60,.86);text-align:center;line-height:1.15}
+#score span{display:block;color:#cfe4fb;font-size:max(14px,.86em)}
+#score strong{display:block;font:400 1.55em/1.05 "Lilita One",Arial,sans-serif}
+#score em{display:block;font-style:normal;color:#ffcf8a;font-size:max(14px,.86em)}
+#atout{position:absolute;z-index:20;padding:.25em .6em;border-radius:.7em;background:rgba(0,20,60,.86);text-align:center;line-height:1.15}
+#atout .sym{width:2em;height:2em;display:block;margin:.05em auto}
+#atout span{display:block;font-size:max(14px,.86em);color:#cfe4fb;white-space:nowrap}
+.rond{position:absolute;z-index:25;width:max(46px,7.4vmin);height:max(46px,7.4vmin);border-radius:50%;background:#00205b;box-shadow:0 0 0 .35vmin #7cc4fa,0 2px 8px rgba(0,0,0,.5);font-size:max(22px,3.6vmin);line-height:1}
+#message{position:absolute;left:50%;transform:translateX(-50%);z-index:22;width:max-content;max-width:94vw;padding:.3em .9em;border-radius:1em;background:rgba(0,20,60,.88);text-align:center;font-size:max(16px,2.9vmin);pointer-events:none;transition:opacity .2s}
+#message:empty{opacity:0}
+#gain{position:absolute;z-index:28;font:400 max(34px,8vmin)/1 "Lilita One",Arial,sans-serif;color:#ffe08a;text-shadow:0 3px 0 #7a3b12,0 6px 14px rgba(0,0,0,.6);opacity:0;pointer-events:none;transform:translate(-50%,-50%)}
+#gain.on{animation:monte 1.1s ease-out}
+@keyframes monte{0%{opacity:0;margin-top:3vmin}20%{opacity:1}75%{opacity:1}100%{opacity:0;margin-top:-9vmin}}
+#choix .dit{padding:.3em .9em;border-radius:1em;background:rgba(0,20,60,.88);font-size:max(16px,2.9vmin)}
+.haut #choix .dit{flex-basis:100%;background:none;text-align:center;text-shadow:0 2px 4px #000}
+#choix{position:absolute;left:50%;transform:translateX(-50%);z-index:26;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:max(8px,1.5vmin);width:max-content;max-width:96vw}
+.bt{padding:.5em 1.05em;border-radius:.8em;background:#163a7a;box-shadow:0 0 0 2px #3d65a8,0 3px 10px rgba(0,0,0,.4);font-size:max(19px,3.6vmin);line-height:1.15;min-height:max(48px,7.6vmin)}
+.bt.vise{background:#0077c8;box-shadow:0 0 0 max(4px,.8vmin) #e07a00,0 3px 12px rgba(0,0,0,.5)}
+.bt .sym{width:1.25em;height:1.25em;padding:.1em;border-radius:.25em;background:#fffdf7;margin-left:.2em}
+.bt small{display:block;font-size:max(14px,.66em);color:#dcebfb}
+.voile{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:clamp(9px,2.3vmin,26px);padding:3vmin;background:rgba(0,16,50,.92);text-align:center;overflow:auto;touch-action:pan-y}
+.voile h1{font-size:clamp(42px,13vmin,150px);color:#ffe08a;text-shadow:0 .5vmin 0 #7a3b12,0 1.2vmin 3vmin rgba(0,0,0,.6)}
+.voile h2{font-size:clamp(28px,7vmin,76px);color:#ffe08a}
+.voile p{margin:0;font-size:max(16px,3vmin)}
+.voile .colonne{display:grid;gap:max(12px,1.8vmin);width:min(92vw,66vmin)}
+.voile .ligne{display:flex;flex-wrap:wrap;gap:max(10px,1.8vmin);justify-content:center}
+#titre{background:radial-gradient(ellipse at 50% 30%,rgba(255,190,100,.35),transparent 60%),rgba(28,12,4,.55)}
+#titre .bande{display:flex;justify-content:center;gap:2vmin}
+#titre .bande .tete{width:clamp(48px,14vmin,150px);border-radius:50%;box-shadow:0 1vmin 2vmin rgba(0,0,0,.5)}
+.persos{display:grid;grid-template-columns:repeat(5,1fr);gap:max(7px,1.3vmin);width:min(96vw,150vh)}
+.persos .bt{padding:.3em .2em;font-size:max(14px,2.9vmin);min-height:0;line-height:1.1}
+.persos .bt small{font-size:max(13px,.78em)}
+.persos .bt.ferme{opacity:.6}
+.persos .tete,.mystere{width:min(12vw,11.5vh);height:min(12vw,11.5vh);display:block;margin:0 auto .15em}
+.mystere{border-radius:50%;background:#0a1c44;font-size:min(8vw,8vh);line-height:min(12vw,11.5vh)}
+@media(max-aspect-ratio:1/1){.persos{grid-template-columns:repeat(3,1fr)}.persos .tete,.mystere{width:min(19vw,8.6vh);height:min(19vw,8.6vh);line-height:min(19vw,8.6vh)}.medailles{grid-template-columns:repeat(2,1fr)}}
+table{border-collapse:collapse;font-size:max(18px,3.4vmin)}
+td,th{padding:.14em .7em;text-align:right}
+th{color:#cfe4fb;font-weight:800}
+td:first-child{text-align:left;color:#dcebfb}
+tr.total td{border-top:2px solid #7cc4fa;font:400 1.45em "Lilita One",Arial,sans-serif;color:#ffe08a}
+.jauge{width:min(88vw,80vmin);height:max(16px,2.6vmin);border-radius:2vmin;background:#0a1c44;overflow:hidden;position:relative}
+.jauge u{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#e07a00,#ffb347);transition:width .9s .2s ease-out}
+.jauge.eux u{background:linear-gradient(90deg,#3d7bd1,#7cc4fa)}
+.medailles{display:grid;grid-template-columns:repeat(4,1fr);gap:max(8px,1.4vmin);width:min(94vw,130vmin)}
+.medailles div{padding:.5em .3em;border-radius:.7em;background:#163a7a;font-size:max(14px,2.4vmin);line-height:1.15}
+.medailles div.non{opacity:.45}
+.medailles span{display:block;font-size:2em}
+#revue{position:absolute;inset:0;z-index:35;background:rgba(8,40,26,.96);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2vmin;text-align:center}
+#revue .mainj{display:flex;align-items:center;justify-content:center;gap:.5em}
+#revue .mainj b{min-width:4.6em;text-align:right}
+#revue .mini{display:inline-block;width:var(--rw);height:calc(var(--rw)*1.533);background-size:100% 100%;border-radius:3px;margin-left:2px;transition:transform .2s,opacity .2s}
+#revue .mini.vide{opacity:.16}
+#revue .mini.la{transform:translateY(-16%) scale(1.1);box-shadow:0 0 0 3px #ffb347}
+#revue .mini.mieux{box-shadow:0 0 0 3px #7cf0a8}
+#revue p{margin:0;min-height:2.6em;font-size:max(16px,2.9vmin);display:flex;align-items:center;justify-content:center;flex-direction:column}
+#charge{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px}
+</style>
+</head>
+<body>
+<main id="cafe"><div id="feutre"></div></main>
+<div id="charge">On prépare la table…</div>
+<script src="manette.js"></script>
+<script src="1_Regles_v1.0.js"></script>
+<script src="2_Cerveau_v1.0.js"></script>
+<script src="3_Joueurs_v1.0.js"></script>
+<script src="5_Dessin_v1.0.js"></script>
+<script src="6_Son_v1.0.js"></script>
+<script src="7_Table_v1.0.js"></script>
+<script src="8_Jeu_v1.0.js"></script>
+</body>
+</html>

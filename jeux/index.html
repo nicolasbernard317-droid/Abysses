@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v2.4 - 28/12/2026
+  Mes jeux - v2.7 - 29/12/2026
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : suivre AJOUTER_UN_JEU.md, dans ce dossier.
 -->
@@ -54,20 +54,31 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
 #code{text-align:center}
 #code canvas{width:min(66vh,92vw);image-rendering:pixelated;border-radius:8px}
 .large{overflow-x:auto}
+/* --jeux : nombre de jeux, donné par le script. Écran couché : tous sur une ligne */
+@media(orientation:landscape) and (min-width:560px){
+main{grid-template-columns:repeat(var(--jeux),minmax(0,1fr));gap:clamp(12px,2vw,36px)}
+.jeu b{font-size:clamp(17px,calc(9vw/var(--jeux)),38px);overflow-wrap:anywhere}
+.jeu span{font-size:clamp(15px,1.3vw,23px)}
+}
 /* Téléphone debout : une ligne par jeu, tout tient sur l'écran */
 @media(orientation:portrait) and (max-width:700px){
-main{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px 16px}
+main{grid-template-columns:minmax(0,1fr);gap:clamp(8px,1.6dvh,14px);padding:10px 16px;align-content:center}
 .jeu{flex-direction:row;align-items:stretch;border-radius:14px}
-.jeu img{width:44%;height:clamp(84px,calc((100dvh - 150px)/3 - 14px),150px);aspect-ratio:auto}
-.jeu div{flex:1;justify-content:center;min-width:0;padding:8px 14px}
+.jeu img{width:44%;height:clamp(58px,calc((100dvh - 130px)/var(--jeux) - 14px),150px);aspect-ratio:auto}
+.jeu div{flex:1;justify-content:center;min-width:0;padding:4px 14px;gap:2px}
+.jeu b{font-size:clamp(18px,5.4vw,24px);line-height:1.1}
+.jeu span{font-size:15px;line-height:1.2}
 .jeu:focus{transform:none;outline-width:5px}
 }
-/* Téléphone couché : trois colonnes basses */
+/* Petit téléphone debout : seulement les noms */
+@media(orientation:portrait) and (max-width:700px) and (max-height:620px){.jeu span{display:none}}
+/* Téléphone couché : colonnes basses */
 @media(orientation:landscape) and (max-height:480px){
 header{padding:10px 18px 0}
 main{gap:14px;padding:10px 18px}
-.jeu img{height:calc(100dvh - 190px);aspect-ratio:auto}
-.jeu div{padding:8px 12px;gap:2px}
+.jeu img{height:calc(100dvh - 200px);aspect-ratio:auto}
+.jeu div{padding:8px 10px;gap:2px}
+.jeu span{display:none}
 }
 @media(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:480px){
 footer{padding-bottom:10px}
@@ -121,19 +132,21 @@ footer span:not(#etat){display:none}
     { nom: 'Super pain d\'épices', lien: '../../super-pain-d-epices/', image: 'super-pain-d-epices.jpg', texte: 'Sauve les animaux !' },
     { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'orbite-zero.jpg', texte: 'Pilote ton vaisseau !', commun: true },
     { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Joue au flipper sous la mer !' },
-    { nom: 'Les Deux Rives', lien: '../deux-rives/', image: 'deux-rives.jpg', texte: 'Vikings contre Anglais !' }
+    { nom: 'Les Deux Rives', lien: '../deux-rives/', image: 'deux-rives.jpg', texte: 'Vikings contre Anglais !' },
+    { nom: 'Belote du café', lien: '../belote/', image: 'belote.jpg', texte: 'À la table des habitués !' }
   ];
-  var VERSION = 'v2.6', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
+  var VERSION = 'v2.7', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
   function $(id) { return document.getElementById(id); }
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { memoire.sansSession = true; }
   try { sessionStorage.removeItem('mj-robot'); } catch (e) { memoire.sansSession = true; }
 
+  document.documentElement.style.setProperty('--jeux', JEUX.length);
   JEUX.forEach(function (j, i) {
     var a = document.createElement('a');
     a.className = 'jeu';
     a.href = j.lien;
-    a.innerHTML = '<img alt="" src="' + j.image + '"><div><b>' + j.nom + '</b><span>' + j.texte + '</span></div>';
+    a.innerHTML = '<img alt="" src="' + j.image + '"><div><b>' + j.nom + '</b><span>' + j.texte.replace(/ !/g, '\u00a0!') + '</span></div>';
     a.addEventListener('focus', function () { $('fond').style.backgroundImage = 'url(' + j.image + ')'; });
     a.addEventListener('mouseenter', function () { a.focus({ preventScroll: true }); });
     a.addEventListener('click', function (e) {

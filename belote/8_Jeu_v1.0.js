@@ -1,0 +1,1019 @@
+/**
+ * 8_Jeu - v1.0 - 29/12/2026
+ * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
+ * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
+ * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
+ */
+(function () {
+  var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
+  B.VERSION = '1.0';
+  B.versions['8_Jeu'] = '1.0';
+  var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
+  var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
+  var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
+  if (!memoire || !memoire.joueurs) memoire = { version: 1, joueurs: {} };
+
+  // Sauvegardes
+  function ouvrirCle(cle) {
+    try {
+      var m = JSON.parse(localStorage.getItem(cle));
+      return m && typeof m === 'object' ? m : null;
+    } catch (e) { return null; }
+  }
+  function lire() {
+    var m = ouvrirCle(CLE);
+    return m && m.emplacements ? m : { version: 2, emplacements: {} };
+  }
+  function ecrire(cle, quoi) {
+    if (robot) return;
+    try { localStorage.setItem(cle, JSON.stringify(quoi)); } catch (e) { B.sansGarde = true; }
+  }
+  function sauver() {
+    var e = emplacement && sauvegardes.emplacements[emplacement];
+    if (!P || !e || robot) return;
+    e.modifie = new Date().toISOString();
+    e.etat = P;
+    ecrire(CLE, sauvegardes);
+  }
+  function partiesDe(id) {
+    var e = sauvegardes.emplacements;
+    return Object.keys(e).filter(function (c) { return (c === id || c.indexOf(id + '~') === 0) && e[c] && e[c].etat && e[c].modifie; }).map(function (c) {
+      var p = e[c], q = p.etat;
+      return { id: c, nom: p.partie, detail: J.NIVEAUX[q.niveau].nom + ', nous ' + q.score[0] + ', eux ' + q.score[1], modifie: p.modifie };
+    }).sort(function (a, b) { return b.modifie.localeCompare(a.modifie); });
+  }
+  function reunir(quoi) {
+    var e = sauvegardes.emplacements, l = [], n = 0;
+    if (joueur) Object.keys(e).forEach(function (k) {
+      if (k !== joueur.id && k.indexOf(joueur.id + '~')) return;
+      if (Array.isArray(e[k][quoi])) l = l.concat(e[k][quoi]);
+      else n += e[k][quoi] || 0;
+    });
+    return quoi === 'medailles' || quoi === 'equipiers' ? l : n;
+  }
+
+  /** Cran des adversaires en Moyen, pour ce joueur. */
+  function cran() {
+    var c = joueur && !robot && memoire.crans && memoire.crans[joueur.id];
+    return typeof c === 'number' ? c : J.CRAN_DEPART;
+  }
+
+  // Réflexion à côté de la page. Sans elle, ou si elle tarde, la page réfléchit elle-même
+  function reflechir(type, m) {
+    return new Promise(function (ok) {
+      var id = ++compteur, secours = setTimeout(function () { fin(null); }, type === 'revue' ? 9000 : 5000);
+      function fin(r) {
+        clearTimeout(secours);
+        delete attenduOuvrier[id];
+        ok(r && !r.erreur ? r : B.Taches[type](m));
+      }
+      if (!ouvrier) {
+        setTimeout(function () { fin(null); }, 0);
+        return;
+      }
+      attenduOuvrier[id] = fin;
+      ouvrier.postMessage(Object.assign({ id: id, type: type }, m));
+    });
+  }
+  B.Taches = {
+    carte: function (m) { return J.jouer(m.vue, m.o); },
+    conseil: function (m) {
+      var a = C.analyser(m.vue, { mondes: 40, fin: 3, temps: 250 }), c = J.meilleure(m.vue, a);
+      return { carte: c, raison: J.raison(m.vue, c) };
+    },
+    revue: function (m) { return { remarques: [], memoire: J.apprendre(m.memoire || J.nouvelleMemoire(), m.donne, 0) }; }
+  };
+  function lancerOuvrier() {
+    try {
+      ouvrier = new Worker('4_Ouvrier_v1.0.js');
+      ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
+      ouvrier.onerror = function () {
+        ouvrier = null;
+        Object.keys(attenduOuvrier).forEach(function (k) { attenduOuvrier[k](null); });
+      };
+    } catch (e) { ouvrier = null; }
+  }
+
+  /** Attend une promesse. Si la partie a été quittée entre-temps, la suite n'a jamais lieu ; en pause, elle patiente. */
+  function tenir(p) {
+    var moi = fil;
+    return new Promise(function (ok) {
+      p.then(function (v) {
+        function suite() { if (moi === fil) ok(v); }
+        if (pause && moi === fil) gardes.push(suite);
+        else suite();
+      });
+    });
+  }
+  function souffler(s) { return tenir(T.attendre(s)); }
+
+  // Panneaux
+  /**
+   * Un écran par-dessus la table. o : { titre, haut, bas, boutons: [{ nom, detail, html, non }], colonnes, choisi, classe, retour }
+   * @return {Promise<number>} Rang du bouton, -1 avec B
+   */
+  function panneau(o) {
+    return new Promise(function (ok) {
+      var v = T.creer('div', { className: 'voile ' + (o.classe || ''), id: o.id || '' }), z, l = [], fermer;
+      v.innerHTML = lier((o.titre ? '<h2>' + o.titre + '</h2>' : '') + (o.haut || '') + '<div class="' + (o.grille || 'colonne') + '"></div>' + (o.bas || ''));
+      z = v.querySelector('.' + (o.grille || 'colonne').split(' ')[0]);
+      if (o.colonnes) z.style.gridTemplateColumns = 'repeat(' + o.colonnes + ',1fr)';
+      o.boutons.forEach(function (b, i) {
+        var e = T.creer('button', { className: 'bt' + (b.non ? ' ferme' : ''), type: 'button', html: b.html || b.nom + (b.detail ? '<small>' + b.detail + '</small>' : '') }, z);
+        e.addEventListener('click', function () {
+          if (b.non) {
+            S.effet('non');
+            return;
+          }
+          S.effet(b.effet || 'oui');
+          finir(i);
+        });
+        l.push(e);
+      });
+      function finir(i) {
+        if (o.rester && i >= 0 && o.rester(i, l)) return;
+        fermer();
+        v.remove();
+        ok(i);
+      }
+      fermer = T.activer(l, o.choisi || 0, o.retour === false ? null : function () { finir(-1); }, o.autres);
+      if (o.pret) o.pret(v, l);
+      v.finir = finir;
+      B.voile = v;
+    });
+  }
+  function echapper(t) { return String(t).replace(/[<&]/g, function (c) { return c === '<' ? '&lt;' : '&amp;'; }); }
+  /** Espace insécable avant ! et ? : jamais seuls à la ligne. */
+  function lier(t) { return String(t).replace(/ ([!?:])/g, '\u00a0$1'); }
+  function visage(id, humeur) { return D.portrait(id, humeur || 'normal'); }
+
+  // Menus
+  function titre() {
+    fil++;
+    arreterPause();
+    P = null;
+    ecranNom = 'titre';
+    T.vider();
+    T.taire();
+    montrerTable(false);
+    var l = Object.keys(J.PERSOS).filter(function (k) { return !J.PERSOS[k].victoires; }).sort(function () { return Math.random() - 0.5; }).slice(0, 4);
+    panneau({ id: 'titre', haut: '<div class="bande">' + l.map(function (k) { return visage(k, 'content'); }).join('') + '</div><h1>Belote du café</h1>', boutons: [{ nom: 'Jouer' }, { nom: 'Options' }, { nom: 'Quitter', detail: 'Retour à Mes jeux' }], bas: '<p style="opacity:.75">v' + B.VERSION + '</p>', retour: false }).then(function (i) {
+      if (i === 0) quiJoue();
+      else if (i === 1) options(titre);
+      else quitter();
+    });
+  }
+  function quitter() {
+    sauver();
+    window.close();
+  }
+  function quiJoue() {
+    var dernier = M.dernierJoueur(), l = M.JOUEURS.slice();
+    ecranNom = 'joueurs';
+    sauvegardes = lire();
+    if (dernier.invite) l.push({ id: M.idJoueur(dernier.invite), nom: dernier.invite });
+    l.sort(function (a, b) { return (b.id === dernier.id) - (a.id === dernier.id); });
+    M.demander({ titre: 'Qui joue ?', choix: l.map(function (j) {
+      var n = partiesDe(j.id).length;
+      return { nom: j.nom, detail: n ? n + (n > 1 ? ' parties' : ' partie') : 'Nouveau' };
+    }).concat({ nom: 'Invité', detail: 'Écris ton prénom' }), colonnes: 2, choisi: 0 }).then(function (i) {
+      if (i < 0) titre();
+      else if (l[i]) entrer(l[i].id, l[i].nom);
+      else M.nommer({}).then(function (nom) {
+        if (nom === null) quiJoue();
+        else entrer(M.idJoueur(nom), nom);
+      });
+    });
+  }
+  function entrer(id, nom) {
+    M.retenirJoueur(id, nom);
+    joueur = { id: id, nom: nom };
+    M.choisirPartie({ joueur: id, prenom: nom, parties: partiesDe(id) }).then(function (r) {
+      if (!r) quiJoue();
+      else if (!r.nouvelle) reprendre(r.id);
+      else {
+        attente = { id: r.id, nom: r.nouvelle };
+        choisirNiveau();
+      }
+    });
+  }
+  function choisirNiveau() {
+    ecranNom = 'niveau';
+    var avant = reglages['niveau ' + joueur.id];
+    M.demander({ titre: 'Quelle difficulté ?', choix: J.NIVEAUX.map(function (n) { return { nom: n.nom, detail: n.detail }; }), colonnes: 1, choisi: avant === undefined ? 0 : avant }).then(function (i) {
+      if (i < 0) quiJoue();
+      else {
+        reglages['niveau ' + joueur.id] = i;
+        ecrire(REGLAGES, reglages);
+        choisirPartenaire(i);
+      }
+    });
+  }
+  function ouverts() {
+    var g = reunir('gagnees');
+    return Object.keys(J.PERSOS).filter(function (k) { return (J.PERSOS[k].victoires || 0) <= g; });
+  }
+  function choisirPartenaire(niveau) {
+    ecranNom = 'partenaire';
+    var tous = Object.keys(J.PERSOS), libres = ouverts(), dernier = tous.indexOf(reglages['ami ' + joueur.id]);
+    panneau({ titre: 'Qui joue avec toi ?', grille: 'persos', choisi: dernier < 0 ? tous.length : dernier, boutons: tous.map(function (k) {
+      var p = J.PERSOS[k], non = libres.indexOf(k) < 0;
+      return { non: non, html: non ? '<div class="mystere">?</div>Surprise<small>Gagne ' + p.victoires + (p.victoires > 1 ? ' parties' : ' partie') + '</small>' : visage(k) + p.nom + '<small>' + p.style + '</small>' };
+    }).concat({ html: '<div class="mystere">🎲</div>Au hasard<small>Surprise !</small>' }), bas: '<p id="phrase"></p>', pret: function (v, l) {
+      // La phrase du personnage choisi
+      var dire = function () {
+        var i = l.findIndex(function (e) { return e.classList.contains('vise'); }), k = tous[i];
+        v.querySelector('#phrase').textContent = !k ? 'Un partenaire tiré au sort.' : libres.indexOf(k) < 0 ? 'Un invité surprise attend ta victoire.' : J.PERSOS[k].phrase;
+      };
+      new MutationObserver(dire).observe(v.querySelector('.persos'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+      dire();
+    } }).then(function (i) {
+      if (i < 0) return choisirNiveau();
+      var ami = tous[i];
+      if (ami) reglages['ami ' + joueur.id] = ami;
+      else {
+        delete reglages['ami ' + joueur.id];
+        ami = libres[Math.floor(Math.random() * libres.length)];
+      }
+      ecrire(REGLAGES, reglages);
+      nouvelle(niveau, ami);
+    });
+  }
+  function adversaires(ami) {
+    var l = ouverts().filter(function (k) { return k !== ami; }), a = l.splice(Math.floor(Math.random() * l.length), 1)[0];
+    return [a, l[Math.floor(Math.random() * l.length)]];
+  }
+  function partieNeuve(niveau, ami) {
+    var a = adversaires(ami);
+    return { version: 1, niveau: niveau, persos: ['', a[0], ami, a[1]], score: [0, 0], litige: 0, donneur: Math.floor(Math.random() * 4), donnes: 0, donne: null, humeurs: null, compte: false, annonces: !!reglages.annonces, pire: 0, histoire: [], remarques: null };
+  }
+  function nouvelle(niveau, ami) {
+    emplacement = attente.id;
+    P = partieNeuve(niveau, ami);
+    sauvegardes.emplacements[emplacement] = { modifie: new Date().toISOString(), nom: joueur.nom, partie: attente.nom, etat: P, medailles: [], equipiers: [], gagnees: 0, jouees: 0 };
+    sauver();
+    lancer(true);
+  }
+  function reprendre(cle) {
+    emplacement = cle;
+    P = JSON.parse(JSON.stringify(sauvegardes.emplacements[cle].etat));
+    lancer(false);
+  }
+  function montrerTable(oui) {
+    ['score', 'boutonPause', 'boutonConseil', 'message'].forEach(function (k) { T[k].style.visibility = oui ? '' : 'hidden'; });
+    [].forEach.call(document.querySelectorAll('.siege'), function (s) { s.style.visibility = oui ? '' : 'hidden'; });
+  }
+
+  // La table
+  function jeton(d) {
+    for (var p = 0; p < 4; p++) T.jeton(p, d.preneur === p ? D.icone(d.atout) : d.donneur === p ? '<small>D</small>' : '');
+  }
+  function asseoir() {
+    for (var p = 1; p < 4; p++) T.asseoir(p, P.persos[p], p === 2 ? 'Avec toi' : J.PERSOS[P.persos[p]].style);
+  }
+  function enDonne(d) { return d && d.preneur >= 0 ? d.pts.map(function (x, i) { return x + (d.dites === 2 && (d.belote & 1) === i ? 20 : 0); }) : null; }
+  /** Dessine toute la donne telle qu'elle est : à la reprise, ou quand l'écran change de forme. */
+  function redessiner() {
+    if (!P || !P.donne || ecranNom !== 'table' || !T.mainAffichee) return;
+    var d = P.donne;
+    if (d.fini) return;
+    T.montrerMain(d.mains[0], d.atout);
+    if (d.preneur < 0) T.retournee(d.retourne);
+    d.pli.forEach(function (c, i) { T.jouer(c, (d.entame + i) % 4, i, true); });
+  }
+  T.redessiner = redessiner;
+  function dosDe(d) { for (var p = 1; p < 4; p++) T.dos(p, R.compter(d.mains[p])); }
+  function message(t) { T.message.innerHTML = lier(t || ''); }
+  function preneurDit(d) { return d.preneur ? echapper(personne(d.preneur)) : 'Toi'; }
+  function personne(p) { return p ? J.PERSOS[P.persos[p]].nom : joueur ? joueur.nom : 'Robot'; }
+
+  // Petites phrases : plusieurs par situation, pour ne pas se répéter
+  var PHRASES = {
+    passe: ['Je passe.', 'Passe !', 'Sans moi.', 'Pas cette fois.', 'Non merci.', 'À toi de voir.'],
+    prise: ['Je prends à @ !', 'Allez, @ !', '@, c\'est pour moi !', 'Ce sera @ !'],
+    pli: ['Merci !', 'Par ici !', 'Et voilà.', 'C\'est pour nous.', 'Joli pli !'],
+    ami: ['Bien joué !', 'Belle équipe !', 'Parfait !', 'Bravo !'],
+    rate: ['Aïe…', 'Zut !', 'Oh non !', 'Bien vu…']
+  };
+  var DITS = {
+    gaston: { prise: ['Je prends, on verra bien !', 'Hop, @ !'], passe: ['Même moi, je passe !'] }, odette: { prise: ['Cette fois, je prends.', 'Du solide : @.'], passe: ['Trop risqué pour moi.', 'J\'attends mon heure.'] },
+    marcel: { prise: ['Tout compte fait, @.'], passe: ['Trop juste. Je passe.'] }, josette: { prise: ['Et si je prenais… @ ?'], passe: ['Je passe… ou pas. Si, je passe.'] },
+    firmin: { prise: ['Je le sens bien : @ !'], passe: ['Pas d\'humeur.'] }, lucette: { prise: ['J\'ai compté : @.'], passe: ['Le compte n\'y est pas.'] },
+    aure: { prise: ['À l\'aventure : @ !', 'Je fonce ! @ !', 'Qui ne tente rien…'], passe: ['Bon, d\'accord, je passe.'] }, fredo: { prise: ['C\'est raisonnable : @.', 'Bien pesé : @.'], passe: ['Restons mesurés.', 'Pas assez de jeu.'] },
+    suze: { prise: ['Allez, Tata se lance : @ !'], passe: ['Tata passe son tour.'] }, papi: { prise: ['Regarde bien, petit : @.', 'Papi prend.'], passe: ['Patience. Je passe.'] },
+    nino: { prise: ['Moi ! Moi ! @ !'], passe: ['Euh… je passe.'] }, irma: { prise: ['Les cartes me l\'ont dit : @.'], passe: ['Mauvais présage.'] },
+    capitaine: { prise: ['Cap sur @ !'], passe: ['On reste à quai.'] }, comtesse: { prise: ['@, naturellement.'], passe: ['Très peu pour moi.'] }
+  };
+  var dernierDit = '';
+  function phrase(p, quoi, couleur) {
+    var propres = (DITS[P.persos[p]] || {})[quoi] || [], l = propres.concat(propres, PHRASES[quoi]).filter(function (x) { return x !== dernierDit; }), t = l[Math.floor(Math.random() * l.length)];
+    dernierDit = t;
+    return couleur === undefined ? t : t.replace('@', R.COULEURS[couleur] + ' ' + D.icone(couleur));
+  }
+
+  function lancer(neuve) {
+    fil++;
+    pause = false;
+    gardes = [];
+    ecranNom = 'table';
+    T.vider();
+    T.mainAffichee = [];
+    montrerTable(true);
+    T.boutonConseil.style.visibility = J.NIVEAUX[P.niveau].aide ? '' : 'hidden';
+    asseoir();
+    T.ecrireScore(P.score, enDonne(P.donne));
+    M.commencer('Partie ' + J.NIVEAUX[P.niveau].nom, function () { return 'donne ' + (P ? P.donnes : 0); });
+    boucle(neuve);
+  }
+  async function boucle(neuve) {
+    if (neuve && !robot) {
+      T.dire(2, 'On fait équipe, ' + echapper(personne(0)) + ' !', 2);
+      T.humeur(2, 'content', 2);
+      await souffler(1.4);
+    }
+    for (;;) {
+      if (P.fini) return finDePartie();
+      if (!P.donne) await distribuer();
+      else {
+        T.vider();
+        T.mainAffichee = [];
+        dosDe(P.donne);
+        jeton(P.donne);
+        redessiner();
+        if (P.donne.atout >= 0) T.ecrireAtout(P.donne.atout, preneurDit(P.donne));
+      }
+      if (P.donne.preneur < 0 && !await encheres()) continue;
+      if (!P.donne.fini) await jouerDonne();
+      await finDeDonne();
+    }
+  }
+  async function distribuer() {
+    var d, k, p;
+    P.donneur = (P.donneur + 1) % 4;
+    P.donne = d = R.donner(P.donneur, R.melanger(R.hasard), P.annonces);
+    P.donnes++;
+    P.compte = false;
+    P.remarques = null;
+    revue = null;
+    P.humeurs = P.persos.map(function (id) { return id ? J.humeur(id) : 0; });
+    sauver();
+    T.vider();
+    T.taire();
+    jeton(d);
+    T.ecrireScore(P.score, null);
+    message(P.donneur ? echapper(personne(P.donneur)) + ' distribue' : 'Tu distribues');
+    S.effet('melanger');
+    await souffler(0.55);
+    for (k = 1; k <= 8; k++) {
+      p = (P.donneur + k) % 4;
+      S.effet('donner');
+      // Trois cartes chacun, puis deux
+      if (p) T.dos(p, k <= 4 ? 3 : 5);
+      else {
+        var l = R.cartes(d.mains[0]), premieres = 0, rang = (0 - P.donneur + 3) % 4;
+        d.paquet.slice(rang * 3, rang * 3 + 3).forEach(function (c) { premieres |= 1 << c; });
+        T.montrerMain(k <= 4 ? premieres : d.mains[0], -1, P.donneur ? T.geometrie().sieges[P.donneur] : [T.geometrie().cx, T.geometrie().cy]);
+        if (!l.length) return;
+      }
+      await souffler(0.13);
+    }
+    T.retournee(d.retourne);
+    S.effet('carte');
+    await souffler(0.5);
+  }
+  /** Vrai si quelqu'un a pris. */
+  async function encheres() {
+    var d = P.donne, p, c, r, o, niveau = J.NIVEAUX[P.niveau], w;
+    for (;;) {
+      p = d.parle;
+      T.tour(p);
+      if (p || robot) {
+        T.humeur(p, 'pense');
+        o = { humeur: P.humeurs[p], niveau: P.niveau, ami: p === 2 || p === 0, perso: P.persos[p] || 'marcel', marque: [P.score[p & 1], P.score[1 - (p & 1)]], cible: CIBLE };
+        c = J.parler(C.vue(d, p), o);
+        await souffler(0.4 + Math.random() * 0.5);
+      } else c = await demanderPrise(d, niveau);
+      w = d.tour;
+      r = R.parler(d, c);
+      sauver();
+      if (p) {
+        T.dire(p, c >= 0 ? phrase(p, 'prise', c) : phrase(p, 'passe'), c >= 0 ? 2.2 : 1.3);
+        T.humeur(p, c >= 0 ? 'content' : 'normal', 2);
+      } else T.dire(0, c >= 0 ? 'Je prends à ' + R.COULEURS[c] + ' ' + D.icone(c) : 'Je passe.', 1.3);
+      if (r === 'redonne') {
+        await souffler(0.7);
+        message('Personne ne prend : on redonne');
+        await souffler(1.4);
+        P.donne = null;
+        sauver();
+        return false;
+      }
+      if (r === 'prise') break;
+      S.effet('tour');
+      await souffler(0.35);
+      if (d.tour !== w) {
+        message('2e tour : choisis une autre couleur');
+        await souffler(0.7);
+      }
+    }
+    message('');
+    S.effet('prise');
+    T.tour(-1);
+    jeton(d);
+    T.ecrireAtout(d.atout, preneurDit(d));
+    await souffler(1);
+    // Le talon : la retournée au preneur, puis le reste
+    T.retournee(null);
+    S.effet('donner');
+    T.montrerMain(d.mains[0], d.atout, [T.geometrie().cx, T.geometrie().cy]);
+    dosDe(d);
+    T.ecrireScore(P.score, enDonne(d));
+    await souffler(0.7);
+    return true;
+  }
+  function demanderPrise(d, niveau) {
+    var conseil = J.conseilPrise(C.vue(d, 0)), l = [], z = T.choix, marque = -1;
+    S.effet('tour');
+    if (d.tour === 0) l = [{ c: d.retourne >> 3, html: 'Je prends ' + D.icone(d.retourne >> 3) }];
+    else for (var s = 0; s < 4; s++) if (s !== d.retourne >> 3) l.push({ c: s, html: R.COULEURS[s].charAt(0).toUpperCase() + R.COULEURS[s].slice(1) + ' ' + D.icone(s) });
+    l.push({ c: -1, html: 'Je passe' });
+    message('');
+    if (niveau.aide === 2) marque = conseil.couleur;
+    return tenir(new Promise(function (ok) {
+      z.innerHTML = '<div class="dit">' + (niveau.aide === 2 ? '★ ' + raisonPrise(conseil) : d.tour ? 'Quel atout ?' : 'Tu prends à ' + R.COULEURS[d.retourne >> 3] + ' ?') + '</div>';
+      z.hidden = false;
+      var bs = l.map(function (o) {
+        var b = T.creer('button', { className: 'bt', type: 'button', html: o.html + (niveau.aide === 2 && o.c === marque ? ' ★' : '') }, z);
+        b.addEventListener('click', function () {
+          S.effet('oui');
+          z.hidden = true;
+          fermer();
+          fermerPrise = null;
+          T.surConseil = null;
+          message('');
+          ok(o.c);
+        });
+        return b;
+      }), fermer = T.activer(bs, niveau.aide === 2 ? l.findIndex(function (o) { return o.c === marque; }) : l.length - 1, null, { y: function () { if (T.surConseil) T.surConseil(); } });
+      fermerPrise = fermer;
+      T.surConseil = niveau.aide ? function () { z.firstChild.innerHTML = '★ ' + raisonPrise(conseil); } : null;
+    }));
+  }
+  var fermerPrise = null;
+  function raisonPrise(c) {
+    if (c.couleur >= 0) return (c.points > C.SEUIL[0] + 18 ? 'Très belle main : prends à ' : 'Prends à ') + R.COULEURS[c.couleur] + ' ' + D.icone(c.couleur, true);
+    return c.points > C.SEUIL[0] - 8 ? 'Un peu juste : passe' : 'Main trop faible : passe';
+  }
+  function modeles() {
+    var m = joueur && !robot && J.NIVEAUX[P.niveau].retient && memoire.joueurs[joueur.id];
+    return m && m.donnes >= 10 ? [J.modele(m), C.MODELE, C.MODELE, C.MODELE] : null;
+  }
+  async function jouerDonne() {
+    var d = P.donne, niveau = J.NIVEAUX[P.niveau], p, r, c, rep, connus = modeles(), g;
+    if (d.annonces && !d.plis.length && !d.pli.length) await direAnnonces(d);
+    while (!d.fini) {
+      p = d.main;
+      T.tour(p);
+      if (p || robot) {
+        T.humeur(p, 'pense');
+        rep = await tenir(Promise.all([reflechir('carte', { vue: C.vue(d, p), o: { niveau: robot && !p ? robot.niveau : P.niveau, ami: p === 2 || !!robot && !p && robot.niveau > 1, perso: P.persos[p] || 'marcel', modeles: connus, cran: cran() } }), T.attendre(0.32 + Math.random() * 0.45)]));
+        c = rep[0].carte;
+        T.humeur(p, 'normal');
+      } else c = await demanderCarte(d, niveau);
+      g = d.pli.length;
+      r = R.jouer(d, c);
+      if (d.fini) compter(d);
+      sauver();
+      T.jouer(c, p, g);
+      if (p) T.dos(p, R.compter(d.mains[p]));
+      else T.montrerMain(d.mains[0], d.atout);
+      if (r.belote) {
+        T.dire(p, r.belote === 1 ? 'Belote !' : 'Rebelote !', 1.8);
+        S.effet('belote');
+        T.humeur(p, 'content', 2);
+        if (!p && r.belote === 2) medaille('belote');
+      }
+      if (!r.pli) {
+        await souffler(0.12);
+        continue;
+      }
+      T.tour(-1);
+      T.maitre(r.pli.cartes[(r.pli.gagnant - r.pli.entame + 4) % 4]);
+      S.effet('gagne');
+      if (!(r.pli.gagnant & 1)) M.vibrer(18);
+      if (Math.random() < 0.22 && r.pli.gagnant && r.pli.points >= 14) {
+        T.dire(r.pli.gagnant, phrase(r.pli.gagnant, 'pli'), 1.5);
+        T.humeur(r.pli.gagnant, 'content', 1.5);
+      } else if (!r.pli.gagnant && r.pli.points >= 21 && Math.random() < 0.5) {
+        T.dire(2, phrase(2, 'ami'), 1.5);
+        T.humeur(2, 'content', 1.5);
+      } else if (r.pli.points >= 21 && !(r.pli.gagnant & 1)) T.humeur(1 + 2 * (Math.random() < 0.5), 'fache', 1.6);
+      await souffler(0.95);
+      T.ramasser(r.pli.cartes, r.pli.gagnant, r.pli.points);
+      T.ecrireScore(P.score, enDonne(d));
+      await souffler(0.42);
+    }
+  }
+  async function direAnnonces(d) {
+    for (var k = 1; k <= 4; k++) {
+      var p = (d.donneur + k) % 4, l = d.tirages.filter(function (a) { return a.place === p; });
+      if (!l.length) continue;
+      T.dire(p, l.map(function (a) { return a.type === 'carré' ? 'Carré de ' + R.NOMS[a.rang] + (a.rang === 2 || a.rang === 3 || a.rang === 7 ? '' : 's') : a.type.charAt(0).toUpperCase() + a.type.slice(1) + (a.compte ? ' ' + (a.rang === 7 ? 'à l\'as' : a.rang === 5 ? 'à la dame' : 'au ' + R.NOMS[a.rang]) : ''); }).join(', ') + ' !', 2.2);
+      S.effet('oui');
+      await souffler(1.3);
+    }
+  }
+  async function demanderCarte(d, niveau) {
+    var v = C.vue(d, 0), ok = R.permises(v.main, v.pli, v.atout), rep = null, rang = -1, debut = d.pli.length === 0;
+    message('');
+    if (niveau.aide === 2) {
+      rep = await tenir(reflechir('conseil', { vue: v }));
+      rang = rep.carte;
+      message('★ ' + rep.raison);
+    } else if (debut && d.plis.length === 0) message('À toi de commencer');
+    else if (d.plis.length < 2 && P.donnes < 3) message('À toi !');
+    S.effet('tour');
+    var promesse = T.demanderCarte(ok, ok !== v.main, rang);
+    if (rep) T.conseiller(rep.carte);
+    T.surConseil = niveau.aide === 1 ? function () {
+      if (conseilEnCours) return;
+      conseilEnCours = true;
+      message('…');
+      tenir(reflechir('conseil', { vue: v })).then(function (r) {
+        conseilEnCours = false;
+        if (P.donne !== d || d.main !== 0 || d.fini) return;
+        message('★ ' + r.raison);
+        T.conseiller(r.carte);
+      });
+    } : null;
+    T.refuser = function (c) { message(refus(v, c)); };
+    var c = await tenir(promesse);
+    T.surConseil = null;
+    message('');
+    return c;
+  }
+  /** Pourquoi une carte est interdite. */
+  function refus(v, c) {
+    var s = v.pli[0] >> 3;
+    if (v.main >>> 8 * s & 255 && c >> 3 !== s) return 'Il faut fournir du ' + R.COULEURS[s] + ' ' + D.icone(s, true);
+    if (s === v.atout || c >> 3 === v.atout) return 'Il faut monter : joue un atout plus fort';
+    return 'Il faut couper avec un atout ' + D.icone(v.atout, true);
+  }
+
+  // Comptes
+  /** Ajoute les points tout de suite, une seule fois : rien ne se perd si on ferme la page. */
+  function compter(d) {
+    var f = d.fini, t = d.preneur & 1, g;
+    if (P.compte) return;
+    P.compte = true;
+    f.avant = P.score.slice();
+    P.score[0] += f.marque[0];
+    P.score[1] += f.marque[1];
+    f.recu = 0;
+    if (f.resultat === 'litige') P.litige += f.litige;
+    else if (P.litige) {
+      g = f.resultat === 'fait' ? t : 1 - t;
+      P.score[g] += P.litige;
+      f.recu = P.litige;
+      f.recuPar = g;
+      P.litige = 0;
+    }
+    P.pire = Math.max(P.pire, P.score[1] - P.score[0]);
+    P.histoire = P.histoire.concat([f.resultat.charAt(0) + d.preneur]).slice(-40);
+    if ((P.score[0] >= CIBLE || P.score[1] >= CIBLE) && P.score[0] !== P.score[1] && !P.litige) P.fini = { gagnant: P.score[0] > P.score[1] ? 0 : 1 };
+    noterDonne(d);
+    if (!robot) {
+      if (f.capot === 0) medaille('capot');
+      if (t === 1 && f.resultat === 'dedans') medaille('dedans');
+      apprendre(d);
+    }
+  }
+  /** Une ligne par donne dans le journal, avec la donne entière : de quoi la rejouer et améliorer les ordinateurs. */
+  function noterDonne(d) {
+    var f = d.fini;
+    M.noter('Donne [' + R.coder(d) + '] ' + J.NIVEAUX[P.niveau].nom + ', ' + (d.preneur ? personne(d.preneur) + ' prend' : 'prise') + ', ' + f.resultat + ', nous ' + f.marque[0] + ', eux ' + f.marque[1]);
+  }
+  function apprendre(d) {
+    var id = joueur.id, moi = P;
+    revue = reflechir('revue', { donne: JSON.parse(JSON.stringify(d)), memoire: memoire.joueurs[id] || null }).then(function (r) {
+      // Avec la carte conseillée à chaque tour, ce n'est pas sa façon de jouer
+      if (P !== moi || J.NIVEAUX[P.niveau].aide < 2) {
+        memoire.joueurs[id] = r.memoire;
+        ecrire(MEMOIRE, memoire);
+      }
+      moi.remarques = r.remarques;
+      if (!r.remarques.length && d.plis.length === 8 && J.NIVEAUX[moi.niveau].aide < 2) moi.sansFaute = true;
+      if (P === moi) sauver();
+      return r.remarques;
+    });
+  }
+  async function finDeDonne() {
+    var d = P.donne, f = d.fini, t = d.preneur & 1, bien = f.resultat === 'fait' ? !t : f.resultat === 'dedans' ? !!t : false, nom = echapper(personne(d.preneur)), titreFin, i, lignes = '', noms = ['Nous', 'Eux'];
+    T.vider();
+    T.ecrireScore(P.score, null);
+    for (i = 1; i < 4; i++) T.humeur(i, f.resultat === 'litige' ? 'surpris' : (i & 1 ? !bien : bien) ? 'content' : 'fache', 4);
+    S.effet(f.capot >= 0 && bien ? 'capot' : bien ? 'fait' : f.resultat === 'litige' ? 'tour' : 'dedans');
+    if (bien) M.vibrer(60);
+    if (robot) {
+      robot.donnes.push({ preneur: d.preneur, resultat: f.resultat, marque: f.marque, capot: f.capot });
+      await souffler(1.2);
+      P.donne = null;
+      return;
+    }
+    if (P.sansFaute) medaille('fautes');
+    titreFin = f.capot >= 0 ? f.capot ? 'Capot pour eux…' : 'Capot ! Tous les plis !' : f.resultat === 'litige' ? 'Égalité : litige !' : t ? f.resultat === 'fait' ? 'Contrat réussi pour eux' : 'Ils sont dedans !' : f.resultat === 'fait' ? 'Contrat réussi !' : 'Dedans…';
+    function ligne(texte, a, b, classe) { return '<tr class="' + (classe || '') + '"><td>' + texte + '</td><td>' + a + '</td><td>' + b + '</td></tr>'; }
+    lignes = '<table><tr><th></th><th>' + noms[0] + '</th><th>' + noms[1] + '</th></tr>' + ligne('Cartes', f.cartes[0], f.cartes[1]);
+    if (f.belote[0] + f.belote[1]) lignes += ligne('Belote', f.belote[0] || '', f.belote[1] || '');
+    if (f.annonces[0] + f.annonces[1]) lignes += ligne('Annonces', f.annonces[0] || '', f.annonces[1] || '');
+    if (f.recu) lignes += ligne('Litige gagné', f.recuPar ? '' : f.recu, f.recuPar ? f.recu : '');
+    lignes += ligne('Marqués', f.marque[0] + (f.recu && !f.recuPar ? f.recu : 0), f.marque[1] + (f.recu && f.recuPar ? f.recu : 0), 'total') + '</table>';
+    var explique = f.resultat === 'dedans' ? (t ? nom + ' a pris et n\'a pas fait la moitié.' : (d.preneur ? nom + ' a' : 'Tu as') + ' pris, il fallait plus de la moitié.') : f.resultat === 'litige' ? f.litige + ' points en jeu à la prochaine donne.' : d.preneur ? nom + ' avait pris à ' + R.COULEURS[d.atout] + '.' : 'Tu avais pris à ' + R.COULEURS[d.atout] + '.';
+    for (;;) {
+      ecranNom = 'compte';
+      i = await tenir(panneau({ titre: titreFin, haut: '<p>' + explique + '</p>' + lignes + jauges(), colonnes: 2, retour: false, boutons: [{ nom: P.fini ? 'Résultat' : 'Donne suivante' }, { nom: 'Revoir la donne', detail: ' ' }], pret: function (v, l) {
+        setTimeout(function () { [].forEach.call(v.querySelectorAll('.jauge u'), function (u) { u.style.width = u.dataset.l + '%'; }); }, 60);
+        var ecrit = function (r) {
+          var e = l[1].querySelector('small');
+          if (e) e.textContent = !r ? 'Toutes les cartes' : r.length ? r.length + (r.length > 1 ? ' coups à revoir' : ' coup à revoir') : 'Aucune erreur !';
+        };
+        ecrit(P.remarques);
+        if (!P.remarques && revue) revue.then(ecrit);
+      } }));
+      if (i !== 1) break;
+      await tenir(revoir(d, P.remarques || []));
+    }
+    ecranNom = 'table';
+    if (P.sansFaute) {
+      medaille('fautes');
+      delete P.sansFaute;
+    }
+    P.donne = null;
+    sauver();
+    await tenir(montrerMedailles());
+  }
+  function jauges() {
+    return [0, 1].map(function (i) { return '<div style="display:flex;align-items:center;gap:.6em"><b style="width:3em;text-align:right">' + ['Nous', 'Eux'][i] + '</b><div class="jauge' + (i ? ' eux' : '') + '" style="width:min(56vw,64vmin)"><u data-l="' + Math.min(100, P.score[i] / CIBLE * 100) + '"></u></div><b style="width:3em;text-align:left">' + P.score[i] + '</b></div>'; }).join('') + '<p>Premier à ' + CIBLE + '</p>';
+  }
+
+  /** La donne à cartes ouvertes, pli par pli : chacun voit que rien n'était arrangé, et où il aurait gagné des points. */
+  function revoir(d, remarques) {
+    ecranNom = 'revue';
+    return new Promise(function (ok) {
+      var W = window.innerWidth, H = window.innerHeight, v = T.creer('div', { id: 'revue' }), k = 0, z, l, fermer, ordre = [2, 1, 3, 0];
+      v.style.setProperty('--rw', Math.min((W * 0.94 - Math.max(64, W * 0.1)) / 8.7, H * 0.128 / 1.533) + 'px');
+      v.innerHTML = '<h2 style="font-size:max(24px,4.6vmin);color:#ffe08a"></h2>' + ordre.map(function (p) {
+        return '<div class="mainj" data-p="' + p + '"><b style="min-width:max(58px,9vw)">' + echapper(p ? personne(p) : 'Toi') + '</b><span>' + T.ranger(d.depart[p], d.atout).map(function (c) { return '<i class="mini c' + c + '" data-c="' + c + '"></i>'; }).join('') + '</span></div>';
+      }).join('') + '<p></p><div class="ligne" style="display:flex;gap:max(10px,1.8vmin)"></div>';
+      z = v.lastChild;
+      l = ['Avant', 'Après', 'Fini'].map(function (n, i) {
+        var b = T.creer('button', { className: 'bt', type: 'button', textContent: n }, z);
+        b.addEventListener('click', function () {
+          if (i === 2 || i === 1 && k === 7) return fin();
+          S.effet('choix');
+          k = Math.max(0, k + (i ? 1 : -1));
+          montrer();
+        });
+        return b;
+      });
+      function fin() {
+        fermer();
+        v.remove();
+        ok();
+      }
+      function montrer() {
+        var joues = {}, la = {}, r = remarques.filter(function (x) { return x.pli === k; })[0], p = d.plis[k];
+        d.plis.slice(0, k).forEach(function (q) { q.cartes.forEach(function (c) { joues[c] = 1; }); });
+        p.cartes.forEach(function (c) { la[c] = 1; });
+        [].forEach.call(v.querySelectorAll('.mini'), function (e) {
+          e.classList.toggle('vide', !!joues[e.dataset.c]);
+          e.classList.toggle('la', !!la[e.dataset.c]);
+          e.classList.toggle('mieux', !!r && +e.dataset.c === r.mieux);
+        });
+        v.querySelector('h2').innerHTML = 'Pli ' + (k + 1) + ' sur 8, atout ' + D.icone(d.atout, true);
+        v.querySelector('p').innerHTML = '<span>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points</span>' + (r ? '<span style="color:#7cf0a8">★ Mieux : ' + R.nom(r.mieux) + '. ' + r.raison + '</span>' : '');
+        l[1].textContent = k === 7 ? 'Fini' : 'Après';
+        l[2].style.visibility = k === 7 ? 'hidden' : '';
+      }
+      fermer = T.activer(l, 1, fin, { gauche: function () { l[0].click(); }, droite: function () { if (k < 7) l[1].click(); } });
+      montrer();
+    });
+  }
+
+  // Médailles
+  var MEDAILLES = [['victoire', '🏆', 'Première victoire'], ['capot', '🎩', 'Faire un capot'], ['belote', '👑', 'Belote et rebelote'], ['dedans', '🪤', 'Les mettre dedans'], ['fautes', '💎', 'Une donne sans erreur'], ['remontee', '🚀', 'Gagner après 300 de retard'], ['equipe', '🤝', 'Gagner avec 6 partenaires'], ['champion', '⭐', 'Gagner en Champion']], neuves = [];
+  function medaille(nom) {
+    var e = sauvegardes.emplacements[emplacement];
+    if (robot || !e || reunir('medailles').indexOf(nom) >= 0) return;
+    e.medailles = (e.medailles || []).concat(nom);
+    neuves.push(nom);
+    sauver();
+  }
+  function montrerMedailles() {
+    if (!neuves.length) return Promise.resolve();
+    var m = MEDAILLES.filter(function (x) { return x[0] === neuves[0]; })[0];
+    neuves.shift();
+    S.effet('capot');
+    return panneau({ titre: 'Nouvelle médaille !', haut: '<div style="font-size:clamp(70px,22vmin,220px);line-height:1.1">' + m[1] + '</div><p>' + m[2] + '</p>', boutons: [{ nom: 'Super !' }] }).then(montrerMedailles);
+  }
+  async function finDePartie() {
+    var e = sauvegardes.emplacements[emplacement], bien = P.fini.gagnant === 0, avant = ouverts(), apres, invites, ami = P.persos[2], niveau = P.niveau, i;
+    ecranNom = 'fin';
+    T.vider();
+    T.ecrireScore(P.score, null);
+    if (robot) {
+      robot.parties.push({ gagnant: P.fini.gagnant, score: P.score.slice(), donnes: P.donnes });
+      robot.suite();
+      return;
+    }
+    if (!P.rangee) {
+      P.rangee = true;
+      M.finir(bien ? 'gagné' : 'perdu', P.score.join(' à ') + ' avec ' + personne(2) + ', ' + P.donnes + ' donnes');
+      e.jouees = (e.jouees || 0) + 1;
+      if (bien) {
+        e.gagnees = (e.gagnees || 0) + 1;
+        if ((e.equipiers || []).indexOf(ami) < 0) e.equipiers = (e.equipiers || []).concat(ami);
+        medaille('victoire');
+        if (P.pire >= 300) medaille('remontee');
+        if (niveau === 3) medaille('champion');
+        if (reunir('equipiers').filter(function (x, k, l) { return l.indexOf(x) === k; }).length >= 6) medaille('equipe');
+      }
+      if (niveau === 2) {
+        memoire.crans = memoire.crans || {};
+        memoire.crans[joueur.id] = Math.max(0, Math.min(J.CRANS.length - 1, cran() + (bien ? 1 : -1)));
+        ecrire(MEMOIRE, memoire);
+      }
+      sauver();
+    }
+    S.effet(bien ? 'capot' : 'dedans');
+    M.vibrer(bien ? 200 : 80);
+    apres = ouverts();
+    invites = apres.filter(function (k) { return avant.indexOf(k) < 0; });
+    await tenir(montrerMedailles());
+    for (;;) {
+      ecranNom = 'fin';
+      i = await tenir(panneau({ titre: bien ? 'Vous avez gagné !' : 'Ils ont gagné…', haut: '<div class="bande" style="display:flex;justify-content:center"><div style="width:clamp(90px,24vmin,240px)">' + visage(ami, bien ? 'content' : 'fache') + '</div></div><p style="font:400 max(30px,7vmin)/1 \'Lilita One\'">' + P.score[0] + ' à ' + P.score[1] + '</p><p>' + (invites.length ? 'Invité surprise : ' + J.PERSOS[invites[0]].nom + ' arrive au café !' : bien ? 'Belle équipe avec ' + personne(2) + ' !' : 'La revanche ?') + '</p>', retour: false, boutons: [{ nom: 'Rejouer' }, { nom: 'Changer de partenaire' }, { nom: 'Mon carnet' }, { nom: 'Terminer' }] }));
+      if (i !== 2) break;
+      await tenir(carnet());
+    }
+    await tenir(M.avis());
+    if (i === 3) {
+      // La partie finie repart à zéro : elle reste proposée au prochain passage
+      P = partieNeuve(niveau, ami);
+      sauver();
+      titre();
+      return;
+    }
+    if (i === 1) {
+      attente = null;
+      P = partieNeuve(niveau, ami);
+      sauver();
+      changerPartenaire();
+      return;
+    }
+    P = partieNeuve(niveau, ami);
+    sauver();
+    lancer(true);
+  }
+  function changerPartenaire() {
+    var garde = emplacement, ancien = nouvelle, niveau = P.niveau;
+    fil++;
+    montrerTable(false);
+    nouvelle = function (n, ami) {
+      nouvelle = ancien;
+      emplacement = garde;
+      P = partieNeuve(n, ami);
+      sauver();
+      lancer(true);
+    };
+    choisirPartenaire(niveau);
+  }
+
+  /** Ce que le joueur a gagné, et ce que les ordinateurs ont retenu de lui. */
+  function carnet() {
+    var m = memoire.joueurs[joueur.id], ici = reunir('medailles'), g = reunir('gagnees'), n = reunir('jouees'), style = J.styleDe(m), t;
+    t = !m || m.donnes < 10 ? 'Les ordinateurs apprennent à te connaître : ' + (m ? m.donnes : 0) + ' donnes sur 10.' : 'Ils ont retenu ' + m.donnes + ' donnes. ' + (style === 'Attaque' ? 'Ton style : Attaque, tu prends souvent.' : style === 'Sécurité' ? 'Ton style : Sécurité, tu attends du solide.' : 'Ton style : Équilibre.');
+    t += '<br>Tes adversaires en Moyen : cran ' + (cran() + 1) + ' sur ' + J.CRANS.length + '.';
+    if (m && m.prises) t += '<br>Tes prises : ' + m.faites + ' réussies sur ' + m.prises + '.';
+    return panneau({ titre: 'Carnet de ' + echapper(joueur.nom), haut: '<p>' + g + (g > 1 ? ' parties gagnées' : ' partie gagnée') + ' sur ' + n + '</p><p>' + t + '</p><div class="medailles">' + MEDAILLES.map(function (x) { return '<div class="' + (ici.indexOf(x[0]) < 0 ? 'non' : '') + '"><span>' + (ici.indexOf(x[0]) < 0 ? '🔒' : x[1]) + '</span>' + x[2] + '</div>'; }).join('') + '</div>', boutons: [{ nom: 'Retour' }] });
+  }
+
+  // Options et pause
+  var VITESSES = ['Lente', 'Normale', 'Rapide'];
+  function regler() {
+    if (reglages.vitesse === undefined) reglages.vitesse = 1;
+    if (!robot) T.vitesse = [1.35, 1, 0.6][reglages.vitesse];
+    S.regler(reglages.musique === false || !!robot, reglages.sons === false || !!robot);
+    ecrire(REGLAGES, reglages);
+  }
+  function options(retour, enJeu) {
+    function noms() {
+      return ['Vitesse : ' + VITESSES[reglages.vitesse], 'Musique : ' + (reglages.musique === false ? 'non' : 'oui'), 'Sons : ' + (reglages.sons === false ? 'non' : 'oui'), 'Annonces : ' + (reglages.annonces ? 'oui' : 'non') + '<small>Tierce, carré… à la prochaine partie</small>'];
+    }
+    var l = noms().map(function (n) { return { html: n, effet: 'choix' }; });
+    if (!enJeu) l.push({ nom: 'Garder une copie', detail: 'Un fichier' }, { nom: 'Reprendre une copie' }, { nom: 'Effacer une partie' });
+    l.push({ nom: 'Retour' });
+    panneau({ titre: 'Options', boutons: l, colonnes: 2, rester: function (i, b) {
+      if (i > 3) {
+        if (i === 4 && !enJeu) exporter();
+        return i === 4 && !enJeu;
+      }
+      if (i === 0) reglages.vitesse = (reglages.vitesse + 1) % 3;
+      if (i === 1) reglages.musique = reglages.musique === false;
+      if (i === 2) reglages.sons = reglages.sons === false;
+      if (i === 3) reglages.annonces = !reglages.annonces;
+      regler();
+      noms().forEach(function (n, k) { b[k].innerHTML = n; });
+      return true;
+    } }).then(function (i) {
+      if (!enJeu && i === 5) importer();
+      if (!enJeu && i === 6) effacer();
+      else retour();
+    });
+  }
+  function exporter() {
+    var a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify({ version: 2, emplacements: sauvegardes.emplacements, memoire: memoire })], { type: 'application/json' }));
+    a.href = u;
+    a.download = 'Belote-parties.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 5000);
+  }
+  function importer() {
+    var i = document.createElement('input');
+    i.type = 'file';
+    i.accept = '.json,application/json';
+    i.onchange = function () {
+      if (!i.files[0]) return;
+      i.files[0].text().then(function (t) {
+        var m = JSON.parse(t);
+        if (!m || !m.emplacements) throw new Error('Fichier de parties non reconnu');
+        // Rien n'est écrasé : une partie différente au même nom reçoit une nouvelle place
+        Object.keys(m.emplacements).forEach(function (k) {
+          var p = m.emplacements[k], n = 1, cle = k, ici = sauvegardes.emplacements[k];
+          if (!p || !p.etat || !Array.isArray(p.etat.score) || !p.modifie || ici && ici.modifie === p.modifie) return;
+          while (sauvegardes.emplacements[cle]) cle = k.split('~')[0] + '~importee-' + ++n;
+          if (cle !== k) p.partie = 'Importée ' + n;
+          sauvegardes.emplacements[cle] = p;
+        });
+        if (m.memoire && m.memoire.joueurs) Object.keys(m.memoire.joueurs).forEach(function (k) {
+          var ici = memoire.joueurs[k];
+          if (!ici || ici.donnes < m.memoire.joueurs[k].donnes) memoire.joueurs[k] = m.memoire.joueurs[k];
+        });
+        if (m.memoire && m.memoire.crans) memoire.crans = Object.assign({}, m.memoire.crans, memoire.crans);
+        ecrire(CLE, sauvegardes);
+        ecrire(MEMOIRE, memoire);
+        S.effet('oui');
+      }).catch(function () { S.effet('non'); });
+    };
+    i.click();
+  }
+  function effacer() {
+    var e = sauvegardes.emplacements, l = Object.keys(e).filter(function (k) { return e[k] && e[k].etat && e[k].modifie; });
+    M.demander({ titre: l.length ? 'Quelle partie effacer ?' : 'Aucune partie à effacer', texte: l.length ? 'Un code sera demandé.' : '', choix: l.map(function (k) { return { nom: e[k].nom, detail: e[k].partie }; }).concat('Annuler'), colonnes: 2, choisi: l.length }).then(function (i) {
+      if (!l[i]) return titre();
+      demanderCode(function (bon) {
+        if (!bon) return titre();
+        M.demander({ titre: 'Effacer « ' + e[l[i]].partie + ' » de ' + e[l[i]].nom + ' ?', texte: 'Ce sera définitif.', choix: ['Non', 'Oui, effacer'], colonnes: 2, choisi: 0 }).then(function (r) {
+          if (r === 1) {
+            delete e[l[i]];
+            ecrire(CLE, sauvegardes);
+          }
+          titre();
+        });
+      });
+    });
+  }
+  function demanderCode(suite) {
+    var code = '', l = '123456789'.split('').concat('Effacer', '0', 'Annuler');
+    panneau({ titre: 'Code des parents', haut: '<p id="code" style="font-size:max(34px,7vmin)">○ ○ ○ ○</p>', colonnes: 3, boutons: l.map(function (n) { return { nom: n, effet: 'choix' }; }), rester: function (i) {
+      if (i === 11) return false;
+      code = i === 9 ? '' : code + l[i];
+      if (code === '0000') return false;
+      if (code.length >= 4) {
+        code = '';
+        S.effet('non');
+      }
+      document.getElementById('code').textContent = [0, 1, 2, 3].map(function (k) { return k < code.length ? '●' : '○'; }).join(' ');
+      return true;
+    } }).then(function (i) { suite(i >= 0 && i !== 11 && code === '0000'); });
+  }
+  function arreterPause() {
+    pause = false;
+    T.arret = false;
+    var l = gardes;
+    gardes = [];
+    l.forEach(function (f) { f(); });
+  }
+  function basculerPause() {
+    if (pause) {
+      if (B.voile && B.voile.id === 'pause') B.voile.finir(0);
+      return;
+    }
+    if (ecranNom !== 'table' || robot || document.querySelector('.voile')) return;
+    pause = true;
+    T.arret = true;
+    S.effet('non');
+    menuPause();
+  }
+  T.surPause = basculerPause;
+  function menuPause() {
+    panneau({ id: 'pause', titre: 'Pause', boutons: [{ nom: 'Reprendre' }, { nom: 'Recommencer', detail: 'Nouvelle partie de 1000 points' }, { nom: 'Mon carnet' }, { nom: 'Règles du jeu' }, { nom: 'Options' }, { nom: 'Changer de joueur' }, { nom: 'Quitter', detail: 'La partie est gardée' }], colonnes: window.innerWidth > window.innerHeight ? 2 : 1 }).then(function (i) {
+      if (i <= 0) arreterPause();
+      else if (i === 1) panneau({ titre: 'Recommencer à zéro ?', haut: '<p>Le score de cette partie sera perdu.</p>', boutons: [{ nom: 'Non' }, { nom: 'Oui, recommencer' }], colonnes: 2 }).then(function (r) {
+        if (r !== 1) return menuPause();
+        fermerPriseEtCarte();
+        P = partieNeuve(P.niveau, P.persos[2]);
+        fil++;
+        arreterPause();
+        sauver();
+        lancer(true);
+      });
+      else if (i === 2) carnet().then(menuPause);
+      else if (i === 3) regles().then(menuPause);
+      else if (i === 4) options(menuPause, true);
+      else {
+        sauver();
+        fermerPriseEtCarte();
+        if (i === 6) return quitter();
+        M.finir('arrêté', P.score.join(' à '));
+        fil++;
+        P = null;
+        arreterPause();
+        T.vider();
+        montrerTable(false);
+        quiJoue();
+      }
+    });
+  }
+  function fermerPriseEtCarte() {
+    if (fermerPrise) fermerPrise();
+    fermerPrise = null;
+    T.annulerCarte();
+    T.surConseil = null;
+    conseilEnCours = false;
+  }
+  function regles() {
+    var pages = [
+      ['Le but', 'Toi et ton partenaire, contre les deux autres. Celui qui prend choisit l\'atout : son équipe doit faire plus de la moitié des points. Sinon elle est « dedans » et les autres marquent tout.'],
+      ['Les cartes', 'À l\'atout, du plus fort au plus faible : valet 20, neuf 14, as 11, dix 10, roi 4, dame 3, huit, sept. Dans les autres couleurs : as 11, dix 10, roi 4, dame 3, valet 2, neuf, huit, sept.'],
+      ['Jouer', 'Tu dois fournir la couleur demandée. Si tu n\'en as pas, tu coupes à l\'atout, sauf si ton partenaire gagne le pli. À l\'atout, il faut monter si tu peux.'],
+      ['En plus', 'Le dernier pli vaut 10 points. Roi et dame d\'atout dans la même main : belote, 20 points. Tous les plis : capot, 252 points.']
+    ];
+    function page(k) {
+      return panneau({ titre: pages[k][0], haut: '<p style="max-width:34em;font-size:max(18px,3.4vmin);line-height:1.45">' + pages[k][1] + '</p>', boutons: [{ nom: k < 3 ? 'Suite' : 'Compris !' }, { nom: 'Fermer' }].slice(0, k < 3 ? 2 : 1), colonnes: k < 3 ? 2 : 1 }).then(function (i) { return i === 0 && k < 3 ? page(k + 1) : null; });
+    }
+    return page(0);
+  }
+
+  // Robot : joue des parties entières à la place du joueur. Aucune sauvegarde n'est touchée.
+  window.BeloteJeu = {
+    version: B.VERSION,
+    etat: function () { return { ecran: ecranNom, partie: P, robot: robot, pause: pause, joueur: joueur, ouvrier: !!ouvrier }; },
+    robot: function (o) {
+      o = o || {};
+      robot = { niveau: o.niveau === undefined ? 2 : o.niveau, parties: [], donnes: [], reste: o.parties || 1e9, suite: function () {
+        if (--robot.reste <= 0) robot.arret = true;
+        else partir();
+      } };
+      regler();
+      T.vitesse = o.vitesse || 0.5;
+      function partir() {
+        var l = Object.keys(J.PERSOS);
+        P = partieNeuve(o.table === undefined ? 2 : o.table, l[Math.floor(Math.random() * l.length)]);
+        emplacement = null;
+        lancer(true);
+      }
+      [].forEach.call(document.querySelectorAll('.voile'), function (v) { v.remove(); });
+      T.activer([], 0, null)();
+      partir();
+    }
+  };
+
+  function agrandir(e) {
+    var r = document.documentElement;
+    if (e.pointerType === 'mouse' || document.fullscreenElement || !r.requestFullscreen) return;
+    r.requestFullscreen().catch(function () { B.sansPleinEcran = true; });
+  }
+  window.addEventListener('pointerup', agrandir);
+  function demarrer() {
+    var faux = Object.keys(B.versions).filter(function (k) { return B.versions[k] !== B.VERSION; }), info = document.getElementById('charge');
+    if (faux.length) {
+      info.textContent = 'Fichier non à jour : ' + faux.join(', ');
+      return;
+    }
+    lancerOuvrier();
+    T.installer();
+    T.brancher();
+    T.boutonPause.addEventListener('click', basculerPause);
+    T.boutonConseil.addEventListener('click', function () { if (T.surConseil) T.surConseil(); });
+    regler();
+    info.remove();
+    requestAnimationFrame(T.image);
+    titre();
+    B.pret = true;
+  }
+  window.addEventListener('pagehide', sauver);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { if (!pause) basculerPause(); sauver(); } });
+  Promise.race([document.fonts ? Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('800 30px Nunito')]) : Promise.resolve(), new Promise(function (r) { setTimeout(r, 2500); })]).then(demarrer, demarrer);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { B.sansReseau = true; });
+})();

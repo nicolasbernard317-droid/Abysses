@@ -1,5 +1,5 @@
 /**
- * robot - v1.2 - 28/12/2026
+ * robot - v1.3 - 29/12/2026
  * Joueur automatique des jeux de la bibliothèque. Chargé par manette.js, seulement quand le robot est demandé.
  * Un pilote par jeu. Les sauvegardes sont en lecture seule pendant qu'il joue.
  */
@@ -440,7 +440,13 @@
     window.DeuxRives.robot([n === undefined ? 2 : n, 1]);
   }
 
+  // Belote du café : une partie après l'autre, à la place du joueur
+  function piloterBelote() {
+    window.BeloteJeu.robot({ niveau: { debutant: 0, moyen: 2 }[window.niveauRobot] === undefined ? 3 : { debutant: 0, moyen: 2 }[window.niveauRobot] });
+  }
+
   if (window.DeuxRives) piloterConquete();
+  else if (window.BeloteJeu) piloterBelote();
   else if (jeu === 'orbite-zero' && window.orbite) piloterVaisseau();
   else if (window.Flipper) piloterFlipper();
   else if (window.jeu) piloterPlateforme();
