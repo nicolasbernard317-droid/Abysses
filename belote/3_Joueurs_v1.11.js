@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.10 - 29/12/2026
+ * 3_Joueurs - v1.11 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.10';
+  B.versions['3_Joueurs'] = '1.11';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -82,6 +82,10 @@
   J.sansAtout = function (v, r) { r.valeurs = r.valeurs.map(function (y, i) { return r.cartes[i] >> 3 === v.atout ? -999 : y; }); };
   /** Choisit une carte. Renvoie { carte, valeurs }. */
   J.jouer = function (v, o) {
+    var r = choisir(v, o), c = B.Manuel.viderCouleur(v, r.carte);
+    return c < 0 ? r : { carte: c, regle: 'vider' };
+  };
+  function choisir(v, o) {
     var a = J.NIVEAUX[o.niveau][o.ami ? 'ami' : 'adverse'], l = R.cartes(R.permises(v.main, v.pli, v.atout)), p = J.PERSOS[o.perso], r, plus, s, x, w;
     if (o.niveau === 2 && !o.ami && o.cran !== undefined) a = Object.assign({}, a, { mondes: J.CRANS[o.cran], fin: o.cran > 4 ? 4 : 3, temps: 600 });
     if (l.length === 1) return { carte: l[0] };
@@ -120,7 +124,7 @@
       if (x < 0) return { carte: r.cartes[i], regle: r.regles[i], mondes: r.mondes };
     }
     return { carte: r.cartes[r.valeurs.indexOf(plus)], mondes: r.mondes };
-  };
+  }
 
   // Mémoire d'un joueur
   J.nouvelleMemoire = function () { return { version: 1, donnes: 0, paroles: 0, prises: 0, faites: 0, seuil: C.SEUIL.slice(), poids: null, erreurs: 0, tours: 0 }; };
@@ -259,6 +263,8 @@
     var a = C.analyser(v, { mondes: mondes || 120, fin: 4, temps: 450, manuel: 3, idee: J.IDEE, habitudes: habitudes }), c;
     if (B.Manuel.atoutInterdit(v)) J.sansAtout(v, a);
     c = J.meilleure(v, a);
+    g = B.Manuel.viderCouleur(v, c);
+    if (g >= 0) return { carte: g, raison: B.Manuel.TEXTES.vider };
     return { carte: c, raison: J.raison(v, c, habitudes) };
   };
   /** Conseil pour la prise : { couleur, force: 0 à 1 }. */

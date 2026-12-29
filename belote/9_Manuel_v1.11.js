@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.10 - 29/12/2026
+ * 9_Manuel - v1.11 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.10';
+  B.versions['9_Manuel'] = '1.11';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -329,6 +329,23 @@
     return l[0];
   };
   /**
+   * J'ai pris, je me défausse et il me reste de l'atout : plutôt que d'appeler avec une petite carte, jeter ma carte seule pour couper cette couleur ensuite.
+   * Trouvé en relisant un pli signalé par Nicolas : +13 points sur 380 cas (outils/belote/vider_reel.cjs).
+   * @param {number} x Carte que le joueur allait poser
+   * @return {number} La carte seule à jeter, ou -1 s'il n'y a rien à changer
+   */
+  X.viderCouleur = function (v, x) {
+    var A = v.atout, d, o, seules;
+    if (v.preneur !== v.place || !v.pli.length || v.plis.length > 6) return -1;
+    d = v.pli[0] >> 3;
+    if (d === A || x >> 3 === A || (x & 7) > 2 || v.main >>> 8 * d & COULEUR || !(v.main >>> 8 * A & COULEUR)) return -1;
+    o = lire(v);
+    // Est-ce bien un appel ? Une petite carte sous une carte maîtresse, et pas déjà une carte seule
+    if (!(v.main >>> maitresse(x >> 3, o.tombees, A) & 1) || nb(v.main >>> 8 * (x >> 3) & COULEUR) < 2) return -1;
+    seules = R.cartes(v.main).filter(function (c) { return c >> 3 !== A && (c & 7) !== 7 && (c & 7) !== 3 && nb(v.main >>> 8 * (c >> 3) & COULEUR) === 1; }).sort(function (a, b) { return R.points(a, A) - R.points(b, A); });
+    return seules.length ? seules[0] : -1;
+  };
+  /**
    * La base du jeu : mon équipe a pris, j'ai la main, il faut faire tomber les atouts. Même règle pour tous les personnages, tous les niveaux et le conseil.
    * Règles de Nicolas, vérifiées sur des milliers de donnes jouées des deux façons (outils/belote/atout_reel.cjs et atout_carte.cjs).
    * @return {{carte: number, regle: string}|null} null : rien d'imposé, le calcul choisit
@@ -387,6 +404,7 @@
     coupe: 'Peu d\'atouts : vide cette couleur pour couper ensuite.',
     couper: 'Coupe avec ton plus petit atout qui suffit.',
     sur: 'Prends ce pli à coup sûr.',
+    vider: 'Tu as pris : jette ta carte seule, tu couperas ensuite.',
     couperRoi: 'Le roi de ton partenaire peut se faire prendre : coupe petit.',
     troisieme: 'Un adversaire joue après toi : pose ton as maintenant.',
     garder: 'Garde ton as : tu prendras leur dix plus tard.',
