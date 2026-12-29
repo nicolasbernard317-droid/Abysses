@@ -1,11 +1,11 @@
 /**
- * 14_Histoire - v1.4 - 29/12/2026
+ * 14_Histoire - v1.5 - 29/12/2026
  * L'affaire du Grand Cor : personnages, scènes à bulles, coupable de la partie, chèvre de la carte et petites phrases.
  * Dans la partie : histoire = { coupable: 0 à 2, vues: [scènes déjà montrées], tour: tour de la dernière scène }.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles, TRAIT = '#20202c';
-  DR.versions['14_Histoire'] = '1.4';
+  DR.versions['14_Histoire'] = '1.5';
   DR.scenes = DR.scenes || {};
   var H = DR.Histoire = {}, TOPAZE = 0, CORBEAU = 1, CHEVRE = 2;
   function hasard(l) { return l[Math.floor(Math.random() * l.length)]; }
@@ -28,6 +28,9 @@
     'Combat en mer perdu': ['Le bateau a une fuite. Enfin, une grande.'],
     'Donjon gagné': ['La clé était sous le paillasson.'],
     'Donjon perdu': ['Ils avaient fermé à clé.'],
+    'Défi gagné': ['La cible demande à changer de métier.', 'Biscotte applaudit avec les cornes.', 'Même la cible n\'a rien vu venir.'],
+    'Défi perdu': ['Le vent a triché.', 'La cible a bougé. Si, si.', 'C\'était un échauffement.'],
+    'tir raté': ['Biscotte l\'a échappé belle !', 'Un nuage a été touché.', 'À côté ! La cible ricane.', 'Pauvre buisson !'],
     'Poursuite gagné': ['Madame Topaze demande un reçu.']
   };
   PHRASES['Poursuite perdu'] = PHRASES['Poursuite gagné'];

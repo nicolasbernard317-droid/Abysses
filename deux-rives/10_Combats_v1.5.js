@@ -1,10 +1,10 @@
 /**
- * 10_Combats - v1.4 - 29/12/2026
+ * 10_Combats - v1.5 - 29/12/2026
  * Écrans d'action : bataille à terre, bataille navale, assaut du donjon et poursuite en mer.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, B = DR.Bataille, N = DR.Naval, T = DR.Donjon, V = DR.Poursuite, borner = DR.borner, M = window.MesJeux, R = DR.Regles, PAS = 1 / 60;
-  DR.versions['10_Combats'] = '1.4';
+  DR.versions['10_Combats'] = '1.5';
   var NOMS = [{ tireur: 'Haches', cavalier: 'Cavaliers', cata: 'Catapulte' }, { tireur: 'Archers', cavalier: 'Chevaliers', cata: 'Catapulte' }];
 
   /**
@@ -35,6 +35,8 @@
         return;
       }
       if (s.phase === 'jeu') {
+        s.images = (s.images || 0) + 1;
+        s.duree = (s.duree || 0) + (cmd.ecart || cmd.dt);
         // Arrêt bref sur un gros choc : on le sent, et aucun appui n'est perdu
         s.calme -= cmd.dt;
         if (s.gel > 0) {
@@ -65,7 +67,7 @@
           s.t = 0;
           s.bilan = k.bilan(s.j);
           s.bilan.blague = s.bilan.prise || DR.Histoire.phrase(k.nom + (s.bilan.bien ? ' gagné' : ' perdu'));
-          if (humain.length) M.finir(e.joueurs === 2 || k.score ? 'fini' : s.bilan.bien ? 'gagné' : 'perdu', k.lieu + (k.score ? ', ' + k.score(s.j) : ''));
+          if (humain.length) M.finir(e.joueurs === 2 || k.score ? 'fini' : s.bilan.bien ? 'gagné' : 'perdu', k.lieu + (k.score ? ', ' + k.score(s.j) : '') + (k.detail ? ', ' + k.detail(s.j) : '') + rythme(s));
           S.jouer('');
           if (k.fete && k.fete(s.j)) {
             s.phase = 'fete';
@@ -112,6 +114,11 @@
     };
     return s;
   }
+  /** Pour le journal : images par seconde pendant le combat, quand l'appareil peine. */
+  function rythme(s) {
+    var n = s.images > 60 ? Math.round(s.images / s.duree) : 60;
+    return n < 50 ? ', ' + n + ' images/s' : '';
+  }
   /** Ordres d'un camp : joueur, ou cerveau de l'ordinateur. */
   function ordres(camp, cmd, premier, cerveau) {
     var j = DR.Jeu.joueurDe(camp);
@@ -141,12 +148,13 @@
       O.jauge(x, a, 40, 454, 22, valeurs[i], DR.CAMPS[c].vif, i === 1);
     });
   }
-  DR.dessinerDoigt = function (x) {
+  /** seul : le bouton B ne sert pas ici. */
+  DR.dessinerDoigt = function (x, seul) {
     var m = DR.Commandes.manche();
     x.globalAlpha = 0.55;
     D.rond(x, m ? m.x0 : 150, m ? m.y0 : 560, 74, 74, 'rgba(0,32,91,.55)', 4);
     D.rond(x, m ? borner(m.x, m.x0 - 60, m.x0 + 60) : 150, m ? borner(m.y, m.y0 - 60, m.y0 + 60) : 560, 34, 34, '#7cc4fa', 3);
-    [[1160, 580, 'A', 62, '#0077c8'], [950, 610, 'B', 48, '#e07a00']].forEach(function (b) {
+    [[1160, 580, 'A', 62, '#0077c8'], [950, 610, 'B', 48, '#e07a00']].slice(0, seul ? 1 : 2).forEach(function (b) {
       D.rond(x, b[0], b[1], b[3], b[3], b[4], 4);
       O.texte(x, b[2], b[0], b[1] + 2, { taille: 46, titre: true });
     });
@@ -322,7 +330,9 @@
       if (Math.random() < 0.5) O.eclat(s.p, 1, { x: px, y: py - haut, v: 12, vie: 0.4, r: 6, c: 'rgba(240,240,240,.6)' });
     });
     O.dessinerParticules(x, s.p);
-    enTete(x, [DR.CAMPS[0].nom, DR.CAMPS[1].nom], [B.courage(b, 0), B.courage(b, 1)], [0, 1]);
+    enTete(x, [DR.CAMPS[0].nom, DR.CAMPS[1].nom], B.barres(b), [0, 1]);
+    O.texte(x, 'Courage', 550, 24, { taille: 20, aligne: 'right', contour: '#20202c' });
+    O.texte(x, 'Courage', 730, 24, { taille: 20, aligne: 'left', contour: '#20202c' });
     horloge(x, b.temps);
     // Escouades : celle qui est dirigée ressort, la recharge se lit d'un coup d'oeil
     b.camps.forEach(function (camp, c) {
@@ -336,6 +346,9 @@
         x.globalAlpha = 1;
       });
     });
+    // Ce qui fait gagner, au début et quand le temps va finir
+    if (s.phase === 'jeu' && (s.t < 7 || b.temps < 12) && [0, 1].some(function (c) { return DR.Jeu.joueurDe(c) >= 0; }))
+      O.texte(x, b.temps < 12 ? 'Bientôt fini : la plus longue barre de courage gagne !' : 'Fais fuir toute l\'armée ennemie !', 640, 166, { taille: 28, couleur: b.temps < 12 ? '#ffd15c' : '#fff', contour: '#20202c' });
     // Comment diriger la troupe choisie, pendant ses premières secondes
     b.camps.forEach(function (camp, c) {
       var type = camp.escouades[camp.actif].type, m = CONSEILS[type];
@@ -367,9 +380,10 @@
         B.avancer(j, [0, 1].map(function (c) { return ordres(c, cmd, premier, function (n) { return B.cerveau(j, c, n, PAS); }); }), PAS);
       },
       effet: effetBataille, dessiner: dessinerBataille,
+      detail: function (j) { return j.fini.horloge ? 'au temps' : 'armée en fuite'; },
       bilan: function (j) {
         var g = j.fini.gagnant;
-        return { bien: bonCote(g), camp: g, titre: bonCote(g) ? 'Victoire !' : 'Repli !', sous: 'Les ' + DR.CAMPS[g].nom + ' gagnent la bataille', prise: DR.sortDesChefs(o.chefs && o.chefs[1 - g], 1 - g) };
+        return { bien: bonCote(g), camp: g, titre: bonCote(g) ? 'Victoire !' : 'Repli !', sous: j.fini.horloge ? 'Temps écoulé : les ' + DR.CAMPS[g].nom + ' ont gardé le plus de courage' : 'Les ' + DR.CAMPS[g].nom + ' gagnent : tous les ' + DR.CAMPS[1 - g].nom + ' ont fui', prise: DR.sortDesChefs(o.chefs && o.chefs[1 - g], 1 - g) };
       }
     }, function (j) { o.fini(j.fini.gagnant, j.fini.reste); });
   };
@@ -732,5 +746,115 @@
         return { bien: humain || DR.Jeu.joueurDe(1 - c) < 0, camp: c, titre: j.pris + ' coffres !', sous: n + ' écus volés' };
       }
     }, function (j) { o.fini(j.pris); });
+  };
+
+  // Défi de tir
+  var CIBLE = { x: 640, y: 318 }, PLACES = [300, 980];
+  function impact(x, camp, l, k, angle) {
+    var px = CIBLE.x + l.x, py = CIBLE.y + l.y;
+    if (camp) D.poser(x, D.flecheVolante(), px, py, 1, 2 * k, angle === undefined ? -0.5 : angle);
+    else D.poser(x, D.hacheVolante(), px, py, 1, 1.25 * k, angle === undefined ? 0.5 : angle);
+  }
+  function dessinerCible(x) {
+    var g = x.lineWidth;
+    D.ombre(x, CIBLE.x, 590, 190, 26);
+    D.membre(x, [CIBLE.x - 60, CIBLE.y, CIBLE.x - 130, 590], '#7f4f22', 14);
+    D.membre(x, [CIBLE.x + 60, CIBLE.y, CIBLE.x + 130, 590], '#7f4f22', 14);
+    D.rond(x, CIBLE.x, CIBLE.y, 166, 166, '#c98b46', 5);
+    var couleurs = ['#ffd15c', '#e0483c', '#3f8fd8', '#33405a', '#f6f1e2'];
+    for (var i = 4; i >= 0; i--) D.rond(x, CIBLE.x, CIBLE.y, DR.Defi.CERCLES[i][0], DR.Defi.CERCLES[i][0], couleurs[i], 2);
+    DR.Defi.CERCLES.forEach(function (c, i) {
+      if (i) O.texte(x, String(c[1]), CIBLE.x, CIBLE.y + (c[0] + DR.Defi.CERCLES[i - 1][0]) / 2 + 1, { taille: 22, titre: true, couleur: i === 4 ? '#33405a' : '#fff' });
+    });
+    x.lineWidth = g;
+  }
+  function effetDefi(e, s) {
+    if (e.type === 'lance') S.effet(e.camp ? 'fleches' : 'haches');
+    if (e.type === 'egalite') {
+      O.mot(s.p, 'Égalité ! Un tir de plus chacun', 640, 330, '#ffd15c', 46);
+      S.effet('tour');
+    }
+    if (e.type !== 'plante' && e.type !== 'rate') return;
+    var px = CIBLE.x + e.x, py = CIBLE.y + e.y;
+    S.effet(e.type === 'rate' ? 'bele' : e.n === 10 ? 'mille' : 'plante');
+    O.mot(s.p, e.n === 10 ? 'Dans le mille !' : e.n ? '+' + e.n : DR.Histoire.phrase('tir raté'), e.n ? px : 640, e.n ? py - 40 : 520, e.n === 10 ? '#ffd15c' : '#fff', e.n ? 46 : 34);
+    O.eclat(s.p, e.n === 10 ? 26 : 8, { x: px, y: py, v: e.n === 10 ? 260 : 130, vie: 0.6, r: 7, c: e.n ? ['#ffd15c', '#fff', '#c98b46'] : ['#7a5a36', '#9a7a4a'], forme: e.n === 10 ? 'etoile' : undefined });
+    if (e.n === 10) s.secousse = 6;
+  }
+  function dessinerDefi(x, s) {
+    var j = s.j, t = s.total, vise = j.phase === 'vise' && s.phase === 'jeu', c = j.tireur;
+    x.drawImage(s.fond.c, 0, 0, 1280, 720);
+    dessinerCible(x);
+    [0, 1].forEach(function (i) { j.lances[i].forEach(function (l) { impact(x, i, l, 1); }); });
+    [0, 1].forEach(function (i) {
+      var pose = i !== c || j.phase === 'pause' ? 'pose' : j.phase === 'vol' ? 'tir' : i ? 'vise' : 'pose';
+      D.ombre(x, PLACES[i], 662, 44, 14);
+      D.poser(x, D.soldat('tireur', i, pose, 0), PLACES[i], 660 - (i === c && vise ? Math.abs(Math.sin(t * 4)) * 5 : 0), i ? -1 : 1, 2);
+    });
+    // La mise, bien en vue
+    D.poser(x, D.coffre(), 640, 662, 1, 1.4);
+    O.texte(x, s.k.enjeu, 640, 694, { taille: 26, titre: true, couleur: '#ffd15c', contour: '#20202c' });
+    if (j.phase === 'vol') {
+      var k = Math.min(1, j.t / DR.Defi.VOL), x0 = PLACES[c] - CIBLE.x, y0 = 580 - CIBLE.y;
+      impact(x, c, { x: x0 + (j.but.x - x0) * k, y: y0 + (j.but.y - y0) * k - Math.sin(k * Math.PI) * 60 }, 2.4 - 1.4 * k, c ? Math.atan2(j.but.y - y0, j.but.x - x0) : k * 18);
+    }
+    if (vise) {
+      var px = CIBLE.x + j.x, py = CIBLE.y + j.y;
+      [['#20202c', 9], [DR.CAMPS[c].clair, 4]].forEach(function (q) {
+        x.strokeStyle = q[0];
+        x.lineWidth = q[1];
+        x.beginPath();
+        x.arc(px, py, 27, 0, 6.29);
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+          x.moveTo(px + d[0] * 14, py + d[1] * 14);
+          x.lineTo(px + d[0] * 40, py + d[1] * 40);
+        });
+        x.stroke();
+      });
+      O.jauge(x, 540, 606, 200, 14, j.temps / DR.Defi.TEMPS, j.temps < 3 ? '#ff6a5a' : '#ffd15c');
+    }
+    O.dessinerParticules(x, s.p);
+    [0, 1].forEach(function (i) {
+      var a = i ? 830 : 14, n = Math.max(DR.Defi.TIRS, j.lances[0].length, j.lances[1].length);
+      O.panneau(x, a, 8, 436, 96, { bord: i === c ? '#ffd15c' : DR.CAMPS[i].vif, trait: i === c ? 5 : 3, fond: DR.CAMPS[i].fonce });
+      D.bouclier(x, a + 34, 38, 23, i);
+      O.texte(x, DR.Jeu.nomDe(i), a + 64, 39, { taille: 28, titre: true, aligne: 'left', max: 230 });
+      for (var q = 0; q < n; q++) {
+        var l = j.lances[i][q];
+        D.rond(x, a + 34 + q * 50, 78, 20, 20, l ? l.points === 10 ? '#ffd15c' : '#f6f1e2' : 'rgba(255,255,255,.16)', 2);
+        if (l) O.texte(x, String(l.points), a + 34 + q * 50, 79, { taille: 24, titre: true, couleur: '#20202c' });
+      }
+      O.texte(x, String(DR.Defi.total(j, i)), a + 404, 56, { taille: 58, titre: true, aligne: 'right' });
+    });
+    O.panneau(x, 500, 8, 280, 58);
+    O.texte(x, j.depart ? 'Départage' : 'Tir ' + Math.min(DR.Defi.TIRS, j.lances[c].length + (j.phase === 'pause' ? 0 : 1)) + ' sur ' + DR.Defi.TIRS, 640, 39, { taille: 30, titre: true });
+    if (!j.niveau) return;
+    // Le vent pousse le tir : la flèche montre de combien
+    var v = j.vent;
+    O.panneau(x, 850, 118, 250, 56, { r: 14 });
+    O.texte(x, Math.abs(v) < 6 ? 'Pas de vent' : 'Vent', Math.abs(v) < 6 ? 975 : 866, 147, { taille: 26, aligne: Math.abs(v) < 6 ? 'center' : 'left' });
+    if (Math.abs(v) < 6) return;
+    var sens = Math.sign(v), bout = 1010 + v * 1.2 + Math.sin(t * 5) * 2;
+    D.membre(x, [1010 - v * 1.2, 146, bout, 146], '#7fe6e0', 5);
+    D.forme(x, [bout, 134, bout + sens * 18, 146, bout, 158], '#7fe6e0', 2.5);
+  }
+  /** o : attaquant (celui qui défie), fini(gagnant) */
+  DR.scenes.defi = function (o) {
+    var c = o.attaquant, e = DR.Jeu.partie, mises = R.mises(e), graine = Math.floor(Math.random() * 1e6), humain = DR.Jeu.joueurDe(c) >= 0;
+    return action({
+      nom: 'Défi', lieu: humain ? 'lancé' : 'reçu', perte: function (q) { return q.type === 'rate' && DR.Jeu.joueurDe(q.camp) >= 0 ? 'tir à côté' : ''; },
+      theme: 'defi', camp: c, titre: 'Défi de tir !', sous: 'Trois tirs chacun, le plus gros total gagne la mise',
+      aides: [['a', DR.Jeu.joueurDe(0) >= 0 && e.joueurs === 1 ? 'Lancer la hache' : e.joueurs === 2 ? 'Tirer' : 'Tirer la flèche']],
+      enjeu: 'Mise : ' + (mises[0] + mises[1]) + ' écus',
+      creer: function () { return DR.Defi.creer({ attaquant: c, niveau: e.joueurs === 2 ? 1 : e.niveau, graine: graine }); },
+      preparer: function (s) { s.fond = F.champ('prairie', graine); },
+      pas: function (j, cmd, premier) { DR.Defi.avancer(j, [0, 1].map(function (q) { return q !== j.tireur ? {} : ordres(q, cmd, premier, function (n) { return DR.Defi.cerveau(j, n); }); }), PAS); },
+      effet: effetDefi, dessiner: dessinerDefi,
+      detail: function (j) { return j.fini.totaux[c] + ' à ' + j.fini.totaux[1 - c]; },
+      bilan: function (j) {
+        var g = j.fini.gagnant, n = mises[1 - g];
+        return { bien: bonCote(g), camp: g, titre: j.fini.totaux[g] + ' à ' + j.fini.totaux[1 - g] + ' !', sous: 'Les ' + DR.CAMPS[g].nom + ' gagnent' + (n ? ' ' + n + (n > 1 ? ' écus' : ' écu') : ', mais la bourse d\'en face était vide') };
+      }
+    }, function (j) { o.fini(j.fini.gagnant); });
   };
 })();

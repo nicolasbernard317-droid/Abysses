@@ -1,10 +1,10 @@
 /**
- * 11_Carte - v1.4 - 29/12/2026
+ * 11_Carte - v1.5 - 29/12/2026
  * Écran de conquête : choix d'une armée, déplacement, tour de l'ordinateur et enchaînement des combats.
  */
 (function () {
   var DR = window.DR, D = DR.Dessin, O = DR.Outils, F = DR.Decors, S = DR.Son, R = DR.Regles, borner = DR.borner, H = DR.Histoire;
-  DR.versions['11_Carte'] = '1.4';
+  DR.versions['11_Carte'] = '1.5';
   var FIN = { x: 1010, y: 664, l: 250, h: 48 }, ACHAT = { x: 1010, y: 604, l: 250, h: 48 };
   var SURPRISES = {
     banquet: ['Banquet !', 'Cette armée a trop mangé, elle ne bouge pas'],
@@ -33,6 +33,7 @@
       if (!s.arme) {
         l.push({ x: FIN.x + FIN.l / 2, y: FIN.y + 20, fin: true });
         if (R.achats(e).length) l.push({ x: ACHAT.x + ACHAT.l / 2, y: ACHAT.y + 20, achat: true });
+        else if (defiable()) l.push({ x: ACHAT.x + ACHAT.l / 2, y: ACHAT.y + 20, defi: true });
       }
       return l;
     }
@@ -48,7 +49,7 @@
       var l = [cap && 'capitale ' + cap, ports && 'ports ' + ports, autres && 'régions ' + autres, info.gain > cap + ports + autres && 'foire ' + (info.gain - cap - ports - autres)].filter(Boolean);
       return '+' + info.gain + ' écus : ' + l.join(', ');
     }
-    function meme(a, b) { return !!a && !!b && (a.fin ? !!b.fin : a.achat ? !!b.achat : a.armee ? a.armee === b.armee : !!b.cible && a.cible.region === b.cible.region); }
+    function meme(a, b) { return !!a && !!b && (a.fin ? !!b.fin : a.achat ? !!b.achat : a.defi ? !!b.defi : a.armee ? a.armee === b.armee : !!b.cible && a.cible.region === b.cible.region); }
     function viser(cmdJ) {
       var l = points(), i = l.findIndex(function (p) { return meme(p, s.vise); });
       if (i < 0) {
@@ -85,6 +86,10 @@
       S.effet('oui');
       if (s.vise.achat) {
         proposerAchat();
+        return;
+      }
+      if (s.vise.defi) {
+        proposerDefi();
         return;
       }
       if (s.vise.armee) {
@@ -224,6 +229,26 @@
       return true;
     }
 
+    function defiable() { return DR.Jeu.joue('raids') && R.defiPossible(e); }
+    /** Le camp qui perd, sans assez d'écus pour une armée, défie l'autre au tir. L'ordinateur aussi, une fois sur deux. */
+    function proposerDefi() {
+      if (!defiable()) return false;
+      function defier() {
+        S.partirAttaque(e.camp, 'defi');
+        DR.Jeu.aller('defi', { attaquant: e.camp, fini: function (g) {
+          var pris = R.apresDefi(e, g);
+          suite([pris + (pris > 1 ? ' écus' : ' écu') + ' pour les ' + DR.CAMPS[g].nom + ' !', 'Le défi est terminé', g]);
+        } });
+      }
+      if (!humain()) {
+        if (Math.random() < 0.5) return false;
+        defier();
+        return true;
+      }
+      s.phase = 'defi';
+      s.menu = O.menu([{ t: 'Lancer le défi !', f: defier }, { t: 'Pas maintenant', f: function () { s.phase = 'jeu'; s.menu = null; s.vise = null; e.defiRefus = e.tour; } }], { x: 440, y: 420, l: 400, h: 66, ecart: 16 });
+      return true;
+    }
     /** Le joueur dépense ses écus : une armée neuve, ou un renfort pour l'armée de son choix. */
     function proposerAchat() {
       var l = R.achats(e);
@@ -303,7 +328,7 @@
         s.vise = null;
         if (info.surprise) annoncer(SURPRISES[info.surprise.type][0], info.surprise.region >= 0 ? DR.REGIONS[info.surprise.region].nom + ' : ' + SURPRISES[info.surprise.type][1].charAt(0).toLowerCase() + SURPRISES[info.surprise.type][1].slice(1) : SURPRISES[info.surprise.type][1], -1, H.phrase(info.surprise.type));
         else annoncer(humain() ? (e.joueurs === 2 ? 'À toi, ' + qui + ' !' : 'À toi de jouer !') : 'Tour des ' + DR.CAMPS[e.camp].nom, info.renfort ? 'Une nouvelle armée arrive à ' + DR.REGIONS[R.capitale[e.camp]].nom : info.gain ? gains(info) : 'Conquiers la capitale ennemie', e.camp, info.retours.length ? info.retours.map(function (k) { return DR.CHEFS[k].nom; }).join(' et ') + (info.retours.length > 1 ? ' sont de retour !' : ' est de retour !') : info.renfort ? H.phrase('renfort') : '');
-        s.raid = s.rachat = true;
+        s.raid = s.rachat = s.defi = true;
         s.achat = humain();
         return;
       }
@@ -329,9 +354,13 @@
         s.raid = false;
         if (proposerRaid()) return;
       }
-      if (s.phase === 'raid') {
+      if (s.phase === 'raid' || s.phase === 'defi') {
         O.majMenu(s.menu, cmd, s.menu.options[1].f);
         return;
+      }
+      if (s.defi) {
+        s.defi = false;
+        if (proposerDefi()) return;
       }
       if (!humain()) {
         if (s.t < 0.55) return;
@@ -342,7 +371,7 @@
         return;
       }
       // Plus rien à déplacer : le tour finit seul, sauf s'il reste de quoi acheter
-      if (!R.pretes(e).length && !R.achats(e).length) {
+      if (!R.pretes(e).length && !R.achats(e).length && !(defiable() && e.defiRefus !== e.tour)) {
         if (s.t > 0.7) finir();
         return;
       }
@@ -357,12 +386,12 @@
           valider();
           return;
         }
-        if (p.x > ACHAT.x && p.y > ACHAT.y - 6 && !s.arme && R.achats(e).length) {
-          s.vise = { achat: true };
+        if (p.x > ACHAT.x && p.y > ACHAT.y - 6 && !s.arme && (R.achats(e).length || defiable())) {
+          s.vise = R.achats(e).length ? { achat: true } : { defi: true };
           valider();
           return;
         }
-        var l = points().filter(function (q) { return !q.fin && !q.achat && Math.abs(q.x - p.x) < 72 && p.y > q.y - 90 && p.y < q.y + 34; }).sort(function (a, b) { return Math.hypot(a.x - p.x, a.y - 30 - p.y) - Math.hypot(b.x - p.x, b.y - 30 - p.y); })[0];
+        var l = points().filter(function (q) { return !q.fin && !q.achat && !q.defi && Math.abs(q.x - p.x) < 72 && p.y > q.y - 90 && p.y < q.y + 34; }).sort(function (a, b) { return Math.hypot(a.x - p.x, a.y - 30 - p.y) - Math.hypot(b.x - p.x, b.y - 30 - p.y); })[0];
         if (l) {
           s.vise = l;
           valider();
@@ -511,7 +540,7 @@
       }
       O.dessinerParticules(x, s.p);
       if (choix) rapports(x);
-      if (choix && s.vise && !s.vise.fin && !s.vise.achat) {
+      if (choix && s.vise && !s.vise.fin && !s.vise.achat && !s.vise.defi) {
         var q = s.vise, yq = q.y - 92 + Math.sin(s.total * 6) * 6;
         D.forme(x, [q.x - 24, yq - 22, q.x + 24, yq - 22, q.x, yq + 8], '#ffd15c', 4);
       }
@@ -544,6 +573,18 @@
         O.texte(x, 'Vole les écus de l\'ennemi !', 640, 338, { taille: 30 });
         O.dessinerMenu(x, s.menu);
       }
+      if (s.phase === 'defi') {
+        var m = R.mises(e), adv = 1 - e.camp;
+        O.voile(x, 0.6);
+        O.panneau(x, 270, 130, 740, 470);
+        O.grandTitre(x, 'Un défi pour te refaire ?', 640, 192, 48);
+        O.texte(x, (e.camp ? 'Trois flèches' : 'Trois haches') + ' chacun sur une cible. Le meilleur total gagne.', 640, 252, { taille: 28, max: 690 });
+        O.ecu(x, 440, 304, 16);
+        O.texte(x, 'Si tu gagnes : +' + m[adv] + (m[adv] > 1 ? ' écus' : ' écu'), 470, 305, { taille: 30, aligne: 'left', couleur: '#ffd15c' });
+        O.ecu(x, 440, 350, 16);
+        O.texte(x, m[e.camp] ? 'Si tu perds : -' + m[e.camp] + (m[e.camp] > 1 ? ' écus' : ' écu') : 'Tu n\'as rien à perdre, sauf l\'honneur', 470, 351, { taille: 30, aligne: 'left' });
+        O.dessinerMenu(x, s.menu);
+      }
       if (s.annonce) O.bandeau(x, s.annonce.titre, s.annonce.sous, s.annonce.t, s.annonce.camp, s.annonce.blague);
     };
     function entete(x) {
@@ -568,6 +609,7 @@
         texte = { libre: e.prop[c.region] === e.camp ? 'Aller à ' + nom : 'Conquérir ' + nom, renfort: 'Réunir les armées à ' + nom, bataille: 'Attaquer ' + nom, naval: 'Traverser vers ' + nom, donjon: 'Prendre le donjon de ' + nom }[c.type] + (d && c.type !== 'renfort' ? ' : ' + s.arme.force + ' contre ' + d.force : '') + (d && c.type !== 'renfort' && R.chefsDe(d).length ? ', et ' + R.chefsDe(d).map(function (k) { return DR.CHEFS[k].nom; }).join(' et ') : '');
       } else if (s.vise && s.vise.armee) texte = R.chefsDe(s.vise.armee).map(function (k) { return DR.CHEFS[k].nom + ' : ' + DR.DONS[DR.CHEFS[k].don]; }).join(', ') || 'Choisis une armée';
       else if (s.vise && s.vise.achat) texte = 'Une armée neuve, ou un renfort : ' + R.PRIX_ARMEE + ' écus';
+      else if (s.vise && s.vise.defi) texte = 'Trois tirs sur une cible, pour gagner des écus';
       if (texte) {
         O.panneau(x, 24, 662, 560, 50, { r: 14 });
         O.texte(x, texte, 304, 688, { taille: 27, max: 530 });
@@ -579,6 +621,12 @@
         O.panneau(x, ACHAT.x, ACHAT.y, ACHAT.l, ACHAT.h, { fond: achete ? '#0077c8' : '#8a5a00', bord: achete ? O.ORANGE : '#ffd15c', trait: achete ? 7 : 3, r: 14 });
         O.ecu(x, ACHAT.x + 34, ACHAT.y + 24, 13);
         O.texte(x, 'Dépenser', ACHAT.x + 140, ACHAT.y + 26, { taille: 28, titre: true });
+      }
+      else if (defiable()) {
+        var defie = s.vise && s.vise.defi;
+        O.panneau(x, ACHAT.x, ACHAT.y, ACHAT.l, ACHAT.h, { fond: defie ? '#0077c8' : '#8a2030', bord: defie ? O.ORANGE : '#ffd15c', trait: defie ? 7 : 3, r: 14 });
+        [[13, '#f6f1e2'], [9, '#e0483c'], [4, '#ffd15c']].forEach(function (q) { D.rond(x, ACHAT.x + 34, ACHAT.y + 24, q[0], q[0], q[1], 1.5); });
+        O.texte(x, 'Défi de tir', ACHAT.x + 144, ACHAT.y + 26, { taille: 28, titre: true });
       }
       O.panneau(x, FIN.x, FIN.y, FIN.l, FIN.h, { fond: vise ? '#0077c8' : 'rgba(22,58,122,.95)', bord: vise ? O.ORANGE : undefined, trait: vise ? 7 : 3, r: 14 });
       O.texte(x, 'Finir le tour', FIN.x + FIN.l / 2, FIN.y + 26, { taille: 28, titre: true });

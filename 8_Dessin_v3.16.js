@@ -1,10 +1,12 @@
 /**
- * 8_Dessin - v3.15 - 28/12/2026
+ * 8_Dessin - v3.16 - 29/12/2026
  * Tout ce qui se voit : table, kraken, cité d'Ys, effets, affiche d'accueil. Lit la partie, ne la modifie jamais.
  */
 (function () {
   var F = window.Flipper;
-  F.versions.dessin = '3.15';
+  F.versions.dessin = '3.16';
+  /** Vrai sur un téléviseur : image plus légère d'emblée. */
+  F.tele = !!window.TVBro || /\bTV\b|SmartTV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
   var css = getComputedStyle(document.documentElement);
   function teinte(nom) { return css.getPropertyValue('--' + nom).trim(); }
   var C = {

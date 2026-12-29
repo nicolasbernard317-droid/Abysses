@@ -1,10 +1,10 @@
 /**
- * 3_MiniJeux - v1.4 - 29/12/2026
+ * 3_MiniJeux - v1.5 - 29/12/2026
  * L'assaut du donjon et la poursuite en bateau, avec les cerveaux de l'ordinateur. Aucun affichage ici.
  */
 (function (monde) {
   var DR = monde.DR, borner = DR.borner;
-  DR.versions['3_MiniJeux'] = '1.4';
+  DR.versions['3_MiniJeux'] = '1.5';
 
   // Donjon : x de 340 à 940, y vers le haut, mât du drapeau tout en haut
   var MURG = 350, MURD = 930, SOMMET = 1330, HAUTE = 1850;
@@ -279,5 +279,98 @@
     var dy = m.vise - d.y - 30, o = { y: Math.abs(dy) > 20 ? Math.sign(dy) : 0, a: m.tire && Math.abs(dy) < 40 };
     if (o.a) m.tire = false;
     return o;
+  };
+
+  /**
+   * Défi de tir : chacun son tour, trois tirs sur la même cible. Le plus gros total gagne ; égalité : un tir de plus chacun.
+   * Tout est compté depuis le centre de la cible. Le viseur se balance tout seul, le tireur le corrige.
+   */
+  var C = DR.Defi = { TIRS: 3, TEMPS: 9, VOL: 0.5, CERCLES: [[24, 10], [54, 8], [86, 6], [119, 4], [152, 2]] };
+  var BALANCE = [15, 30, 44], VENTS = [0, 28, 52];
+  C.points = function (x, y) {
+    var d = Math.hypot(x, y), c = C.CERCLES.filter(function (k) { return d <= k[0]; })[0];
+    return c ? c[1] : 0;
+  };
+  C.total = function (j, c) { return j.lances[c].reduce(function (s, l) { return s + l.points; }, 0); };
+  /** @param {Object} o attaquant : le camp qui défie et tire en premier, niveau (0 à 2), graine */
+  C.creer = function (o) {
+    var j = { attaquant: o.attaquant, tireur: o.attaquant, niveau: o.niveau, hasard: DR.tirage(o.graine), lances: [[], []], effets: [], fini: null, depart: false, vent: 0 };
+    souffler(j);
+    viser(j);
+    return j;
+  };
+  /** Le même vent pour les deux tireurs, à chaque manche. */
+  function souffler(j) { j.vent = Math.round(VENTS[j.niveau] * (2 * j.hasard() - 1)); }
+  function viser(j) {
+    var a = j.hasard() * 6.28, r = 130 + 60 * j.hasard();
+    j.phase = 'vise';
+    j.t = 0;
+    j.temps = C.TEMPS;
+    j.b = { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.8 };
+    j.phi = j.hasard() * 6.28;
+    j.tete = null;
+    balancer(j);
+  }
+  function balancer(j) {
+    var k = BALANCE[j.niveau], t = j.t + j.phi;
+    j.x = j.b.x + k * (Math.sin(t * 1.9) + 0.45 * Math.sin(t * 3.7));
+    j.y = j.b.y + k * (Math.cos(t * 1.5) + 0.45 * Math.sin(t * 3.1 + 1));
+  }
+  /** ordres : [vikings, anglais] ; seul celui du tireur compte. */
+  C.avancer = function (j, ordres, dt) {
+    if (j.fini) return;
+    var o = ordres[j.tireur] || {}, l = j.lances[j.tireur], n;
+    j.t += dt;
+    if (j.phase === 'vise') {
+      j.temps = Math.max(0, j.temps - dt);
+      j.b.x = borner(j.b.x + (o.x || 0) * 230 * dt, -300, 300);
+      j.b.y = borner(j.b.y + (o.y || 0) * 230 * dt, -190, 190);
+      balancer(j);
+      if (!(o.a && j.t > 0.3) && j.temps > 0) return;
+      j.phase = 'vol';
+      j.t = 0;
+      j.but = { x: j.x + j.vent, y: j.y };
+      j.effets.push({ type: 'lance', camp: j.tireur });
+      return;
+    }
+    if (j.phase === 'vol') {
+      if (j.t < C.VOL) return;
+      n = C.points(j.but.x, j.but.y);
+      l.push({ x: j.but.x, y: j.but.y, points: n });
+      j.phase = 'pause';
+      j.t = 0;
+      j.effets.push({ type: n ? 'plante' : 'rate', x: j.but.x, y: j.but.y, n: n, camp: j.tireur });
+      return;
+    }
+    if (j.t < 1.2) return;
+    if (j.tireur === j.attaquant) {
+      j.tireur = 1 - j.attaquant;
+      viser(j);
+      return;
+    }
+    var a = C.total(j, 0), b = C.total(j, 1);
+    n = l.length;
+    if (n >= C.TIRS && a !== b) j.fini = { gagnant: a > b ? 0 : 1, totaux: [a, b] };
+    else if (n >= C.TIRS + 3) {
+      // Toujours à égalité : le dernier tir le plus près du centre l'emporte
+      var d = j.lances.map(function (q) { return Math.hypot(q[n - 1].x, q[n - 1].y); });
+      j.fini = { gagnant: d[0] < d[1] ? 0 : 1, totaux: [a, b] };
+    } else {
+      if (n >= C.TIRS) j.effets.push({ type: 'egalite' });
+      j.depart = n >= C.TIRS;
+      j.tireur = j.attaquant;
+      souffler(j);
+      viser(j);
+    }
+  };
+  C.cerveau = function (j, niveau) {
+    if (j.phase !== 'vise') return {};
+    var h = j.hasard, m = j.tete;
+    if (!m) {
+      var r = [80, 46, 24][niveau] * Math.sqrt(-2 * Math.log(1 - 0.98 * h())), a = h() * 6.28;
+      m = j.tete = { x: Math.cos(a) * r - j.vent * [0.4, 0.8, 1][niveau], y: Math.sin(a) * r, t: 1.3 + 1.1 * h() };
+    }
+    var dx = m.x - j.b.x, dy = m.y - j.b.y, d = Math.hypot(dx, dy), k = d > 40 ? 1 / d : 1 / 40;
+    return { x: dx * k, y: dy * k, a: j.t > m.t && d < 12 };
   };
 })(typeof window === 'undefined' ? globalThis : window);
