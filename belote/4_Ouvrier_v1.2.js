@@ -1,8 +1,8 @@
 /**
- * 4_Ouvrier - v1.1 - 29/12/2026
+ * 4_Ouvrier - v1.2 - 29/12/2026
  * Réfléchit à côté de la page, pour que l'image reste fluide. Il ne reçoit qu'une vue : jamais les cartes cachées pendant la donne.
  */
-importScripts('1_Regles_v1.1.js', '2_Cerveau_v1.1.js', '9_Manuel_v1.1.js', '3_Joueurs_v1.1.js');
+importScripts('1_Regles_v1.2.js', '2_Cerveau_v1.2.js', '9_Manuel_v1.2.js', '3_Joueurs_v1.2.js');
 var J = Belote.Joueurs, C = Belote.Cerveau, R = Belote.Regles;
 var TACHES = {
   carte: function (m) { return J.jouer(m.vue, m.o); },

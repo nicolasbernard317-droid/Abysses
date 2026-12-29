@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.1 - 29/12/2026
+ * 9_Manuel - v1.2 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.1';
+  B.versions['9_Manuel'] = '1.2';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -95,10 +95,18 @@
       }).sort(function (x, y) { return R.points(y, A) - R.points(x, A); })[0];
     }
 
+    /** Une carte permise de la même couleur, plus petite, qui répond au même besoin. */
+    function plusPetite(c, test) { return l.some(function (x) { return x >> 3 === c >> 3 && R.force(x, A) < R.force(c, A) && (!test || test(x)); }); }
+
     if (!n) {
       var petit = -1, g = -1;
       l.forEach(function (c, i) { if (c >> 3 === A && (petit < 0 || R.force(c, A) < R.force(l[petit], A))) petit = i; });
       l.forEach(function (c, i) { if (c >> 3 === A && reine(c)) g = i; });
+      // Assez d'atouts pour vider ceux des autres ? Quatre au départ, ou autant que ce qu'il reste dehors
+      var depart = na, fort, trois;
+      v.plis.forEach(function (t) { t.cartes.forEach(function (x, k) { if (x >> 3 === A && (t.entame + k & 3) === v.place) depart++; }); });
+      fort = depart >= 4 || na > 1 && g >= 0 && dehors <= na;
+      trois = !fort && na === 3;
       l.forEach(function (c, i) {
         var s = c >> 3, r = c & 7, coupe = advAtout && (o.vide[adv[0]] | o.vide[adv[1]]) >> s & 1, w;
         if (s === A) {
@@ -111,23 +119,40 @@
             if (autres) mettre(i, na > 1 ? -3 : -10);
             return;
           }
-          if (moi ? g >= 0 || na >= 3 : !o.refus && (g >= 0 || na >= 2 || R.points(c, A) < 5)) {
-            if (g >= 0) mettre(i, i === g ? moi ? 18 : 12 : -3, 'tirer');
-            else mettre(i, i === petit ? moi ? 13 : 9 : -4, moi ? 'debusquer' : 'aider');
-          }
+          if (moi) {
+            if (fort) {
+              if (g >= 0) mettre(i, i === g ? 18 : -3, 'tirer');
+              else mettre(i, i === petit ? 13 : -4, 'debusquer');
+            } else if (trois) {
+              // Trois atouts : ça se discute, le calcul tranche. Avec le valet et le neuf, plutôt oui
+              if (g >= 0) mettre(i, i === g ? (atouts & 20) === 20 ? 15 : 5 : -3, 'tirer');
+              else mettre(i, i === petit ? 4 : -4, 'debusquer');
+            } else mettre(i, R.points(c, A) >= 10 ? -8 : -4);
+          } else if (!o.refus) {
+            // Le partenaire a pris : un petit atout pour lui, jamais son valet ou son neuf isolé
+            if (g >= 0 && na >= 4) mettre(i, i === g ? 10 : -3, 'tirer');
+            else if (i === petit && R.points(c, A) < 5) mettre(i, na > 2 ? 7 : 6, 'aider');
+            else if (R.points(c, A) >= 14 && na < 4) mettre(i, -5);
+          } else mettre(i, -4);
           return;
         }
-        if (camp && advAtout && (moi && (g >= 0 || na >= 3))) mettre(i, -2);
+        if (moi && advAtout && fort) mettre(i, -2);
         if (reine(c)) {
           if (coupe) mettre(i, -7);
-          else mettre(i, camp && advAtout ? 0 : 5, 'maitresse');
+          else mettre(i, !advAtout ? 13 : camp && fort ? 0 : 5, moi && advAtout && !fort ? 'peu' : 'maitresse');
         }
+        // Peu d'atouts : vider une couleur pour pouvoir couper
+        else if (moi && advAtout && !fort && na && compte(s) === 1 && r < 7 && r !== 3) mettre(i, 3, 'coupe');
         // Un dix sans l'as se fait prendre
         if (r === 3 && !(vues >>> s * 8 + 7 & 1) && !(appel && appel.couleur === s)) mettre(i, compte(s) === 1 ? -7 : -13);
-        if (appel && appel.couleur === s && !coupe) mettre(i, (camp && advAtout && moi && g >= 0 ? 4 : 17) + (R.points(c, A) < 5 ? 1 : 0), 'reponse');
+        if (appel && appel.couleur === s && !coupe) mettre(i, (moi && advAtout && fort ? 4 : 17) + (R.points(c, A) < 5 ? 1 : 0), 'reponse');
+        // Un adversaire coupe cette couleur : pas de points dedans
+        if (coupe && !reine(c)) mettre(i, -0.6 * R.points(c, A));
+        // Sans carte maîtresse, on part de sa plus petite dans la couleur
+        if (!reine(c) && plusPetite(c)) mettre(i, -12);
         // As et dix ensemble : l'as d'abord
         w = voisine(c);
-        if (w !== undefined && R.points(c, A) < R.points(w, A) && R.points(w, A) >= 10) mettre(i, -4);
+        if (w !== undefined && R.points(c, A) < R.points(w, A) && R.points(w, A) >= 10) mettre(i, -14);
         else if (w !== undefined && r === 7 && (w & 7) === 3) mettre(i, 1, 'as-dix');
       });
       return { cartes: l, points: points, regles: regles, appels: ap };
@@ -151,6 +176,7 @@
     }
     function autresMoinsCheres(c) { return l.some(function (x) { return R.points(x, A) < R.points(c, A); }); }
     var gagne = pm && sur(carteM);
+    function bat(x) { return R.maitre(v.pli.concat(x), A) === n; }
     l.forEach(function (c, i) {
       var s = c >> 3, r = c & 7, p = R.points(c, A), prend = R.maitre(v.pli.concat(c), A) === n, w = voisine(c), libre = s !== d && s !== A, tient = prend && sur(c);
       if (pm && s === A && d !== A && autres) {
@@ -168,15 +194,25 @@
         // Pli perdu : le moins possible
         mettre(i, -0.9 * p, '');
         if (p >= 10) mettre(i, -8);
+        if (plusPetite(c)) mettre(i, -10);
         if (l.every(function (x) { return R.points(x, A) >= p; }) && l.some(function (x) { return R.points(x, A) > p; })) mettre(i, 1, 'petit');
       }
-      else if (pm && !prend && reste && !gagne && p >= 10) mettre(i, -6); // Partenaire devant, mais le pli n'est pas sûr
+      else if (pm && !prend && reste && !gagne) mettre(i, (p >= 10 ? -6 : 0) - (plusPetite(c) ? 6 : 0)); // Partenaire devant, mais le pli n'est pas sûr
       else if (prend && !tient && s !== A && p >= 10 && superieures(c) && autresMoinsCheres(c)) mettre(i, -9); // Un dix pris par l'as
+      if (prend) {
+        // Couper avec le plus petit atout qui suffit ; ne pas monter pour rien
+        if (s === A && d !== A && plusPetite(c, bat)) mettre(i, reste ? -13 : -20);
+        else if (s === A && d !== A) mettre(i, 1, 'couper');
+        else if (s === d && s !== A && !tient && plusPetite(c)) mettre(i, pm ? -10 : -6);
+        else if (s === A && d === A && tient && v.preneur === v.place) mettre(i, 6, 'sur');
+      }
+      // Atout demandé, le partenaire a pris et joue en dernier : lui donner des points
+      if (d === A && s === A && n === 1 && part === v.preneur && superieures(c)) mettre(i, 0.4 * p);
       if (tient && w !== undefined && R.points(c, A) !== R.points(w, A)) mettre(i, R.points(c, A) > R.points(w, A) ? 4 : reste ? -8 : -60, r === 7 && (w & 7) === 3 ? 'as-dix' : '');
       if (libre) {
         var chef = maitresse(s, o.tombees, A), long = compte(s);
         if (premiere && r < 3 && v.plis.length < 6) {
-          if (v.main >>> chef & 1 && chef !== c && long > 1) mettre(i, 7, 'appel');
+          if (v.main >>> chef & 1 && chef !== c && long > 1) mettre(i, pm ? 13 : 7, 'appel');
           else if (R.force(chef, A) > 5) mettre(i, -2.5);
         }
         // Garder un dix accompagné tant que l'as n'est pas tombé
@@ -185,9 +221,39 @@
     });
     return { cartes: l, points: points, regles: regles, appels: ap };
   };
+  /**
+   * Garder son as exprès, pour prendre le dix au tour suivant. Seulement au bon moment :
+   * première fois que la couleur est jouée, pli pauvre, adversaire devant, dix encore caché, as court.
+   * Mesuré (outils/belote/feinte.cjs) : payant en jouant dernier, parfois en deuxième, jamais en troisième. Le calcul a le dernier mot.
+   * @return {number} La petite carte à jouer, ou -1
+   */
+  X.feinte = function (v) {
+    var n = v.pli.length, d, l, as, dix, dehors, bas;
+    if (n !== 3 && n !== 1 || v.plis.length > 5) return -1;
+    if ((n - R.maitre(v.pli, v.atout)) % 2 === 0) return -1;
+    d = v.pli[0] >> 3;
+    as = d * 8 + 7;
+    dix = d * 8 + 3;
+    if (d === v.atout || !(v.main >>> as & 1) || v.main >>> dix & 1) return -1;
+    if (v.plis.some(function (t) { return t.cartes[0] >> 3 === d; })) return -1;
+    var vues = v.main;
+    v.plis.forEach(function (t) { t.cartes.forEach(function (c) { vues |= 1 << c; }); });
+    v.pli.forEach(function (c) { vues |= 1 << c; });
+    if (vues >>> dix & 1 || v.pli.some(function (c) { return c >> 3 === v.atout; })) return -1;
+    if (v.pli.reduce(function (a, c) { return a + R.points(c, v.atout); }, 0) > 6) return -1;
+    dehors = 8 - nb(vues >>> 8 * d & COULEUR);
+    l = R.cartes(v.main).filter(function (c) { return c >> 3 === d && c !== as; });
+    if (!l.length || l.length > 2 || dehors < 2) return -1;
+    bas = l.sort(function (a, b) { return R.force(a, v.atout) - R.force(b, v.atout); })[0];
+    return R.points(bas, v.atout) > 3 ? -1 : bas;
+  };
   X.TEXTES = {
     tirer: 'Vous avez pris : pars atout, le plus fort.',
     debusquer: 'Pars petit atout : fais sortir le valet.',
+    peu: 'Peu d\'atouts : garde-les, et joue tes cartes maîtresses.',
+    coupe: 'Peu d\'atouts : vide cette couleur pour couper ensuite.',
+    couper: 'Coupe avec ton plus petit atout qui suffit.',
+    sur: 'Prends ce pli à coup sûr.',
     aider: 'Ton partenaire a pris : joue atout pour lui.',
     maitresse: 'Personne ne peut la battre : ramasse des points.',
     reponse: 'Ton partenaire t\'a appelé dans cette couleur.',

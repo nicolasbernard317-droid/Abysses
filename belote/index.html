@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
-  Belote du café - v1.1 - 29/12/2026
+  Belote du café - v1.2 - 29/12/2026
   Belote classique, un joueur et trois ordinateurs. À la manette, au clavier, à la souris ou au doigt.
   Versions
+  v1.2 : conseils corrigés, feintes selon le personnage, dernier pli affiché. Celui qui a pris avec peu d'atouts ne part plus atout d'office : il joue ses as ou se prépare une coupe.
   v1.1 : les ordinateurs suivent un manuel de belote à tous les niveaux (partir atout, l'as avant le dix, charger, appels). Conseil et relecture aussi.
   v1.0 : première version. 4 niveaux, 14 personnages dont 4 à débloquer, mémoire des joueurs, donnes entières dans le journal, donne à revoir carte par carte.
 -->
@@ -118,6 +119,16 @@ tr.total td{border-top:2px solid #7cc4fa;font:400 1.45em "Lilita One",Arial,sans
 .paire i{display:block;width:clamp(56px,17vmin,170px);aspect-ratio:1/1.533;background-size:100% 100%;border-radius:6%}
 #dire{width:auto;min-width:max(74px,12vmin);padding:0 .7em;border-radius:2em;font-size:max(16px,2.8vmin)}
 #dire.vise{background:#e07a00;box-shadow:0 0 0 .5vmin #ffe08a}
+.grandPli{display:flex;gap:max(8px,1.8vmin);justify-content:center}
+.grandPli>div{font-size:max(15px,3vmin)}
+.grandPli i{display:block;width:min(20vw,19vmin);aspect-ratio:1/1.533;background-size:100% 100%;border-radius:6px;margin-bottom:.3em}
+.grandPli .gagne{color:#ffe08a}
+.grandPli .gagne i{box-shadow:0 0 0 max(4px,.7vmin) #ffb347}
+#dernier{position:absolute;z-index:20;padding:.2em .45em .4em;border-radius:.7em;background:rgba(0,20,60,.86);font-size:max(14px,2.3vmin);line-height:1.2;text-align:left}
+#dernier span{display:block;color:#cfe4fb;white-space:nowrap;margin-bottom:.2em}
+#dernier div{display:flex;gap:max(3px,.4vmin)}
+#dernier i{display:block;width:var(--dw);height:calc(var(--dw)*1.533);background-size:100% 100%;border-radius:3px}
+#dernier .gagne{box-shadow:0 0 0 max(2px,.35vmin) #ffb347}
 #signaler{font-size:max(20px,3.2vmin)}
 .plis{display:flex;flex-wrap:wrap;gap:max(8px,1.6vmin);justify-content:center;width:min(94vw,150vmin)}
 .plis .bt{padding:.35em .4em;font-size:max(15px,2.7vmin);min-width:min(20vw,17vmin)}
@@ -137,13 +148,13 @@ tr.total td{border-top:2px solid #7cc4fa;font:400 1.45em "Lilita One",Arial,sans
 <main id="cafe"><div id="feutre"></div></main>
 <div id="charge">On prépare la table…</div>
 <script src="manette.js"></script>
-<script src="1_Regles_v1.1.js"></script>
-<script src="2_Cerveau_v1.1.js"></script>
-<script src="9_Manuel_v1.1.js"></script>
-<script src="3_Joueurs_v1.1.js"></script>
-<script src="5_Dessin_v1.1.js"></script>
-<script src="6_Son_v1.1.js"></script>
-<script src="7_Table_v1.1.js"></script>
-<script src="8_Jeu_v1.1.js"></script>
+<script src="1_Regles_v1.2.js"></script>
+<script src="2_Cerveau_v1.2.js"></script>
+<script src="9_Manuel_v1.2.js"></script>
+<script src="3_Joueurs_v1.2.js"></script>
+<script src="5_Dessin_v1.2.js"></script>
+<script src="6_Son_v1.2.js"></script>
+<script src="7_Table_v1.2.js"></script>
+<script src="8_Jeu_v1.2.js"></script>
 </body>
 </html>

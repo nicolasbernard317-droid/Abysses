@@ -1,11 +1,11 @@
 /**
- * 7_Table - v1.1 - 29/12/2026
+ * 7_Table - v1.2 - 29/12/2026
  * Ce qu'on voit et ce qu'on touche : tapis, cartes, places, bulles, commandes. Aucune règle du jeu ici.
  * Places à l'écran : 0 en bas, 1 à gauche, 2 en haut (le partenaire), 3 à droite.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin, S = B.Son, T = B.Table = { vitesse: 1 };
-  B.versions['7_Table'] = '1.1';
+  B.versions['7_Table'] = '1.2';
   var cafe = document.getElementById('cafe'), G = {}, els = [], sieges = [], bulles = [], horloge = 0, attentes = [], actif = null, main = null, minuteurs = {};
   function creer(balise, attributs, parent) {
     var e = document.createElement(balise);
@@ -31,6 +31,7 @@
     T.score = creer('div', { id: 'score' });
     T.score.innerHTML = '<div><span>Nous</span><strong></strong><em></em></div><div><span>Eux</span><strong></strong><em></em></div>';
     T.atout = creer('div', { id: 'atout', hidden: true });
+    T.dernierPli = creer('button', { id: 'dernier', type: 'button', hidden: true, ariaLabel: 'Dernier pli' });
     T.message = creer('div', { id: 'message' });
     T.gain = creer('div', { id: 'gain' });
     T.choix = creer('div', { id: 'choix', hidden: true });
@@ -89,6 +90,9 @@
     }
     var m = Math.max(8, Math.min(W, H) * 0.015), r = Math.max(46, Math.min(W, H) * 0.074), yb = haut ? G.my - G.ch * 0.5 - r - 92 : H - r - m;
     T.score.style.left = T.score.style.top = m + 'px';
+    T.dernierPli.style.left = m + 'px';
+    T.dernierPli.style.top = m + T.score.offsetHeight + Math.max(6, H * 0.012) + 'px';
+    document.documentElement.style.setProperty('--dw', Math.max(20, Math.min(H * (haut ? 0.031 : 0.056), W * 0.085)) + 'px');
     T.atout.style.right = m + 'px';
     T.atout.style.top = haut ? m + r + 10 + 'px' : m + r + 12 + 'px';
     T.boutonPause.style.right = m + 'px';
@@ -253,6 +257,14 @@
       d[i].classList.toggle('atteint', !!(donne && but && but.camp === i && donne[i] >= but.points));
     });
   };
+  /** Le dernier pli, en petit, toujours visible. gagnant : rang de la carte qui l'emporte. */
+  T.ecrirePli = function (pli, nom) {
+    T.dernierPli.hidden = !pli;
+    if (!pli) return;
+    var g = pli.gagnant - pli.entame + 4 & 3;
+    T.dernierPli.innerHTML = '<span>Dernier pli : ' + nom + '</span><div>' + pli.cartes.map(function (c, k) { return '<i class="c' + c + (k === g ? ' gagne' : '') + '"></i>'; }).join('') + '</div>';
+    T.dernierPli.style.top = T.score.offsetTop + T.score.offsetHeight + Math.max(6, G.H * 0.012) + 'px';
+  };
   T.ecrireAtout = function (s, nom) {
     T.atout.hidden = s < 0;
     if (s >= 0) T.atout.innerHTML = '<span>Atout</span>' + D.icone(s, true) + '<span>' + nom + '</span>';
@@ -354,7 +366,7 @@
       if (i >= 0 || e.clientY < G.my - G.ch * 0.72 && e.clientY > G.H * 0.2) valider(T.mainAffichee[main.rang]);
     });
     window.addEventListener('pointercancel', function () { tenue = false; });
-    var touches = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'haut', ArrowDown: 'bas', Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b', p: 'start', P: 'start', b: 'b', B: 'b', c: 'y', C: 'y', s: 'x', S: 'x' };
+    var touches = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'haut', ArrowDown: 'bas', Enter: 'a', ' ': 'a', Escape: 'b', Backspace: 'b', p: 'start', P: 'start', b: 'b', B: 'b', c: 'y', C: 'y', s: 'x', S: 'x', d: 'l', D: 'l' };
     window.addEventListener('keydown', function (e) {
       var t = touches[e.key];
       if (!t || e.repeat && (t === 'a' || t === 'b' || t === 'start')) return;
@@ -365,6 +377,10 @@
   function ordre(t) {
     if (t === 'start') {
       if (T.surPause) T.surPause();
+      return;
+    }
+    if (t === 'l') {
+      if (T.surPli) T.surPli();
       return;
     }
     if (t === 'x') {
@@ -405,7 +421,7 @@
       return;
     }
     function b(i) { return !!m.buttons[i] && (m.buttons[i].pressed || m.buttons[i].value > 0.5); }
-    e = { gauche: b(14) || m.axes[0] < -0.6, droite: b(15) || m.axes[0] > 0.6, haut: b(12) || m.axes[1] < -0.6, bas: b(13) || m.axes[1] > 0.6, a: b(0), b: b(1), y: b(3), x: b(2), start: b(9) };
+    e = { gauche: b(14) || m.axes[0] < -0.6, droite: b(15) || m.axes[0] > 0.6, haut: b(12) || m.axes[1] < -0.6, bas: b(13) || m.axes[1] > 0.6, a: b(0), b: b(1), y: b(3), x: b(2), l: b(4) || b(5), start: b(9) };
     Object.keys(e).forEach(function (k) {
       if (e[k] && !avant[k]) {
         repete[k] = t + 380;

@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.1 - 29/12/2026
+ * 8_Jeu - v1.2 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.1';
-  B.versions['8_Jeu'] = '1.1';
+  B.VERSION = '1.2';
+  B.versions['8_Jeu'] = '1.2';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -87,7 +87,7 @@
   };
   function lancerOuvrier() {
     try {
-      ouvrier = new Worker('4_Ouvrier_v1.1.js');
+      ouvrier = new Worker('4_Ouvrier_v1.2.js');
       ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
       ouvrier.onerror = function () {
         ouvrier = null;
@@ -226,7 +226,7 @@
       // La phrase du personnage choisi
       var dire = function () {
         var i = l.findIndex(function (e) { return e.classList.contains('vise'); }), k = tous[i];
-        v.querySelector('#phrase').textContent = !k ? 'Un partenaire tiré au sort.' : libres.indexOf(k) < 0 ? 'Un invité surprise attend ta victoire.' : J.PERSOS[k].phrase;
+        v.querySelector('#phrase').textContent = !k ? 'Un partenaire tiré au sort.' : libres.indexOf(k) < 0 ? 'Un invité surprise attend ta victoire.' : J.PERSOS[k].phrase + ' Feintes : ' + Math.round(J.PERSOS[k].feinte * 100) + ' %';
       };
       new MutationObserver(dire).observe(v.querySelector('.persos'), { subtree: true, attributes: true, attributeFilter: ['class'] });
       dire();
@@ -263,7 +263,7 @@
     lancer(false);
   }
   function montrerTable(oui) {
-    ['score', 'boutonPause', 'boutonConseil', 'boutonSignaler', 'boutonBelote', 'message'].forEach(function (k) { T[k].style.visibility = oui ? '' : 'hidden'; });
+    ['score', 'boutonPause', 'boutonConseil', 'boutonSignaler', 'boutonBelote', 'dernierPli', 'message'].forEach(function (k) { T[k].style.visibility = oui ? '' : 'hidden'; });
     [].forEach.call(document.querySelectorAll('.siege'), function (s) { s.style.visibility = oui ? '' : 'hidden'; });
   }
 
@@ -287,6 +287,22 @@
   T.redessiner = redessiner;
   function dosDe(d) { for (var p = 1; p < 4; p++) T.dos(p, R.compter(d.mains[p])); }
   function message(t) { T.message.innerHTML = lier(t || ''); }
+  function montrerPli(d) {
+    var p = d && d.plis.length && !d.fini ? d.plis[d.plis.length - 1] : null;
+    T.ecrirePli(p, p ? p.gagnant ? echapper(personne(p.gagnant)) : 'toi' : '');
+  }
+  /** Le dernier pli en grand : qui a joué quoi. */
+  T.surPli = function () {
+    var d = P && P.donne, p;
+    if (pause || robot || ecranNom !== 'table' || !d || !d.plis.length || d.fini || document.querySelector('.voile')) return;
+    p = d.plis[d.plis.length - 1];
+    pause = true;
+    T.arret = true;
+    panneau({ titre: 'Dernier pli', haut: '<div class="grandPli">' + p.cartes.map(function (c, k) {
+      var q = p.entame + k & 3;
+      return '<div class="' + (q === p.gagnant ? 'gagne' : '') + '"><i class="c' + c + '"></i>' + (q ? echapper(personne(q)) : 'Toi') + '</div>';
+    }).join('') + '</div><p>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points.</p>', boutons: [{ nom: 'Continuer' }] }).then(arreterPause);
+  };
   function preneurDit(d) { return d.preneur ? echapper(personne(d.preneur)) : 'Toi'; }
   function personne(p) { return p ? J.PERSOS[P.persos[p]].nom : joueur ? joueur.nom : 'Robot'; }
 
@@ -369,6 +385,7 @@
     sauver();
     T.vider();
     T.taire();
+    montrerPli(d);
     nommerBelote(d);
     jeton(d);
     T.ecrireScore(P.score, null);
@@ -503,6 +520,7 @@
   async function jouerDonne() {
     var d = P.donne, niveau = J.NIVEAUX[P.niveau], p, r, c, rep, connus = modeles(), g;
     armer(false);
+    montrerPli(d);
     nommerBelote(d);
     if (d.annonces && !d.plis.length && !d.pli.length) await direAnnonces(d);
     while (!d.fini) {
@@ -512,6 +530,8 @@
         T.humeur(p, 'pense');
         rep = await tenir(Promise.all([reflechir('carte', { vue: C.vue(d, p), o: { niveau: robot && !p ? robot.niveau : P.niveau, ami: p === 2 || !!robot && !p && robot.niveau > 1, perso: P.persos[p] || 'marcel', modeles: connus, cran: cran(), habitudes: habitudes() } }), T.attendre(0.32 + Math.random() * 0.45)]));
         c = rep[0].carte;
+        // Retenu pour « Revoir la donne »
+        if (rep[0].feinte) d.feintes = (d.feintes || []).concat({ pli: d.plis.length, place: p });
         T.humeur(p, 'normal');
       } else c = await demanderCarte(d, niveau);
       g = d.pli.length;
@@ -547,6 +567,7 @@
       await souffler(0.95);
       T.ramasser(r.pli.cartes, r.pli.gagnant, r.pli.points);
       T.ecrireScore(P.score, enDonne(d), objectif(d));
+      montrerPli(d);
       await souffler(0.42);
     }
   }
@@ -673,6 +694,7 @@
     var explique = f.resultat === 'dedans' ? (t ? nom + ' a pris et n\'a pas fait la moitié.' : (d.preneur ? nom + ' a' : 'Tu as') + ' pris, il fallait plus de la moitié.') : f.resultat === 'litige' ? f.litige + ' points en jeu à la prochaine donne.' : d.preneur ? nom + ' avait pris à ' + R.COULEURS[d.atout] + '.' : 'Tu avais pris à ' + R.COULEURS[d.atout] + '.';
     if (d.muette && d.belote === 0) explique += '<br>Belote oubliée : 20 points perdus.';
     nommerBelote(null);
+    montrerPli(null);
     for (;;) {
       ecranNom = 'compte';
       i = await tenir(panneau({ id: 'compte', titre: titreFin, haut: '<p>' + explique + '</p>' + lignes + jauges(), colonnes: 2, retour: false, boutons: [{ nom: P.fini ? 'Résultat' : 'Donne suivante' }, { nom: 'Revoir la donne', detail: ' ' }], pret: function (v, l) {
@@ -739,7 +761,7 @@
           e.classList.toggle('mieux', !!r && +e.dataset.c === r.mieux);
         });
         v.querySelector('h2').innerHTML = 'Pli ' + (k + 1) + ' sur 8, atout ' + D.icone(d.atout, true);
-        v.querySelector('p').innerHTML = '<span>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points</span>' + (r ? '<span style="color:#7cf0a8">★ Mieux : ' + R.nom(r.mieux) + '. ' + r.raison + '</span>' : '');
+        v.querySelector('p').innerHTML = '<span>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points</span>' + (d.feintes || []).filter(function (x) { return x.pli === k && x.place; }).map(function (x) { return '<span style="color:#ffcf8a">' + echapper(personne(x.place)) + ' a gardé son as exprès</span>'; }).join('') + (r ? '<span style="color:#7cf0a8">★ Mieux : ' + R.nom(r.mieux) + '. ' + r.raison + '</span>' : '');
         l[1].textContent = k === 7 ? 'Fini' : 'Après';
         l[2].style.visibility = k === 7 ? 'hidden' : '';
       }
@@ -987,7 +1009,7 @@
   }
   T.surPause = basculerPause;
   // Signaler un pli mal joué : la carte, puis la raison. Tout va dans le journal, avec la donne entière
-  var RAISONS = ['Il fallait jouer atout', 'Carte trop forte', 'Il fallait donner des points', 'Il n\'a pas écouté mon appel', 'Autre raison'];
+  var RAISONS = ['Il fallait jouer atout', 'Il ne fallait pas jouer atout', 'Carte trop forte', 'Il fallait donner des points', 'Il n\'a pas écouté mon appel', 'Autre raison'];
   function signaler(plis) {
     var l = [], d = P.donne;
     plis.forEach(function (n) {
@@ -1061,7 +1083,7 @@
       ['Les cartes', 'À l\'atout, du plus fort au plus faible : valet 20, neuf 14, as 11, dix 10, roi 4, dame 3, huit, sept. Dans les autres couleurs : as 11, dix 10, roi 4, dame 3, valet 2, neuf, huit, sept.'],
       ['Jouer', 'Tu dois fournir la couleur demandée. Si tu n\'en as pas, tu coupes à l\'atout, sauf si ton partenaire gagne le pli. À l\'atout, il faut monter si tu peux.'],
       ['En plus', 'Le dernier pli vaut 10 points. Roi et dame d\'atout dans la même main : belote, 20 points, si tu l\'annonces avant de poser. Tous les plis : capot, 252 points.'],
-      ['Bien jouer : l\'atout', 'Ton équipe a pris ? Pars atout, avec le plus fort : les autres ne pourront plus couper tes as. Pas le plus fort ? Pars petit. Quand ils n\'en ont plus, garde les tiens. En défense, ne joue jamais atout.'],
+      ['Bien jouer : l\'atout', 'Tu as pris avec 4 atouts ou plus ? Pars atout, avec le plus fort : on ne pourra plus couper tes as. Pas le plus fort ? Pars petit. Avec 2 ou 3 atouts, garde-les : joue tes as, puis coupe. En défense, ne joue jamais atout.'],
       ['Bien jouer : les points', 'Le pli est à vous ? Donne des points. Tu as l\'as et le dix ? L\'as d\'abord : un point de plus. Ils sont maîtres ? Donne ta plus petite. Ne pars jamais d\'un dix si l\'as n\'est pas tombé.'],
       ['Bien jouer : les appels', 'Tu n\'as plus la couleur, et ton partenaire gagne ? Jette un petit 7, 8 ou 9 dans la couleur où tu as l\'as : il saura où jouer. Jeter l\'as montre le dix.']
     ];
@@ -1119,6 +1141,7 @@
       T.arret = true;
       fichePoints().then(arreterPause);
     });
+    T.dernierPli.addEventListener('click', function () { T.surPli(); });
     T.boutonBelote.addEventListener('click', function () { T.surAnnonce(); });
     T.boutonSignaler.addEventListener('click', function () { T.surSignaler(); });
     T.boutonConseil.addEventListener('click', function () { if (T.surConseil) T.surConseil(); });
