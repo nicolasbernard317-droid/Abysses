@@ -1,5 +1,5 @@
 /**
- * 2_Cerveau - v1.11 - 29/12/2026
+ * 2_Cerveau - v1.12 - 29/12/2026
  * Comment l'ordinateur joue. Il ne reçoit qu'une « vue » : ses cartes et ce qui s'est passé devant tout le monde.
  * 1. Il imagine des répartitions possibles des cartes cachées, et garde surtout celles qui collent avec les prises et les cartes jouées.
  * 2. Il essaie chaque carte permise dans chacune, et calcule jusqu'au bout les derniers plis.
@@ -7,7 +7,7 @@
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau = {};
-  B.versions['2_Cerveau'] = '1.11';
+  B.versions['2_Cerveau'] = '1.12';
   var POINTS = R.POINTS, FORCE = R.FORCE, SUP = R.SUP, compter = R.compter;
   var NT = C.NT = 31, ND = C.ND = 14;
   // Poids appris sur des milliers de donnes jouées entre ordinateurs (outils/belote/apprendre.cjs)
@@ -445,6 +445,8 @@
    * @param {Object} o { mondes, temps (ms), fin : plis calculés exactement, prises, jeu : tenir compte des prises et des cartes, modeles : [4] }
    * @return {{cartes: number[], valeurs: number[], points: number[], mondes: number}} valeurs du point de vue du joueur
    */
+  /** Poids des habitudes selon le nombre de cartes qui restent en main. */
+  C.HABITUDE = [1, 1, 0.02, 0.02, 0.5, 1, 1, 1, 1];
   C.analyser = function (v, o) {
     var liste, k, w, i, poids, somme = 0, val, pts, depart = racine.performance ? racine.performance.now() : Date.now(), camp = v.place & 1, modeles = o.modeles || [C.MODELE, C.MODELE, C.MODELE, C.MODELE], bonus = [0, 0], fait = 0, faites, p, q, sVIDE = new Int32Array(4), sMENE = new Int32Array(4), x, bel, atoutsRD, plis0 = v.plis.length, facons = modeles.map(function (m) { return m.poids; });
     v.annonces.forEach(function (a) { bonus[a.place & 1] += a.points; });
@@ -453,10 +455,11 @@
     pts = val.slice();
     relire(v);
     // Première idée, celle d'un bon joueur : elle pèse d'autant plus que le calcul est court
-    var idee = null, part = 0;
+    // En fin de donne le calcul voit tout : les habitudes ne servent plus qu'à départager (remarque de Nicolas, mesurée par outils/belote/fin_de_donne.cjs)
+    var idee = null, part = 0, habitude = C.HABITUDE[8 - v.plis.length];
     if (o.idee) {
       idee = C.idees(v, C.POIDS);
-      part = o.idee / (o.idee + o.mondes);
+      part = habitude * o.idee / (habitude * o.idee + o.mondes);
     }
     // Le manuel : ses règles, et ce que disent les appels
     var avis = o.manuel && B.Manuel ? B.Manuel.juger(v, o.habitudes) : null, sur = fixe.slice(), gros = o.manuel && B.Manuel ? B.Manuel.gros(v, o.habitudes) : [], sansGros = interdit.slice();
@@ -512,7 +515,7 @@
         val[k] += poids * (camp ? -x : x);
       }
     }
-    return { regles: avis ? avis.regles : null, cartes: liste, valeurs: val.map(function (y, h) { return (1 - part) * y / (somme || 1) + (idee ? part * 14 * idee[h] : 0) + (avis ? avis.points[h] * o.manuel : 0); }), points: pts.map(function (y) { return y / (somme || 1); }), mondes: fait };
+    return { regles: avis ? avis.regles : null, cartes: liste, valeurs: val.map(function (y, h) { return (1 - part) * y / (somme || 1) + (idee ? part * 14 * idee[h] : 0) + (avis ? avis.points[h] * o.manuel * habitude : 0); }), points: pts.map(function (y) { return y / (somme || 1); }), mondes: fait };
   };
 
   /** Note de chaque carte permise, dans l'ordre de R.cartes, pour une façon de jouer. */

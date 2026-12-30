@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.11 - 29/12/2026
+ * 3_Joueurs - v1.12 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.11';
+  B.versions['3_Joueurs'] = '1.12';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -116,7 +116,8 @@
     if (non) J.sansAtout(v, r);
     plus = Math.max.apply(null, r.valeurs);
     // Les cartes presque aussi bonnes ont leur chance : on ne devine pas son jeu. Jamais au prix d'une faute
-    w = r.valeurs.map(function (y) { return plus - y > Math.min(6, p.envie * 2) ? 0 : Math.exp((y - plus) / p.envie); });
+    // Dans les trois derniers plis, le calcul est sûr : on joue juste
+    w = r.valeurs.map(function (y) { return plus - y > (v.plis.length > 4 ? 0.5 : Math.min(6, p.envie * 2)) ? 0 : Math.exp((y - plus) / p.envie); });
     s = w.reduce(function (y, z) { return y + z; }, 0);
     x = Math.random() * s;
     for (var i = 0; i < w.length; i++) {
