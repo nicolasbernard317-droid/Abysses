@@ -1,5 +1,5 @@
 /**
- * 2_Cerveau - v1.13 - 29/12/2026
+ * 2_Cerveau - v1.14 - 29/12/2026
  * Comment l'ordinateur joue. Il ne reçoit qu'une « vue » : ses cartes et ce qui s'est passé devant tout le monde.
  * 1. Il imagine des répartitions possibles des cartes cachées, et garde surtout celles qui collent avec les prises et les cartes jouées.
  * 2. Il essaie chaque carte permise dans chacune, et calcule jusqu'au bout les derniers plis.
@@ -7,7 +7,7 @@
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau = {};
-  B.versions['2_Cerveau'] = '1.13';
+  B.versions['2_Cerveau'] = '1.14';
   var POINTS = R.POINTS, FORCE = R.FORCE, SUP = R.SUP, compter = R.compter;
   var NT = C.NT = 31, ND = C.ND = 14;
   // Poids appris sur des milliers de donnes jouées entre ordinateurs (outils/belote/apprendre.cjs)

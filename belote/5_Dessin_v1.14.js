@@ -1,10 +1,10 @@
 /**
- * 5_Dessin - v1.13 - 29/12/2026
+ * 5_Dessin - v1.14 - 29/12/2026
  * Cartes et personnages, dessinés par le jeu en images vectorielles : nets sur un téléphone comme sur une télé.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin = {};
-  B.versions['5_Dessin'] = '1.13';
+  B.versions['5_Dessin'] = '1.14';
   var ROUGE = '#c8102e', NOIR = '#14213d';
   D.FORMES = [
     'M50 6C40 26 10 40 10 64c0 15 12 23 23 23 6 0 11-2 14-6-1 8-4 13-9 17h24c-5-4-8-9-9-17 3 4 8 6 14 6 11 0 23-8 23-23C90 40 60 26 50 6z',
@@ -106,9 +106,9 @@
     comtesse: { peau: '#fff0e2', poil: '#cfc6d8', fond: '#a61e4d', habit: '#e8b7c8', cheveux: 'haut', chapeau: 'diademe', collier: 1, mouche: 1, rouge: 1 }
   };
   var compteur = 0;
-  /** humeur : normal, content, fache, pense, surpris */
+  /** humeur : normal, content, fache, pense, surpris, rire, colere, boude */
   D.portrait = function (id, humeur) {
-    var p = TETES[id], n = 'k' + ++compteur, t = '#2b1d14', st = ' stroke="' + t + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"', o = '<svg viewBox="0 0 200 200" class="tete" aria-hidden="true"><circle cx="100" cy="100" r="98" fill="' + p.fond + '"/><clipPath id="' + n + '"><circle cx="100" cy="100" r="98"/></clipPath><g clip-path="url(#' + n + ')">', y = humeur === 'pense' ? -4 : 0, x = humeur === 'pense' ? 4 : 0;
+    var p = TETES[id], n = 'k' + ++compteur, t = '#2b1d14', st = ' stroke="' + t + '" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"', o = '<svg viewBox="0 0 200 200" class="tete" aria-hidden="true"><circle cx="100" cy="100" r="98" fill="' + p.fond + '"/><clipPath id="' + n + '"><circle cx="100" cy="100" r="98"/></clipPath><g clip-path="url(#' + n + ')">', y = humeur === 'pense' ? -4 : humeur === 'boude' ? 3 : 0, x = humeur === 'pense' ? 4 : humeur === 'boude' ? -4 : 0, teint = humeur === 'colere' ? '#f08a6a' : p.peau, gras = st.replace('"3"', '"4.5"');
     if (p.cheveux === 'carre') o += '<path d="M48 90c-4 34 0 52 4 60h96c4-8 8-26 4-60-2-60-102-60-104 0z" fill="' + p.poil + '"' + st + '/>';
     if (p.cheveux === 'haut') o += '<path d="M52 100c-16-50-2-88 48-90 50 2 64 40 48 90z" fill="' + p.poil + '"' + st + '/><circle cx="50" cy="104" r="12" fill="' + p.poil + '"' + st + '/><circle cx="150" cy="104" r="12" fill="' + p.poil + '"' + st + '/>';
     if (p.cheveux === 'couronne') o += '<circle cx="54" cy="88" r="15" fill="' + p.poil + '"' + st + '/><circle cx="146" cy="88" r="15" fill="' + p.poil + '"' + st + '/>';
@@ -117,22 +117,24 @@
     if (p.cheveux === 'chignon') o += '<circle cx="100" cy="34" r="22" fill="' + p.poil + '"' + st + '/><path d="M50 100c-6-66 106-66 100 0z" fill="' + p.poil + '"' + st + '/>';
     o += '<path d="M22 204c2-34 32-48 60-52h36c28 4 58 18 60 52z" fill="' + p.habit + '"' + st + '/><path d="M82 140h36v18c-8 10-28 10-36 0z" fill="' + p.peau + '"' + st + '/>';
     if (p.collier) o += '<path d="M74 160c14 18 38 18 52 0" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="1 9" stroke-linecap="round"/>';
-    o += '<circle cx="54" cy="104" r="10" fill="' + p.peau + '"' + st + '/><circle cx="146" cy="104" r="10" fill="' + p.peau + '"' + st + '/><ellipse cx="100" cy="102" rx="46" ry="50" fill="' + p.peau + '"' + st + '/>';
+    o += '<circle cx="54" cy="104" r="10" fill="' + p.peau + '"' + st + '/><circle cx="146" cy="104" r="10" fill="' + p.peau + '"' + st + '/><ellipse cx="100" cy="102" rx="46" ry="50" fill="' + teint + '"' + st + '/>';
     if (p.foulard) o += '<path d="M72 150c16 12 40 12 56 0l-6 18-22 14-22-14z" fill="#f2b134"' + st + '/>';
     if (p.barbe === 2) o += '<path d="M56 112c2 26 20 40 44 40s42-14 44-40c-6 10-14 14-22 14-6-5-12-6-22-6s-16 1-22 6c-8 0-16-4-22-14z" fill="' + p.poil + '" opacity=".8"/>';
     if (p.barbe === 1) o += '<path d="M55 106c0 34 20 50 45 50s45-16 45-50c-8 12-20 14-28 12-10-3-24-3-34 0-8 2-20 0-28-12z" fill="' + p.poil + '"' + st + '/>';
-    if (p.joues || humeur === 'content') o += '<circle cx="70" cy="118" r="9" fill="#ff7b6b" opacity=".5"/><circle cx="130" cy="118" r="9" fill="#ff7b6b" opacity=".5"/>';
+    if (p.joues || humeur === 'content' || humeur === 'rire') o += '<circle cx="70" cy="118" r="9" fill="#ff7b6b" opacity=".5"/><circle cx="130" cy="118" r="9" fill="#ff7b6b" opacity=".5"/>';
     if (p.boucles) o += '<circle cx="54" cy="122" r="6" fill="#f2b134"' + st + '/><circle cx="146" cy="122" r="6" fill="#f2b134"' + st + '/>';
     // Yeux
     o += '<g class="yeux">';
     [82, 118].forEach(function (cx) {
-      if (humeur === 'content') o += '<path d="M' + (cx - 9) + ' 100c4-8 14-8 18 0" fill="none"' + st.replace('"3"', '"4.5"') + '/>';
-      else o += '<ellipse cx="' + cx + '" cy="98" rx="9" ry="' + (humeur === 'surpris' ? 12 : 10) + '" fill="#fff"' + st + '/><circle cx="' + (cx + x) + '" cy="' + (98 + y) + '" r="4.8" fill="' + t + '"/>';
+      if (humeur === 'content') o += '<path d="M' + (cx - 9) + ' 100c4-8 14-8 18 0" fill="none"' + gras + '/>';
+      // Il rit aux larmes : les yeux plissés
+      else if (humeur === 'rire') o += '<path d="' + (cx < 100 ? 'M73 91l17 7-17 7' : 'M127 91l-17 7 17 7') + '" fill="none"' + gras + '/>';
+      else o += '<ellipse cx="' + cx + '" cy="98" rx="9" ry="' + (humeur === 'surpris' || humeur === 'colere' ? 12 : 10) + '" fill="#fff"' + st + '/><circle cx="' + (cx + x) + '" cy="' + (98 + y) + '" r="' + (humeur === 'colere' ? 3.4 : 4.8) + '" fill="' + t + '"/>' + (humeur === 'boude' ? '<path d="M' + (cx - 10) + ' 96c4-10 16-10 20 0z" fill="' + teint + '"' + st + '/>' : '');
     });
     o += '</g>';
-    var s = { fache: ['M70 80l20 8M130 80l-20 8'], surpris: ['M72 76c6-5 14-5 18-1M128 76c-6-5-14-5-18-1'], pense: ['M71 82c6-4 13-4 18-1M129 76c-6-4-14-3-18 1'] }[humeur] || ['M71 83c6-4 13-4 18-1M129 83c-6-4-13-4-18-1'];
+    var s = { fache: ['M70 80l20 8M130 80l-20 8'], surpris: ['M72 76c6-5 14-5 18-1M128 76c-6-5-14-5-18-1'], pense: ['M71 82c6-4 13-4 18-1M129 76c-6-4-14-3-18 1'], colere: ['M66 74l27 15M134 74l-27 15'], boude: ['M70 84l20 1M130 84l-20 1'], rire: ['M70 77c6-6 14-6 20-2M130 77c-6-6-14-6-20-2'] }[humeur] || ['M71 83c6-4 13-4 18-1M129 83c-6-4-13-4-18-1'];
     o += '<path d="' + s[0] + '" fill="none" stroke="' + (p.poil === '#d9d9e0' ? '#8d8d93' : p.poil) + '" stroke-width="5.5" stroke-linecap="round"/><path d="M100 104c-6 8-6 12 2 12" fill="none"' + st + '/>';
-    o += { content: '<path d="M80 126c10 16 30 16 40 0z" fill="#8a1c2c"' + st + '/><path d="M85 128h30" stroke="#fff" stroke-width="5"/>', fache: '<path d="M84 136c8-9 24-9 32 0" fill="none"' + st.replace('"3"', '"4.5"') + '/>', surpris: '<ellipse cx="100" cy="134" rx="8" ry="10" fill="#8a1c2c"' + st + '/>', pense: '<path d="M90 133c8 2 14 0 20-4" fill="none"' + st.replace('"3"', '"4.5"') + '/>' }[humeur] || '<path d="M85 129c8 8 22 8 30 0" fill="none"' + st.replace('"3"', '"4.5"') + (p.rouge ? '/><path d="M88 129c8 6 16 6 24 0-8-3-16-3-24 0z" fill="' + ROUGE + '"' : '') + '/>';
+    o += { rire: '<path d="M74 121c4 30 48 30 52 0z" fill="#8a1c2c"' + st + '/><path d="M78 124h44" stroke="#fff" stroke-width="7"/><path d="M88 141c6-6 18-6 24 0-6 4-18 4-24 0z" fill="#ff8a8a"/>', colere: '<path d="M80 142c2-22 38-22 40 0-10-5-30-5-40 0z" fill="#8a1c2c"' + st + '/><path d="M88 129h24" stroke="#fff" stroke-width="5"/>', boude: '<path d="M86 137c5-7 10-1 14-4s9 5 15 0" fill="none"' + gras + '/>', content: '<path d="M80 126c10 16 30 16 40 0z" fill="#8a1c2c"' + st + '/><path d="M85 128h30" stroke="#fff" stroke-width="5"/>', fache: '<path d="M84 136c8-9 24-9 32 0" fill="none"' + st.replace('"3"', '"4.5"') + '/>', surpris: '<ellipse cx="100" cy="134" rx="8" ry="10" fill="#8a1c2c"' + st + '/>', pense: '<path d="M90 133c8 2 14 0 20-4" fill="none"' + st.replace('"3"', '"4.5"') + '/>' }[humeur] || '<path d="M85 129c8 8 22 8 30 0" fill="none"' + st.replace('"3"', '"4.5"') + (p.rouge ? '/><path d="M88 129c8 6 16 6 24 0-8-3-16-3-24 0z" fill="' + ROUGE + '"' : '') + '/>';
     if (p.moustache === 'large') o += '<path d="M100 118c-10-6-30-4-38 10 12 2 28 2 38-4 10 6 26 6 38 4-8-14-28-16-38-10z" fill="' + p.poil + '"' + st + '/>';
     if (p.moustache === 'fine') o += '<path d="M100 119c-8-3-18-1-24 5 8 1 18 0 24-2 6 2 16 3 24 2-6-6-16-8-24-5z" fill="' + p.poil + '"' + st + '/>';
     if (p.lunettes && p.lunettes < 3) o += (p.lunettes === 1 ? '<circle cx="82" cy="98" r="16" fill="none" stroke="#8a6d3b" stroke-width="4"/><circle cx="118" cy="98" r="16" fill="none" stroke="#8a6d3b" stroke-width="4"/>' : '<rect x="64" y="84" width="33" height="27" rx="7" fill="none" stroke="#c8102e" stroke-width="4.5"/><rect x="103" y="84" width="33" height="27" rx="7" fill="none" stroke="#c8102e" stroke-width="4.5"/>') + '<path d="M97 96h6" stroke="' + (p.lunettes === 1 ? '#8a6d3b' : '#c8102e') + '" stroke-width="4"/>';
@@ -154,6 +156,8 @@
     if (p.crayon) o += '<path d="M140 66l22-28 8 6-22 28-9 3z" fill="#f2b134"' + st + '/>';
     if (p.chapeau === 'casquette') o += '<path d="M52 76c-2-34 24-44 50-44s50 10 48 40c-30-8-66-8-98 4z" fill="#4a5568"' + st + '/><path d="M48 80c30-14 72-16 106-6 6 6 4 12-2 12-32-10-66-8-100 4-6 0-8-6-4-10z" fill="#2d3748"' + st + '/>';
     if (p.chapeau === 'beret') o += '<path d="M50 72c-20-6-20-34 14-42 38-9 88 2 92 26 2 12-10 16-20 14-28-8-58-8-86 2z" fill="#14213d"' + st + '/><path d="M104 27l4-11" fill="none"' + st.replace('"3"', '"6"') + '/>';
+    if (humeur === 'rire') o += '<path d="M60 104c-8 10-6 17 0 17s8-7 0-17zM140 104c-8 10-6 17 0 17s8-7 0-17z" fill="#7cc4fa"' + st.replace('"3"', '"2"') + '/>';
+    if (humeur === 'colere') o += '<g fill="none" stroke="#e02424" stroke-width="7" stroke-linecap="round"><path d="M154 38c2 8 0 12-8 14M164 38c0 8 2 12 10 12M154 70c2-8 0-10-8-10M166 70c-2-6 2-10 8-10"/></g>';
     return o + '</g></svg>';
   };
 })();

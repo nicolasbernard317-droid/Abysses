@@ -1,10 +1,10 @@
 /**
- * 10_Stats - v1.13 - 29/12/2026
+ * 10_Stats - v1.14 - 29/12/2026
  * Les statistiques de chaque joueur : comptées donne après donne, puis écrites en pages courtes. Aucun affichage direct ici.
  */
 (function (racine) {
-  var B = racine.Belote, R = B.Regles, J = B.Joueurs, X = B.Stats = {};
-  B.versions['10_Stats'] = '1.13';
+  var B = racine.Belote, R = B.Regles, J = B.Joueurs, N = B.Note, X = B.Stats = {};
+  B.versions['10_Stats'] = '1.14';
   var FORME = 20, CODES = 80;
   function camp() { return { jouees: 0, gagnees: 0, donnes: 0, nous: 0, eux: 0, prises: 0, faites: 0 }; }
   /** Fiche vide d'un joueur. */
@@ -89,11 +89,36 @@
     s.serie = g ? Math.max(0, s.serie) + 1 : Math.min(0, s.serie) - 1;
     s.meilleure = Math.max(s.meilleure, s.serie);
   };
-  /** Relecture des coups : combien étaient à revoir. */
-  X.relire = function (s, erreurs) {
+  /** La note du joueur : les dernières donnes, et la note de chaque partie. Le compte d'avant la v1.14 se trompait souvent d'erreurs : il repart de zéro. */
+  X.note = function (s) {
+    if (!s.note) {
+      s.note = { total: N.vide(), recentes: [], parties: [], anciennes: null };
+      s.relues = s.erreurs = s.parfaites = 0;
+    }
+    return s.note;
+  };
+  var RECENTES = 40;
+  /** Ajoute les choix d'une donne. ancienne : jouée avant la note, elle passe devant les autres. */
+  X.noter = function (s, t, ancienne) {
+    var n = X.note(s);
+    if (ancienne) {
+      if (n.recentes.length < RECENTES) n.recentes.unshift(t);
+      return;
+    }
+    N.reunir(n.total, t);
+    n.recentes = n.recentes.concat(t).slice(-RECENTES);
     s.relues++;
-    s.erreurs += erreurs;
-    if (!erreurs) s.parfaites++;
+    s.erreurs += t.erreurs;
+    if (!t.erreurs) s.parfaites++;
+  };
+  X.noterPartie = function (s, t, date, cle) {
+    var n = X.note(s);
+    if (N.assez(t, 90)) n.parties = n.parties.concat({ note: N.sur20(t), date: date, cle: cle }).slice(-20);
+  };
+  /** La note du moment, sur les quarante dernières donnes, ou null s'il n'y a pas assez de choix. */
+  X.noteDe = function (s) {
+    var t = X.note(s).recentes.reduce(N.reunir, N.vide());
+    return N.assez(t, 90) ? { note: N.sur20(t), compte: t, donnes: s.note.recentes.length } : null;
   };
   X.jouees = function (s) { return s.niveaux.reduce(function (n, x) { return n + x.jouees; }, s.anciennes.jouees); };
   X.gagnees = function (s) { return s.niveaux.reduce(function (n, x) { return n + x.gagnees; }, s.anciennes.gagnees); };
@@ -169,9 +194,11 @@
     var n = X.jouees(s), g = X.gagnees(s), l = [], d = s.donnes || 1, amis, rivaux, h;
     // Une barre par partie, du plus ancien au plus récent : au-dessus gagnée, en dessous perdue
     h = s.forme.length ? '<div class="forme">' + s.forme.slice(-12).map(function (p) { var e = Math.min(1, Math.abs(p.nous - p.eux) / 700); return '<i class="' + (p.g ? 'oui' : 'non') + '" style="--e:' + (0.18 + 0.82 * e).toFixed(2) + '"></i>'; }).join('') + '</div><p>' + (s.forme.length > 1 ? 'Tes ' + Math.min(12, s.forme.length) + ' dernières parties' : 'Ta dernière partie') + ' : en haut gagnée, en bas perdue</p>' : '';
+    var q = X.noteDe(s), c = q && q.compte, ps = X.note(s).parties.slice(-8), rev = outils.revues || {}, vue = ps.some(function (x) { return rev[x.cle] !== undefined; });
+    l.push({ titre: 'Ta note', html: !q ? '<p>Encore quelques donnes, et ta note s\'écrira ici.</p><p>Elle regarde tes choix, pas ta chance : on peut perdre et avoir 18.</p>' : '<div class="grandeNote"><strong>' + N.ecrire(q.note) + '<small> / 20</small></strong><span>' + N.titre(q.note) + '<small>' + (q.donnes > 1 ? 'Tes ' + q.donnes + ' dernières donnes' : 'Ta dernière donne') + '</small></span></div><div class="regle"><u style="width:' + q.note * 5 + '%"></u>' + N.REPERES.map(function (x) { return '<i title="' + x[1] + '" style="left:' + x[0] * 5 + '%"></i>'; }).join('') + '</div><div class="tuiles">' + tuile(c.beaux, 'beau' + (c.beaux > 1 ? 'x' : '') + ' coup' + (c.beaux > 1 ? 's' : '')) + tuile(c.justes, 'bons choix') + tuile(c.petites, 'petite' + (c.petites > 1 ? 's' : '') + ' erreur' + (c.petites > 1 ? 's' : '')) + tuile(c.erreurs, 'erreur' + (c.erreurs > 1 ? 's' : '')) + '</div>' + (ps.length > 1 || vue ? '<div class="courbe">' + ps.map(function (x) { var y = rev[x.cle], n = y === undefined ? x.note : y; return '<i class="' + (y === undefined ? '' : 'revue') + '" style="--e:' + Math.max(0.3, n / 20).toFixed(2) + '">' + N.ecrire(n) + '</i>'; }).join('') + '</div><p>Tes dernières parties' + (vue ? ', en vert : note revue' : '') + '</p>' : '<p>Elle regarde tes choix, pas ta chance ni le score.</p>') });
     l.push({ titre: 'En bref', html: '<div class="tuiles">' + tuile(part(g, n), 'parties gagnées', detail(g, n)) + tuile(s.donnes ? signe((s.nous - s.eux) / d) : '–', 'points par donne', s.donnes ? 'nous ' + Math.round(s.nous / d) + ', eux ' + Math.round(s.eux / d) : '') + tuile(part(s.faites, s.prises), 'prises réussies', detail(s.faites, s.prises)) + tuile(Math.abs(s.serie) || '–', s.serie < 0 ? 'défaite' + (s.serie < -1 ? 's' : '') + ' de suite' : 'victoire' + (s.serie > 1 ? 's' : '') + ' de suite', 'record : ' + s.meilleure) + '</div>' + h });
     l.push({ titre: 'Les prises', html: '<div class="barres">' + barre('Toi', s.faites, s.prises) + barre('Ton partenaire', s.faitesAmi, s.prisesAmi) + barre('Eux', s.faitesEux, s.prisesEux, 'eux') + '</div><p>Contrats réussis par celui qui prend</p><div class="tuiles">' + tuile(part(s.prises, s.donnes), 'tu prends', s.donnes < 5 ? 'des donnes' : sur(s.prises, s.donnes) + ' donnes') + tuile(part(s.prisesEux - s.faitesEux, s.prisesEux), 'eux, mis dedans', detail(s.prisesEux - s.faitesEux, s.prisesEux)) + tuile(sur(s.tours[0][1], s.tours[0][0]), 'réussies au 1er tour') + tuile(sur(s.tours[1][1], s.tours[1][0]), 'réussies au 2e tour') + '</div><p>' + X.avisPrises(s) + '</p>' });
-    l.push({ titre: 'Ta façon de jouer', html: '<div class="tuiles">' + tuile(s.donnes ? un(s.plis / d) : '–', 'plis par donne', s.donnes ? 'à deux : ' + un(s.plisNous / d) + ' sur 8' : '') + tuile(part(s.der, s.donnes), 'dernier pli gagné', detail(s.der, s.donnes)) + tuile(s.relues ? un(s.erreurs / s.relues) : '–', 'coups à revoir par donne', s.relues ? '' : 'à partir de maintenant') + tuile(s.parfaites || '–', 'donne' + (s.parfaites > 1 ? 's' : '') + ' sans erreur', s.relues ? sur(s.parfaites, s.relues) : '') + tuile(sur(s.belotes, s.belotes + s.oubliees), 'belotes annoncées', s.oubliees ? s.oubliees + ' oubliée' + (s.oubliees > 1 ? 's' : '') : '') + tuile(s.capots + ' / ' + s.subis, 'capots', 'réussis / subis') + tuile(s.record || '–', 'meilleure donne', 'points marqués') + tuile(s.conseils || '–', 'conseil' + (s.conseils > 1 ? 's' : '') + ' demandé' + (s.conseils > 1 ? 's' : '')) + '</div>' });
+    l.push({ titre: 'Ta façon de jouer', html: '<div class="tuiles">' + tuile(s.donnes ? un(s.plis / d) : '–', 'plis par donne', s.donnes ? 'à deux : ' + un(s.plisNous / d) + ' sur 8' : '') + tuile(part(s.der, s.donnes), 'dernier pli gagné', detail(s.der, s.donnes)) + tuile(s.relues ? un(s.erreurs / s.relues) : '–', 'erreurs par donne', s.relues ? '' : 'à partir de maintenant') + tuile(s.parfaites || '–', 'donne' + (s.parfaites > 1 ? 's' : '') + ' sans erreur', s.relues ? sur(s.parfaites, s.relues) : '') + tuile(sur(s.belotes, s.belotes + s.oubliees), 'belotes annoncées', s.oubliees ? s.oubliees + ' oubliée' + (s.oubliees > 1 ? 's' : '') : '') + tuile(s.capots + ' / ' + s.subis, 'capots', 'réussis / subis') + tuile(s.record || '–', 'meilleure donne', 'points marqués') + tuile(s.conseils || '–', 'conseil' + (s.conseils > 1 ? 's' : '') + ' demandé' + (s.conseils > 1 ? 's' : '')) + '</div>' });
     l.push({ titre: 'Tes couleurs', html: '<div class="barres">' + s.couleurs.map(function (c, k) { return barre(outils.icone(k), c[1], c[0]); }).join('') + '</div><p>Tes prises réussies, selon l\'atout</p>' });
     l.push({ titre: 'Par difficulté', html: '<table><tr><th></th><th>Gagnées</th><th>Donnes</th><th>Par donne</th></tr>' + s.niveaux.map(function (x, k) { return '<tr><td>' + J.NIVEAUX[k].nom + '</td><td>' + sur(x.gagnees, x.jouees) + '</td><td>' + (x.donnes || '–') + '</td><td>' + (x.donnes ? signe((x.nous - x.eux) / x.donnes) : '–') + '</td></tr>'; }).join('') + '</table><p>Temps de jeu : ' + duree(s.temps) + ', ' + s.donnes + ' donne' + (s.donnes > 1 ? 's' : '') + '</p>' });
     amis = Object.keys(s.amis).filter(function (k) { return J.PERSOS[k]; }).sort(function (a, b) { return s.amis[b].donnes - s.amis[a].donnes; });
@@ -182,6 +209,6 @@
   };
   /** Toute la famille côte à côte. joueurs : fiches ; moi : nom du joueur montré */
   X.famille = function (joueurs, moi) {
-    return { titre: 'Toute la famille', html: '<table><tr><th></th><th>Gagnées</th><th>Prises</th><th>Par donne</th></tr>' + joueurs.slice().sort(function (a, b) { return X.gagnees(b) - X.gagnees(a) || b.donnes - a.donnes; }).slice(0, 7).map(function (s) { return '<tr class="' + (s.nom === moi ? 'moi' : '') + '"><td>' + String(s.nom).replace(/[<&]/g, '') + '</td><td>' + sur(X.gagnees(s), X.jouees(s)) + '</td><td>' + part(s.faites, s.prises) + '</td><td>' + (s.donnes ? signe((s.nous - s.eux) / s.donnes) : '–') + '</td></tr>'; }).join('') + '</table><p>Prises : contrats réussis. Par donne : points d\'écart.</p>' };
+    return { titre: 'Toute la famille', html: '<table><tr><th></th><th>Note</th><th>Gagnées</th><th>Prises</th></tr>' + joueurs.slice().sort(function (a, b) { return X.gagnees(b) - X.gagnees(a) || b.donnes - a.donnes; }).slice(0, 7).map(function (s) { return '<tr class="' + (s.nom === moi ? 'moi' : '') + '"><td>' + String(s.nom).replace(/[<&]/g, '') + '</td><td>' + (X.noteDe(s) ? N.ecrire(X.noteDe(s).note) : '–') + '</td><td>' + sur(X.gagnees(s), X.jouees(s)) + '</td><td>' + part(s.faites, s.prises) + '</td></tr>'; }).join('') + '</table><p>Note sur 20 : la qualité des choix. Prises : contrats réussis.</p>' };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

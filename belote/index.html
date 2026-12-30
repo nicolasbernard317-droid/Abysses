@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
-  Belote du café - v1.13 - 29/12/2026
+  Belote du café - v1.14 - 29/12/2026
   Belote classique, un joueur et trois ordinateurs. À la manette, au clavier, à la souris ou au doigt.
   Versions
+  v1.14 : note de joueur sur 20, selon la qualité des cartes jouées et des prises, pas selon la chance. Les personnages râlent, chambrent et boudent.
   v1.13 : cartes en main plus grandes et plus écartées, dernier pli plus grand, carte prise bien montrée, un mot à écrire quand on signale une carte. Calcul des fins de donne exact et plus rapide.
   v1.12 : fins de donne : dans les derniers plis, les ordinateurs et le conseil comptent les cartes qui restent au lieu de suivre leurs habitudes.
   v1.11 : celui qui a pris et se défausse jette sa carte seule pour couper ensuite, au lieu de faire un appel.
@@ -53,6 +54,10 @@ h1,h2{font-family:"Lilita One","Arial Black",Arial,sans-serif;font-weight:400;ma
 .siege .tete{width:100%;display:block;border-radius:50%;box-shadow:0 0 0 .5vmin #00205b,0 1vmin 2vmin rgba(0,0,0,.45);transition:box-shadow .2s}
 .siege.joue .tete{box-shadow:0 0 0 .9vmin #ffb347,0 0 3vmin #ffb347}
 .siege b{margin-top:-.55em;padding:.02em .6em;border-radius:1em;background:#00205b;font-size:max(15px,calc(var(--sg)*.17));z-index:1;white-space:nowrap}
+.siege[data-air="colere"] .visage{animation:secoue .5s 2}
+.siege[data-air="rire"] .visage{animation:rigole .36s 4}
+@keyframes secoue{0%,100%{transform:none}20%,60%{transform:translateX(-6%) rotate(-5deg)}40%,80%{transform:translateX(6%) rotate(5deg)}}
+@keyframes rigole{0%,100%{transform:none}50%{transform:translateY(-6%) scale(1.04)}}
 .siege i{font-style:normal;font-size:max(13px,calc(var(--sg)*.145));color:#ffe3b3;text-shadow:0 1px 3px #000;white-space:nowrap}
 .yeux{transform-origin:50% 50%;transform-box:fill-box;animation:cil 5s infinite}
 .siege:nth-child(odd) .yeux{animation-delay:-2.3s}
@@ -60,7 +65,7 @@ h1,h2{font-family:"Lilita One","Arial Black",Arial,sans-serif;font-weight:400;ma
 .dos-mini{position:absolute;top:0;right:-8%;display:flex}
 .dos-mini u{width:calc(var(--sg)*.2);height:calc(var(--sg)*.3);margin-left:calc(var(--sg)*-.14);background-size:100% 100%;border-radius:2px;box-shadow:0 0 2px #000}
 .jeton{position:absolute;left:-12%;top:-4%;min-width:1.6em;height:1.6em;padding:0 .25em;border-radius:1em;background:#fffdf7;color:#14213d;font-size:max(17px,calc(var(--sg)*.21));line-height:1.6em;text-align:center;box-shadow:0 0 0 .3vmin #e07a00,0 2px 6px rgba(0,0,0,.5)}
-.bulle{position:absolute;z-index:30;max-width:min(62vw,20em);padding:.4em .8em;border-radius:1.1em;background:#fffdf7;color:#14213d;font-size:max(17px,3vmin);line-height:1.2;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.45);opacity:0;transform:scale(.6);transition:opacity .18s,transform .18s;pointer-events:none}
+.bulle{position:absolute;z-index:34;max-width:min(62vw,20em);padding:.4em .8em;border-radius:1.1em;background:#fffdf7;color:#14213d;font-size:max(17px,3vmin);line-height:1.2;text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.45);opacity:0;transform:scale(.6);transition:opacity .18s,transform .18s;pointer-events:none}
 .bulle.on{opacity:1;transform:scale(1)}
 #score{position:absolute;display:flex;gap:.5em;align-items:stretch;z-index:20}
 #score div{min-width:4.6em;padding:.25em .6em;border-radius:.7em;background:rgba(0,20,60,.86);text-align:center;line-height:1.15}
@@ -120,6 +125,32 @@ tr.total td{border-top:2px solid #7cc4fa;font:400 1.45em "Lilita One",Arial,sans
 #atout{cursor:pointer}
 #titre .colonne{grid-template-columns:repeat(2,minmax(0,1fr));width:min(92vw,84vmin)}
 #titre .bt:first-child{grid-column:1/-1}
+#finPartie .scoreFin{font:400 max(30px,7vmin)/1 'Lilita One'}
+@media(max-height:480px) and (orientation:landscape){#finPartie .colonne{width:min(96vw,190vmin)}#compte .colonne{width:min(94vw,130vmin)}#finPartie .bt{padding:.3em}#finPartie .scoreFin{font-size:26px}#finPartie .dits{flex-wrap:nowrap}#finPartie .dits .tete{width:40px;height:40px}#finPartie .dits q{font-size:14.5px}}
+
+#compte .note{margin:0;font-size:max(16px,2.8vmin)}
+#compte .note b{font:400 1.5em/1 "Lilita One",Arial,sans-serif;color:#ffe08a}
+.grandeNote{display:flex;align-items:center;justify-content:center;gap:max(14px,3vmin)}
+.grandeNote strong{font:400 max(56px,13vmin)/1 "Lilita One",Arial,sans-serif;color:#ffe08a}
+.grandeNote strong small{font-size:.42em;color:#cfe4fb}
+.grandeNote span{text-align:left;font:400 max(24px,4.6vmin)/1.1 "Lilita One",Arial,sans-serif}
+.grandeNote span small{display:block;font:800 max(15px,2.6vmin)/1.25 Nunito,Arial,sans-serif;color:#cfe4fb}
+.regle{position:relative;width:min(86vw,100vmin);height:max(16px,2.6vmin);margin-bottom:max(24px,4vmin);border-radius:1em;background:#0b2a5c;box-shadow:inset 0 0 0 2px #3d7bd1}
+.regle u{position:absolute;left:0;top:0;bottom:0;border-radius:1em;background:linear-gradient(90deg,#e07a00,#ffe08a)}
+.regle i{position:absolute;top:0;bottom:0;border-left:2px solid #fff}
+.regle i:after{content:attr(title);position:absolute;top:calc(100% + 3px);left:0;transform:translateX(-50%);font:800 max(13px,2.1vmin)/1.2 Nunito,Arial,sans-serif;color:#cfe4fb;white-space:nowrap}
+.courbe{display:flex;align-items:flex-end;justify-content:center;gap:max(5px,.9vmin);height:max(64px,13vmin)}
+.courbe i{display:flex;align-items:flex-end;justify-content:center;width:max(26px,5vmin);height:calc(var(--e)*100%);border-radius:.3em .3em 0 0;background:#ffb347;color:#10244d;font:800 max(13px,2.1vmin)/1.3 Nunito,Arial,sans-serif;font-style:normal}
+.courbe .revue{background:#7cf0a8}
+.table4{display:flex;justify-content:center;gap:max(10px,2.4vmin);font-size:max(14px,2.5vmin);line-height:1.15}
+.table4 div{display:flex;flex-direction:column;align-items:center}
+.table4 .tete,.table4 .toi{width:max(40px,8vmin);height:max(40px,8vmin);display:block}
+.table4 .toi{border-radius:50%;background:#e07a00;font:400 max(24px,5vmin)/max(40px,8vmin) "Lilita One",Arial,sans-serif;text-align:center}
+.table4 strong{font:400 max(21px,3.8vmin)/1.1 "Lilita One",Arial,sans-serif;color:#ffe08a}
+.dits{display:flex;flex-wrap:wrap;justify-content:center;gap:max(8px,1.6vmin);max-width:94vw}
+.dits div{display:flex;align-items:center;gap:.5em}
+.dits .tete{width:max(52px,11vmin);height:max(52px,11vmin);flex:none;display:block}
+.dits q{quotes:none;padding:.35em .8em;border-radius:1em;background:#fffdf7;color:#14213d;font-size:max(16px,2.8vmin);line-height:1.2}
 .stats h2 small{display:block;margin-top:.15em;font:800 max(15px,2.6vmin)/1.2 Nunito,Arial,sans-serif;color:#cfe4fb}
 .voile.stats{justify-content:space-between}
 .stats .colonne{width:min(94vw,136vmin)}
@@ -197,14 +228,16 @@ tr.total td{border-top:2px solid #7cc4fa;font:400 1.45em "Lilita One",Arial,sans
 <main id="cafe"><div id="feutre"></div></main>
 <div id="charge">On prépare la table…</div>
 <script src="manette.js"></script>
-<script src="1_Regles_v1.13.js"></script>
-<script src="2_Cerveau_v1.13.js"></script>
-<script src="9_Manuel_v1.13.js"></script>
-<script src="3_Joueurs_v1.13.js"></script>
-<script src="5_Dessin_v1.13.js"></script>
-<script src="6_Son_v1.13.js"></script>
-<script src="7_Table_v1.13.js"></script>
-<script src="10_Stats_v1.13.js"></script>
-<script src="8_Jeu_v1.13.js"></script>
+<script src="1_Regles_v1.14.js"></script>
+<script src="2_Cerveau_v1.14.js"></script>
+<script src="9_Manuel_v1.14.js"></script>
+<script src="3_Joueurs_v1.14.js"></script>
+<script src="11_Note_v1.14.js"></script>
+<script src="12_Paroles_v1.14.js"></script>
+<script src="5_Dessin_v1.14.js"></script>
+<script src="6_Son_v1.14.js"></script>
+<script src="7_Table_v1.14.js"></script>
+<script src="10_Stats_v1.14.js"></script>
+<script src="8_Jeu_v1.14.js"></script>
 </body>
 </html>

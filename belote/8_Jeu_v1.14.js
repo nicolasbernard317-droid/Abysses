@@ -1,15 +1,15 @@
 /**
- * 8_Jeu - v1.13 - 29/12/2026
+ * 8_Jeu - v1.14 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
-  var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.13';
-  B.versions['8_Jeu'] = '1.13';
+  var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, N = B.Note, Q = B.Paroles, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
+  B.VERSION = '1.14';
+  B.versions['8_Jeu'] = '1.14';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
-  var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
+  var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, noteur = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
   if (!memoire || !memoire.joueurs) memoire = { version: 1, joueurs: {} };
 
@@ -33,6 +33,9 @@
     ecrire(STATS, stats);
     return stats.joueurs[id];
   }
+  /** Les notes revues en profondeur, à la demande : { code de la première donne : note }. Sans réseau, le jeu s'en passe. */
+  var revues = {};
+  fetch('notes_revues.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (l) { revues = l || {}; }).catch(function () { revues = {}; });
   function compterStats(quoi) {
     if (robot || !joueur) return;
     quoi(ficheDe(joueur.id, joueur.nom));
@@ -90,18 +93,18 @@
   // Réflexion à côté de la page. Sans elle, ou si elle tarde, la page réfléchit elle-même
   function reflechir(type, m) {
     return new Promise(function (ok) {
-      var id = ++compteur, secours = setTimeout(function () { fin(null); }, type === 'revue' ? 9000 : 5000);
+      var id = ++compteur, qui = type === 'carte' || type === 'conseil' ? ouvrier : noteur, secours = setTimeout(function () { fin(null); }, type === 'noter' ? 20000 : 5000);
       function fin(r) {
         clearTimeout(secours);
         delete attenduOuvrier[id];
         ok(r && !r.erreur ? r : B.Taches[type](m));
       }
-      if (!ouvrier) {
+      if (!qui) {
         setTimeout(function () { fin(null); }, 0);
         return;
       }
       attenduOuvrier[id] = fin;
-      ouvrier.postMessage(Object.assign({ id: id, type: type }, m));
+      qui.postMessage(Object.assign({ id: id, type: type }, m));
     });
   }
   B.Taches = {
@@ -109,17 +112,25 @@
     conseil: function (m) {
       return J.conseiller(m.vue, m.habitudes, 60);
     },
-    revue: function (m) { return { secours: true, remarques: [], memoire: J.apprendre(m.memoire || J.nouvelleMemoire(), m.donne, 0) }; }
+    revue: function (m) { return { memoire: J.apprendre(m.memoire || J.nouvelleMemoire(), m.donne, 0) }; },
+    // Sans l'autre fil, on ne note que l'essentiel : la page doit rester fluide
+    juger: function () { return { avis: null }; },
+    noter: function (m) { return { secours: true, notes: m.places.map(function () { return []; }) }; }
   };
   function lancerOuvrier() {
-    try {
-      ouvrier = new Worker('4_Ouvrier_v1.13.js');
-      ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
-      ouvrier.onerror = function () {
-        ouvrier = null;
-        Object.keys(attenduOuvrier).forEach(function (k) { attenduOuvrier[k](null); });
-      };
-    } catch (e) { ouvrier = null; }
+    function un(perdu) {
+      try {
+        var o = new Worker('4_Ouvrier_v1.14.js');
+        o.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
+        o.onerror = function () {
+          perdu();
+          Object.keys(attenduOuvrier).forEach(function (k) { attenduOuvrier[k](null); });
+        };
+        return o;
+      } catch (e) { return null; }
+    }
+    ouvrier = un(function () { ouvrier = null; });
+    noteur = un(function () { noteur = null; });
   }
 
   /** Attend une promesse. Si la partie a été quittée entre-temps, la suite n'a jamais lieu ; en pause, elle patiente. */
@@ -189,6 +200,10 @@
     T.vider();
     T.taire();
     montrerTable(false);
+    setTimeout(function () {
+      if (!stats) lireStats();
+      rattraper(joueurRegle().id);
+    }, 900);
     var l = Object.keys(J.PERSOS).filter(function (k) { return !J.PERSOS[k].victoires; }).sort(function () { return Math.random() - 0.5; }).slice(0, 4);
     panneau({ id: 'titre', haut: '<div class="bande">' + l.map(function (k) { return visage(k, 'content'); }).join('') + '</div><h1>Belote du café</h1>', boutons: [{ nom: 'Jouer' }, { nom: 'Statistiques' }, { nom: 'Points des cartes' }, { nom: 'Options' }, { nom: 'Quitter', detail: 'Retour à Mes jeux' }], bas: '<p style="opacity:.75">v' + B.VERSION + '</p>', retour: false }).then(function (i) {
       if (i === 0) quiJoue();
@@ -343,28 +358,71 @@
   function preneurDit(d) { return d.preneur ? echapper(personne(d.preneur)) : 'Toi'; }
   function personne(p) { return p ? J.PERSOS[P.persos[p]].nom : joueur ? joueur.nom : 'Robot'; }
 
-  // Petites phrases : plusieurs par situation, pour ne pas se répéter
-  var PHRASES = {
-    passe: ['Je passe.', 'Passe !', 'Sans moi.', 'Pas cette fois.', 'Non merci.', 'À toi de voir.'],
-    prise: ['Je prends à @ !', 'Allez, @ !', '@, c\'est pour moi !', 'Ce sera @ !'],
-    pli: ['Merci !', 'Par ici !', 'Et voilà.', 'C\'est pour nous.', 'Joli pli !'],
-    ami: ['Bien joué !', 'Belle équipe !', 'Parfait !', 'Bravo !'],
-    rate: ['Aïe…', 'Zut !', 'Oh non !', 'Bien vu…']
-  };
-  var DITS = {
-    gaston: { prise: ['Je prends, on verra bien !', 'Hop, @ !'], passe: ['Même moi, je passe !'] }, odette: { prise: ['Cette fois, je prends.', 'Du solide : @.'], passe: ['Trop risqué pour moi.', 'J\'attends mon heure.'] },
-    marcel: { prise: ['Tout compte fait, @.'], passe: ['Trop juste. Je passe.'] }, josette: { prise: ['Et si je prenais… @ ?'], passe: ['Je passe… ou pas. Si, je passe.'] },
-    firmin: { prise: ['Je le sens bien : @ !'], passe: ['Pas d\'humeur.'] }, lucette: { prise: ['J\'ai compté : @.'], passe: ['Le compte n\'y est pas.'] },
-    aure: { prise: ['À l\'aventure : @ !', 'Je fonce ! @ !', 'Qui ne tente rien…'], passe: ['Bon, d\'accord, je passe.'] }, fredo: { prise: ['C\'est raisonnable : @.', 'Bien pesé : @.'], passe: ['Restons mesurés.', 'Pas assez de jeu.'] },
-    suze: { prise: ['Allez, Tata se lance : @ !'], passe: ['Tata passe son tour.'] }, papi: { prise: ['Regarde bien, petit : @.', 'Papi prend.'], passe: ['Patience. Je passe.'] },
-    nino: { prise: ['Moi ! Moi ! @ !'], passe: ['Euh… je passe.'] }, irma: { prise: ['Les cartes me l\'ont dit : @.'], passe: ['Mauvais présage.'] },
-    capitaine: { prise: ['Cap sur @ !'], passe: ['On reste à quai.'] }, comtesse: { prise: ['@, naturellement.'], passe: ['Très peu pour moi.'] }
-  };
-  var dernierDit = '';
-  function phrase(p, quoi, couleur) {
-    var propres = (DITS[P.persos[p]] || {})[quoi] || [], l = propres.concat(propres, PHRASES[quoi]).filter(function (x) { return x !== dernierDit; }), t = l[Math.floor(Math.random() * l.length)];
-    dernierDit = t;
-    return couleur === undefined ? t : t.replace('@', R.COULEURS[couleur] + ' ' + D.icone(couleur));
+  // Ce que disent les personnages. Les plus jeunes gardent une table calme, sauf s'ils choisissent autre chose
+  function joueurRegle() {
+    var d = joueur || M.dernierJoueur() || {};
+    return { id: d.id || M.idJoueur(d.invite || ''), nom: d.nom || d.invite || '' };
+  }
+  function ambiance() {
+    var id = joueurRegle().id, a = reglages['ambiance ' + id];
+    return a === undefined ? id === 'mae' || id === 'lenny' ? 0 : 2 : a;
+  }
+  function phrase(p, quoi, couleur, a, c) {
+    return Q.phrase(P.persos[p], quoi, ambiance(), { n: a === undefined ? '' : echapper(personne(a)), c: c, atout: couleur === undefined ? '' : R.COULEURS[couleur] + ' ' + D.icone(couleur) });
+  }
+  /** Une réplique, avec le visage qui va avec, et la réponse de l'autre. */
+  function repliquer(x) {
+    var moi = fil;
+    T.dire(x.p, phrase(x.p, x.quoi, undefined, x.a, x.c), 2.3);
+    T.humeur(x.p, x.humeur, 2.3);
+    if (x.reponse) T.attendre(1.2).then(function () { if (moi === fil && !pause && ecranNom === 'table') repliquer(Object.assign({ a: x.p }, x.reponse)); });
+  }
+  /**
+   * Après chaque pli : le partenaire réagit au choix du joueur, ou la table commente ce que tout le monde a vu.
+   * @param {Promise} avis Jugement de la carte du joueur dans ce pli
+   */
+  function reagir(d, t, avis) {
+    var moi = fil, n = d.plis.length, a = ambiance();
+    Promise.race([avis || Promise.resolve(null), T.attendre(0.7).then(function () { return null; })]).then(function (r) {
+      if (moi !== fil || pause || ecranNom !== 'table' || P.donne !== d || d.plis.length !== n || d.pli.length) return;
+      var ami = P.persos[2], q;
+      if (r && r.genre === 'beau' && Math.random() < 0.8) {
+        repliquer(a && Math.random() < 0.25 ? { p: Math.random() < 0.5 ? 1 : 3, quoi: 'jaloux', humeur: 'surpris', a: 0 } : { p: 2, quoi: 'bravo', humeur: 'content', a: 0 });
+        return;
+      }
+      // Jamais deux reproches de suite : on joue pour s'amuser
+      if (r && r.perte && !(t.gagnant === 0 && r.genre === 'petite') && P.reproche !== P.donnes + '-' + (n - 1) && Q.veut(ami, 'grogne', a, r.genre === 'erreur' ? 1.6 : 0.6)) {
+        P.reproche = P.donnes + '-' + n;
+        repliquer(a ? { p: 2, quoi: r.faute, humeur: 'colere', a: 0 } : { p: 2, quoi: 'encourage', humeur: 'content', a: 0 });
+        return;
+      }
+      q = Q.surPli(t, d.atout, P.persos, a, R);
+      if (q) repliquer(q);
+    });
+  }
+  /** Le joueur réfléchit longtemps : quelqu'un s'impatiente, une fois par donne au plus. */
+  function impatience(d) {
+    var moi = fil, tours = d.plis.length;
+    if (robot || P.attente === P.donnes || ambiance() < 1) return;
+    T.attendre(25).then(function () {
+      if (moi !== fil || pause || document.hidden || ecranNom !== 'table' || !P || P.donne !== d || d.main !== 0 || d.plis.length !== tours || d.fini || P.attente === P.donnes) return;
+      P.attente = P.donnes;
+      repliquer({ p: 1 + Math.floor(Math.random() * 3), quoi: 'attente', humeur: 'pense', a: 0 });
+    });
+  }
+  /** Fin de donne : une petite scène à la table, avant les comptes. */
+  async function scene(d) {
+    var f = d.fini, l, a = ambiance(), prise = (d.avisPrises || []).filter(function (x) { return x.genre === 'erreur'; })[0], i;
+    if (robot) return;
+    if (d.muette && d.belote === 0) l = [{ p: 2, quoi: a ? 'oubli' : 'encourage', humeur: a ? 'colere' : 'content', a: 0 }];
+    else if (a && prise && prise.prise < 0 && J.NIVEAUX[P.niveau].aide < 2 && f.resultat === 'fait' && d.preneur & 1) l = [{ p: 2, quoi: 'passer', humeur: 'fache', a: 0 }];
+    else l = Q.surDonne({ preneur: d.preneur, resultat: f.resultat, capot: f.capot }, P.persos, a);
+    if (!l.length) return;
+    for (i = 0; i < l.length; i++) {
+      repliquer(l[i]);
+      await souffler(i < l.length - 1 ? 1 : 1.7);
+    }
+    T.taire();
   }
 
   function lancer(neuve) {
@@ -418,6 +476,7 @@
     P.donnes++;
     P.compte = false;
     P.remarques = null;
+    P.choix = null;
     revue = null;
     P.humeurs = P.persos.map(function (id) { return id ? J.humeur(id) : 0; });
     sauver();
@@ -460,6 +519,7 @@
         await souffler(0.4 + Math.random() * 0.5);
       } else c = await demanderPrise(d, niveau);
       w = d.tour;
+      if (!p && !robot) jugerPrise(d, c);
       r = R.parler(d, c);
       sauver();
       if (p) {
@@ -566,7 +626,7 @@
     return m && m.donnes >= 10 ? [J.modele(m), C.MODELE, C.MODELE, C.MODELE] : null;
   }
   async function jouerDonne() {
-    var d = P.donne, niveau = J.NIVEAUX[P.niveau], p, r, c, rep, connus = modeles(), g;
+    var d = P.donne, niveau = J.NIVEAUX[P.niveau], p, r, c, rep, connus = modeles(), g, avis = null;
     armer(false);
     montrerPli(d);
     nommerBelote(d);
@@ -584,6 +644,8 @@
         T.humeur(p, 'normal');
       } else c = await demanderCarte(d, niveau);
       g = d.pli.length;
+      rep = robot ? null : juger(d, p, c);
+      if (!p) avis = rep;
       r = R.jouer(d, c, !p && !robot && !armee);
       armer(false);
       nommerBelote(d);
@@ -606,19 +668,32 @@
       T.maitre(r.pli.cartes[(r.pli.gagnant - r.pli.entame + 4) % 4]);
       S.effet('gagne');
       if (!(r.pli.gagnant & 1)) M.vibrer(18);
-      if (Math.random() < 0.22 && r.pli.gagnant && r.pli.points >= 14) {
-        T.dire(r.pli.gagnant, phrase(r.pli.gagnant, 'pli'), 1.5);
-        T.humeur(r.pli.gagnant, 'content', 1.5);
-      } else if (!r.pli.gagnant && r.pli.points >= 21 && Math.random() < 0.5) {
-        T.dire(2, phrase(2, 'ami'), 1.5);
-        T.humeur(2, 'content', 1.5);
-      } else if (r.pli.points >= 21 && !(r.pli.gagnant & 1)) T.humeur(1 + 2 * (Math.random() < 0.5), 'fache', 1.6);
+      if (!d.fini) reagir(d, r.pli, avis);
+      avis = null;
       await souffler(0.95);
       T.ramasser(r.pli.cartes, r.pli.gagnant, r.pli.points);
       T.ecrireScore(P.score, enDonne(d), objectif(d));
       montrerPli(d);
       await souffler(0.42);
     }
+  }
+  /** Juge une prise. Si elle est douteuse, ses cinq cartes vont au journal : de quoi la rejouer pour la note revue. */
+  function jugerPrise(d, c) {
+    var a = N.prise(C.vue(d, 0), c), nom = function (x) { return ['7', '8', '9', '10', 'V', 'D', 'R', 'A'][x & 7] + '♠♥♦♣'.charAt(x >> 3); };
+    if (!a) return;
+    d.avisPrises = (d.avisPrises || []).concat(a);
+    if (a.perte) M.noter('Prise à revoir : donne ' + P.donnes + ', tour ' + (d.tour + 1) + ', donneur ' + d.donneur + ', ' + (c < 0 ? 'passe' : 'prend à ' + R.COULEURS[c]) + ', retourne ' + nom(d.retourne) + ', ' + R.cartes(d.mains[0]).map(nom).join(' '));
+  }
+  /** Fait juger une carte par l'autre fil, pendant que la partie continue. Le résultat reste dans la donne. */
+  function juger(d, p, c) {
+    var v = C.vue(d, p), n = d.plis.length;
+    if (R.cartes(R.permises(v.main, v.pli, v.atout)).length < 2) return null;
+    if (!p && d.conseille === n) return null;
+    return reflechir('juger', { vue: v, carte: c, habitudes: habitudes() }).then(function (r) {
+      d.avis = d.avis || {};
+      (d.avis[p] = d.avis[p] || {})[n] = r.avis;
+      return r.avis;
+    });
   }
   async function direAnnonces(d) {
     for (var k = 1; k <= 4; k++) {
@@ -640,6 +715,7 @@
     else if (debut && d.plis.length === 0) message('À toi de commencer');
     else if (d.plis.length < 2 && P.donnes < 3) message('À toi !');
     S.effet('tour');
+    impatience(d);
     var promesse = T.demanderCarte(ok, ok !== v.main, rang);
     if (rep) T.conseiller(rep.carte);
     T.surConseil = niveau.aide === 1 ? function () {
@@ -652,6 +728,9 @@
         if (P.donne !== d || d.main !== 0 || d.fini) return;
         message('★ ' + r.raison);
         T.conseiller(r.carte);
+        // Un choix soufflé ne compte pas dans la note
+        d.conseille = d.plis.length;
+        d.conseilles = (d.conseilles || []).concat(d.plis.length);
       });
     } : null;
     T.refuser = function (c) { message(refus(v, c)); };
@@ -679,6 +758,8 @@
     var f = d.fini, t = d.preneur & 1, g;
     if (P.compte) return;
     P.compte = true;
+    // La première donne sert de nom à la partie, pour retrouver sa note revue
+    if (!P.cle) P.cle = R.coder(d);
     f.avant = P.score.slice();
     P.score[0] += f.marque[0];
     P.score[1] += f.marque[1];
@@ -709,32 +790,81 @@
   }
   function apprendre(d) {
     var id = joueur.id, moi = P;
+    P.choix = null;
     revue = reflechir('revue', { donne: JSON.parse(JSON.stringify(d)), memoire: memoire.joueurs[id] || null }).then(function (r) {
       // Avec la carte conseillée à chaque tour, ce n'est pas sa façon de jouer
       if (P !== moi || J.NIVEAUX[P.niveau].aide < 2) {
         memoire.joueurs[id] = r.memoire;
         ecrire(MEMOIRE, memoire);
       }
-      moi.remarques = r.remarques;
-      if (!r.secours && joueur && joueur.id === id && J.NIVEAUX[moi.niveau].aide < 2) compterStats(function (s) { X.relire(s, r.remarques.length); });
-      if (!r.remarques.length && d.plis.length === 8 && J.NIVEAUX[moi.niveau].aide < 2) moi.sansFaute = true;
-      if (P === moi) sauver();
-      return r.remarques;
+      return noter(d, moi, id);
     });
+  }
+  /** Les notes de la table pour cette donne : ce qui n'a pas été jugé en jouant l'est maintenant. */
+  function noter(d, partie, id) {
+    var aide = J.NIVEAUX[partie.niveau].aide > 1, h = habitudes();
+    return reflechir('noter', { donne: JSON.parse(JSON.stringify(d)), places: [0, 1, 2, 3], avis: d.avis || {}, habitudes: h }).then(function (r) {
+      if (r.secours) return partie.remarques = [];
+      var t = r.notes.map(function (l) { return l.reduce(N.ajouter, N.vide()); }), souffles = d.conseilles || [], miens = r.notes[0].filter(function (x) { return souffles.indexOf(x.pli) < 0; });
+      t[0] = miens.reduce(N.ajouter, N.vide());
+      (d.avisPrises || []).forEach(function (x) { N.ajouter(t[0], x); });
+      if (d.muette && d.belote === 0) N.ajouter(t[0], N.OUBLI);
+      partie.remarques = miens.filter(function (x) { return x.genre !== 'juste'; });
+      partie.choix = t[0];
+      partie.notes = (partie.notes || [0, 1, 2, 3].map(N.vide)).map(function (x, p) { return N.reunir(x, t[p]); });
+      // Avec la bonne carte montrée à chaque tour, il n'y a rien à noter
+      if (!aide && joueur && joueur.id === id) compterStats(function (s) { X.noter(s, t[0]); });
+      if (!aide && !t[0].erreurs && d.plis.length === 8) partie.sansFaute = true;
+      if (P === partie) sauver();
+      return partie.remarques;
+    });
+  }
+  /** Les donnes d'avant la note : jugées une par une au calme, dans l'autre fil, la plus récente d'abord. */
+  function rattraper(id) {
+    var s = stats && stats.joueurs[id], n = s && X.note(s), code;
+    if (robot || !n || !noteur) return;
+    // Mélangées à des donnes avec la bonne carte montrée, elles ne diraient rien de sûr
+    if (!n.anciennes) n.anciennes = s.niveaux[0].donnes ? [] : s.codes.slice(-20);
+    if (!n.anciennes.length || ecranNom === 'table') return;
+    code = n.anciennes[n.anciennes.length - 1];
+    reflechir('noter', { code: code, places: [0], habitudes: J.habitudes(memoire.joueurs[id]) }).then(function (r) {
+      if (stats.joueurs[id] !== s || n.anciennes[n.anciennes.length - 1] !== code) return;
+      n.anciennes.pop();
+      if (!r.secours && r.notes[0].length) X.noter(s, r.notes[0].reduce(N.ajouter, N.vide()), true);
+      ecrire(STATS, stats);
+      setTimeout(function () { rattraper(id); }, 60);
+    });
+  }
+  /** Ma note dans cette partie, quand elle a assez de choix. */
+  function noteDonne() {
+    var t = P.choix, l = [], n = P.notes && P.notes[0], q = P.donne && (P.donne.avisPrises || []).filter(function (x) { return x.genre === 'erreur'; })[0];
+    if (!t || J.NIVEAUX[P.niveau].aide > 1) return '';
+    // Table calme : aux plus jeunes, on ne montre que ce qui est réussi
+    if (!ambiance()) return 'Cette donne : ' + (t.beaux ? '★ ' + t.beaux + (t.beaux > 1 ? ' beaux coups, ' : ' beau coup, ') : '') + (t.justes + t.beaux) + ' bon' + (t.justes + t.beaux > 1 ? 's' : '') + ' choix';
+    if (t.beaux) l.push('★ ' + t.beaux + (t.beaux > 1 ? ' beaux coups' : ' beau coup'));
+    if (t.erreurs) l.push(t.erreurs + (t.erreurs > 1 ? ' erreurs' : ' erreur'));
+    // La prise d'abord : c'est ce qu'il demande à savoir
+    if (q) l.push(q.prise < 0 ? 'tu pouvais prendre à ' + R.COULEURS[q.mieux] : q.mieux < 0 ? 'mieux valait passer' : 'mieux valait ' + R.COULEURS[q.mieux]);
+    else if (t.petites) l.push(t.petites + (t.petites > 1 ? ' petites erreurs' : ' petite erreur'));
+    if (!l.length) l.push('que de bons choix');
+    return (N.assez(n, 90) ? 'Ta note : <b>' + N.ecrire(N.sur20(n)) + '</b> / 20, ' : 'Cette donne : ') + l.join(', ');
   }
   async function finDeDonne() {
     var d = P.donne, f = d.fini, t = d.preneur & 1, bien = f.resultat === 'fait' ? !t : f.resultat === 'dedans' ? !!t : false, nom = echapper(personne(d.preneur)), titreFin, i, lignes = '', noms = ['Nous', 'Eux'];
     T.vider();
     T.ecrireScore(P.score, null);
+    nommerBelote(null);
     for (i = 1; i < 4; i++) T.humeur(i, f.resultat === 'litige' ? 'surpris' : (i & 1 ? !bien : bien) ? 'content' : 'fache', 4);
     S.effet(f.capot >= 0 && bien ? 'capot' : bien ? 'fait' : f.resultat === 'litige' ? 'tour' : 'dedans');
     if (bien) M.vibrer(60);
+    if (!robot && !P.remarques && !revue) revue = noter(d, P, joueur.id);
     if (robot) {
       robot.donnes.push({ preneur: d.preneur, resultat: f.resultat, marque: f.marque, capot: f.capot });
       await souffler(1.2);
       P.donne = null;
       return;
     }
+    await scene(d);
     if (P.sansFaute) medaille('fautes');
     titreFin = f.capot >= 0 ? f.capot ? 'Capot pour eux…' : 'Capot ! Tous les plis !' : f.resultat === 'litige' ? 'Égalité : litige !' : t ? f.resultat === 'fait' ? 'Contrat réussi pour eux' : 'Ils sont dedans !' : f.resultat === 'fait' ? 'Contrat réussi !' : 'Dedans…';
     function ligne(texte, a, b, classe) { return '<tr class="' + (classe || '') + '"><td>' + texte + '</td><td>' + a + '</td><td>' + b + '</td></tr>'; }
@@ -749,11 +879,13 @@
     montrerPli(null);
     for (;;) {
       ecranNom = 'compte';
-      i = await tenir(panneau({ id: 'compte', titre: titreFin, haut: '<p>' + explique + '</p>' + lignes + jauges(), colonnes: 2, retour: false, boutons: [{ nom: P.fini ? 'Résultat' : 'Donne suivante' }, { nom: 'Revoir la donne', detail: ' ' }], pret: function (v, l) {
+      i = await tenir(panneau({ id: 'compte', titre: titreFin, haut: '<p>' + explique + '</p>' + lignes + jauges() + '<p class="note"></p>', colonnes: 2, retour: false, boutons: [{ nom: P.fini ? 'Résultat' : 'Donne suivante' }, { nom: 'Revoir la donne', detail: ' ' }], pret: function (v, l) {
         setTimeout(function () { [].forEach.call(v.querySelectorAll('.jauge u'), function (u) { u.style.width = u.dataset.l + '%'; }); }, 60);
         var ecrit = function (r) {
           var e = l[1].querySelector('small');
-          if (e) e.textContent = !r ? 'Toutes les cartes' : r.length ? r.length + (r.length > 1 ? ' coups à revoir' : ' coup à revoir') : 'Aucune erreur !';
+          var n = (r || []).filter(function (x) { return x.genre !== 'beau'; }).length;
+          if (e) e.textContent = !r ? 'Toutes les cartes' : n ? n + (n > 1 ? ' coups à revoir' : ' coup à revoir') : 'Aucune erreur !';
+          v.querySelector('.note').innerHTML = noteDonne();
         };
         ecrit(P.remarques);
         if (!P.remarques && revue) revue.then(ecrit);
@@ -810,10 +942,10 @@
         [].forEach.call(v.querySelectorAll('.mini'), function (e) {
           e.classList.toggle('vide', !!joues[e.dataset.c]);
           e.classList.toggle('la', !!la[e.dataset.c]);
-          e.classList.toggle('mieux', !!r && +e.dataset.c === r.mieux);
+          e.classList.toggle('mieux', !!r && r.genre !== 'beau' && +e.dataset.c === r.mieux);
         });
         v.querySelector('h2').innerHTML = 'Pli ' + (k + 1) + ' sur 8, atout ' + D.icone(d.atout, true);
-        v.querySelector('p').innerHTML = '<span>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points</span>' + (d.feintes || []).filter(function (x) { return x.pli === k && x.place; }).map(function (x) { return '<span style="color:#ffcf8a">' + echapper(personne(x.place)) + ' a gardé son as exprès</span>'; }).join('') + (d.ruses || []).filter(function (x) { return x.pli === k && x.place; }).map(function (x) { return '<span style="color:#ffcf8a">' + echapper(personne(x.place)) + ' a rusé : il lui restait un petit atout</span>'; }).join('') + (r ? '<span style="color:#7cf0a8">★ Mieux : ' + R.nom(r.mieux) + '. ' + r.raison + '</span>' : '');
+        v.querySelector('p').innerHTML = '<span>' + (p.gagnant ? echapper(personne(p.gagnant)) + ' gagne ' : 'Tu gagnes ') + p.points + ' points</span>' + (d.feintes || []).filter(function (x) { return x.pli === k && x.place; }).map(function (x) { return '<span style="color:#ffcf8a">' + echapper(personne(x.place)) + ' a gardé son as exprès</span>'; }).join('') + (d.ruses || []).filter(function (x) { return x.pli === k && x.place; }).map(function (x) { return '<span style="color:#ffcf8a">' + echapper(personne(x.place)) + ' a rusé : il lui restait un petit atout</span>'; }).join('') + (!r ? '' : r.genre === 'beau' ? '<span style="color:#ffe08a">★ Beau coup : ' + R.nom(r.jouee) + ' !</span>' : '<span style="color:#7cf0a8">' + (r.genre === 'erreur' ? '★ Mieux : ' : '★ Un peu mieux : ') + R.nom(r.mieux) + '. ' + r.raison + '</span>');
         l[1].textContent = k === 7 ? 'Fini' : 'Après';
         l[2].style.visibility = k === 7 ? 'hidden' : '';
       }
@@ -869,10 +1001,16 @@
       robot.suite();
       return;
     }
+    // La note de la dernière donne se termine peut-être encore
+    if (revue) await tenir(Promise.race([revue, T.attendre(4)]));
+    var notee = J.NIVEAUX[niveau].aide < 2 && P.notes && N.assez(P.notes[0], 90) ? P.notes : null, a = ambiance(), rival = Math.random() < 0.5 ? 1 : 3;
     if (!P.rangee) {
       P.rangee = true;
-      M.finir(bien ? 'gagné' : 'perdu', P.score.join(' à ') + ' avec ' + personne(2) + ', ' + P.donnes + ' donnes');
-      compterStats(function (s) { X.partie(s, { gagne: bien, score: P.score.slice(), ami: ami, niveau: niveau, date: Date.now() }); });
+      M.finir(bien ? 'gagné' : 'perdu', P.score.join(' à ') + ' avec ' + personne(2) + ', ' + P.donnes + ' donnes' + (notee ? ', note ' + N.ecrire(N.sur20(notee[0])) + ', ' + notee[0].beaux + ' beaux, ' + notee[0].erreurs + ' erreurs' : ''));
+      compterStats(function (s) {
+        X.partie(s, { gagne: bien, score: P.score.slice(), ami: ami, niveau: niveau, date: Date.now() });
+        if (notee) X.noterPartie(s, notee[0], Date.now(), P.cle);
+      });
       e.jouees = (e.jouees || 0) + 1;
       if (bien) {
         e.gagnees = (e.gagnees || 0) + 1;
@@ -893,10 +1031,11 @@
     M.vibrer(bien ? 200 : 80);
     apres = ouverts();
     invites = apres.filter(function (k) { return avant.indexOf(k) < 0; });
+    var dits = [[2, bien ? 'gagnee' : a ? 'perdue' : 'encourage', bien ? 'content' : a > 1 ? 'boude' : 'normal'], [rival, bien ? 'perdueEux' : 'gagneeEux', bien ? a > 1 ? 'colere' : 'normal' : a > 1 ? 'rire' : 'content']].map(function (x) { return '<div>' + visage(P.persos[x[0]], x[2]) + '<q>' + phrase(x[0], x[1], undefined, 0) + '</q></div>'; }).join('');
     await tenir(montrerMedailles());
     for (;;) {
       ecranNom = 'fin';
-      i = await tenir(panneau({ titre: bien ? 'Vous avez gagné !' : 'Ils ont gagné…', haut: '<div class="bande" style="display:flex;justify-content:center"><div style="width:clamp(90px,24vmin,240px)">' + visage(ami, bien ? 'content' : 'fache') + '</div></div><p style="font:400 max(30px,7vmin)/1 \'Lilita One\'">' + P.score[0] + ' à ' + P.score[1] + '</p><p>' + (invites.length ? 'Invité surprise : ' + J.PERSOS[invites[0]].nom + ' arrive au café !' : bien ? 'Belle équipe avec ' + personne(2) + ' !' : 'La revanche ?') + '</p>', retour: false, boutons: [{ nom: 'Rejouer' }, { nom: 'Changer de partenaire' }, { nom: 'Mon carnet' }, { nom: 'Terminer' }] }));
+      i = await tenir(panneau({ titre: bien ? 'Vous avez gagné !' : 'Ils ont gagné…', id: 'finPartie', haut: '<div class="dits">' + dits + '</div><p class="scoreFin">' + P.score[0] + ' à ' + P.score[1] + '</p>' + (invites.length ? '<p>Invité surprise : ' + J.PERSOS[invites[0]].nom + ' arrive au café !</p>' : '') + tableNotes(notee), retour: false, colonnes: window.innerWidth > window.innerHeight ? window.innerHeight < 480 ? 4 : 2 : 1, boutons: [{ nom: 'Rejouer' }, { nom: 'Changer de partenaire' }, { nom: 'Mon carnet' }, { nom: 'Terminer' }] }));
       if (i !== 2) break;
       await tenir(carnet());
     }
@@ -918,6 +1057,12 @@
     P = partieNeuve(niveau, ami);
     sauver();
     lancer(true);
+  }
+  /** Les notes de toute la table : la qualité des choix de chacun, pas le score. */
+  function tableNotes(n) {
+    if (!n) return '';
+    if (!ambiance()) return '<p>★ ' + n[0].beaux + (n[0].beaux > 1 ? ' beaux coups' : ' beau coup') + ' et ' + n[0].justes + ' bons choix !</p>';
+    return '<div class="table4">' + [0, 2, 1, 3].map(function (p) { return '<div>' + (p ? visage(P.persos[p]) : '<span class="toi">' + echapper(personne(0).charAt(0).toUpperCase()) + '</span>') + '<strong>' + N.ecrire(N.sur20(n[p])) + '</strong>' + (p ? echapper(personne(p)) : 'Toi') + '</div>'; }).join('') + '</div><p>Notes sur 20 : ' + N.titre(N.sur20(n[0])) + ', ' + n[0].beaux + (n[0].beaux > 1 ? ' beaux coups' : ' beau coup') + ', ' + n[0].erreurs + (n[0].erreurs > 1 ? ' erreurs' : ' erreur') + '</p>';
   }
   function changerPartenaire() {
     var garde = emplacement, ancien = nouvelle, niveau = P.niveau;
@@ -957,7 +1102,7 @@
     sauvegardes = joueur && P ? sauvegardes : lire();
     var l = fiches(), id = qui ? qui.id : M.dernierJoueur().id || M.idJoueur(M.dernierJoueur().invite || ''), ici = Math.max(0, l.findIndex(function (x) { return x.id === id; })), k = 0;
     if (!l.length) return panneau({ titre: 'Statistiques', haut: '<p>Finis une première donne, et tout s\'écrira ici !</p>', boutons: [{ nom: 'Retour' }] });
-    var outils = { visage: function (x) { return visage(x); }, icone: function (c) { return D.icone(c, true); } }, large = window.innerWidth > window.innerHeight;
+    var outils = { revues: revues, visage: function (x) { return visage(x); }, icone: function (c) { return D.icone(c, true); } }, large = window.innerWidth > window.innerHeight;
     function page(choisi) {
       var x = l[ici], pages = X.pages(x.s, outils);
       if (l.length > 1) pages.push(X.famille(l.map(function (y) { return y.s; }), x.s.nom));
@@ -985,26 +1130,27 @@
   }
   function options(retour, enJeu) {
     function noms() {
-      return ['Vitesse : ' + VITESSES[reglages.vitesse], 'Musique : ' + (reglages.musique === false ? 'non' : 'oui'), 'Sons : ' + (reglages.sons === false ? 'non' : 'oui'), 'Annonces : ' + (reglages.annonces ? 'oui' : 'non') + '<small>Tierce, carré… à la prochaine partie</small>'];
+      return ['Vitesse : ' + VITESSES[reglages.vitesse], 'Musique : ' + (reglages.musique === false ? 'non' : 'oui'), 'Sons : ' + (reglages.sons === false ? 'non' : 'oui'), 'Annonces : ' + (reglages.annonces ? 'oui' : 'non') + '<small>Tierce, carré… à la prochaine partie</small>', 'Ambiance : ' + Q.AMBIANCES[ambiance()] + '<small>' + (joueurRegle().nom ? 'Pour ' + echapper(joueurRegle().nom) : 'À la table') + '</small>'];
     }
     var l = noms().map(function (n) { return { html: n, effet: 'choix' }; });
     if (!enJeu) l.push({ nom: 'Garder une copie', detail: 'Un fichier' }, { nom: 'Reprendre une copie' }, { nom: 'Effacer une partie' });
     l.push({ nom: 'Retour' });
     panneau({ titre: 'Options', boutons: l, colonnes: 2, rester: function (i, b) {
-      if (i > 3) {
-        if (i === 4 && !enJeu) exporter();
-        return i === 4 && !enJeu;
+      if (i > 4) {
+        if (i === 5 && !enJeu) exporter();
+        return i === 5 && !enJeu;
       }
       if (i === 0) reglages.vitesse = (reglages.vitesse + 1) % 3;
       if (i === 1) reglages.musique = reglages.musique === false;
       if (i === 2) reglages.sons = reglages.sons === false;
       if (i === 3) reglages.annonces = !reglages.annonces;
+      if (i === 4) reglages['ambiance ' + joueurRegle().id] = (ambiance() + 2) % 3;
       regler();
       noms().forEach(function (n, k) { b[k].innerHTML = n; });
       return true;
     } }).then(function (i) {
-      if (!enJeu && i === 5) importer();
-      if (!enJeu && i === 6) effacer();
+      if (!enJeu && i === 6) importer();
+      if (!enJeu && i === 7) effacer();
       else retour();
     });
   }
@@ -1219,7 +1365,8 @@
       ['En plus', 'Le dernier pli vaut 10 points. Roi et dame d\'atout dans la même main : belote, 20 points, si tu l\'annonces avant de poser. Tous les plis : capot, 252 points.'],
       ['Bien jouer : l\'atout', 'Tu as pris avec 4 atouts ou plus ? Pars atout, avec le plus fort : on ne pourra plus couper tes as. Pas le plus fort ? Pars petit. Avec 2 ou 3 atouts, garde-les : joue tes as, puis coupe. En défense, ne joue jamais atout.'],
       ['Bien jouer : les points', 'Le pli est à vous ? Donne des points. Tu as l\'as et le dix ? L\'as d\'abord : un point de plus. Ils sont maîtres ? Donne ta plus petite. Ne pars jamais d\'un dix si l\'as n\'est pas tombé.'],
-      ['Bien jouer : les appels', 'Tu n\'as plus la couleur, et ton partenaire gagne ? Jette un petit 7, 8 ou 9 dans la couleur où tu as l\'as : il saura où jouer. Jeter l\'as montre le dix.']
+      ['Bien jouer : les appels', 'Tu n\'as plus la couleur, et ton partenaire gagne ? Jette un petit 7, 8 ou 9 dans la couleur où tu as l\'as : il saura où jouer. Jeter l\'as montre le dix.'],
+      ['Ta note', 'Chaque carte est comparée à la meilleure, avec ce que tu pouvais savoir. La note sur 20 regarde tes choix, pas ta chance : on peut perdre et avoir 18. Une carte soufflée par « ? » ne compte pas.']
     ];
     function page(k) {
       return panneau({ titre: pages[k][0], haut: '<p style="max-width:34em;font-size:max(18px,3.4vmin);line-height:1.45">' + pages[k][1] + '</p>', boutons: [{ nom: k < pages.length - 1 ? 'Suite' : 'Compris !' }, { nom: 'Fermer' }].slice(0, k < pages.length - 1 ? 2 : 1), colonnes: k < pages.length - 1 ? 2 : 1 }).then(function (i) { return i === 0 && k < pages.length - 1 ? page(k + 1) : null; });
