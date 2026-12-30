@@ -1,9 +1,9 @@
 /**
- * sw - v1.16 - 29/12/2026
+ * sw - v1.17 - 29/12/2026
  * Garde le jeu sur l'appareil pour y jouer sans réseau. À chaque nouvelle version du jeu, changer VERSION et la liste.
  */
-var VERSION = 'belote-v1.16';
-var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'lilita-one.woff2', 'nunito-800.woff2', 'manette.js', '1_Regles_v1.16.js', '2_Cerveau_v1.16.js', '3_Joueurs_v1.16.js', '4_Ouvrier_v1.16.js', '5_Dessin_v1.16.js', '6_Son_v1.16.js', '7_Table_v1.16.js', '8_Jeu_v1.16.js', '9_Manuel_v1.16.js', '10_Stats_v1.16.js', '11_Note_v1.16.js', '12_Paroles_v1.16.js'];
+var VERSION = 'belote-v1.17';
+var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'lilita-one.woff2', 'nunito-800.woff2', 'manette.js', '1_Regles_v1.17.js', '2_Cerveau_v1.17.js', '3_Joueurs_v1.17.js', '4_Ouvrier_v1.17.js', '5_Dessin_v1.17.js', '6_Son_v1.17.js', '7_Table_v1.17.js', '8_Jeu_v1.17.js', '9_Manuel_v1.17.js', '10_Stats_v1.17.js', '11_Note_v1.17.js', '12_Paroles_v1.17.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
     return c.addAll(FICHIERS.map(function (f) { return new Request(f, { cache: 'reload' }); }));
