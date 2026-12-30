@@ -1,11 +1,11 @@
 /**
- * 7_Table - v1.15 - 29/12/2026
+ * 7_Table - v1.16 - 29/12/2026
  * Ce qu'on voit et ce qu'on touche : tapis, cartes, places, bulles, commandes. Aucune règle du jeu ici.
  * Places à l'écran : 0 en bas, 1 à gauche, 2 en haut (le partenaire), 3 à droite.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin, S = B.Son, T = B.Table = { vitesse: 1 };
-  B.versions['7_Table'] = '1.15';
+  B.versions['7_Table'] = '1.16';
   var cafe = document.getElementById('cafe'), G = {}, els = [], sieges = [], bulles = [], horloge = 0, attentes = [], actif = null, main = null, minuteurs = {};
   function creer(balise, attributs, parent) {
     var e = document.createElement(balise);
@@ -273,7 +273,25 @@
     h = b.offsetHeight;
     b.style.left = Math.max(6, Math.min(G.W - l - 6, s[0] - l / 2 + (p === 2 && !G.haut ? l * 0.5 + G.sg * 0.7 : 0))) + 'px';
     b.style.top = Math.max(6, p === 2 ? s[1] + (G.haut ? G.sg * 0.62 : -h / 2) : s[1] - (p ? G.sg * 0.62 : 0) - h) + 'px';
+    // Deux longues phrases ne se superposent jamais : la dernière prend la place
+    bulles.forEach(function (x) { if (x !== b && x.classList.contains('on') && x.offsetLeft < b.offsetLeft + l && x.offsetLeft + x.offsetWidth > b.offsetLeft && x.offsetTop < b.offsetTop + h && x.offsetTop + x.offsetHeight > b.offsetTop) x.classList.remove('on'); });
     plusTard('bulle' + p, duree || 1.7, function () { b.classList.remove('on'); });
+  };
+  /** Un petit signe s'envole au-dessus de la tête : la colère, le rire, la pluie. */
+  T.envoler = function (p, signe) {
+    var s = p && sieges[p], e;
+    if (!s || !signe) return;
+    e = creer('span', { className: 'signe', textContent: signe }, s);
+    e.addEventListener('animationend', function () { e.remove(); });
+    setTimeout(function () { e.remove(); }, 2500);
+  };
+  /** La table tremble : quelqu'un vient de taper du poing. */
+  T.trembler = function () {
+    cafe.classList.remove('tremble');
+    void cafe.offsetWidth;
+    cafe.classList.add('tremble');
+    plusTard('tremble', 0.6, function () { cafe.classList.remove('tremble'); });
+    S.effet('non');
   };
   T.taire = function () { bulles.forEach(function (b) { b.classList.remove('on'); }); };
   T.ecrireScore = function (score, donne, but) {

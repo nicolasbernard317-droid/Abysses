@@ -1,10 +1,10 @@
 /**
- * 6_Son - v1.15 - 29/12/2026
+ * 6_Son - v1.16 - 29/12/2026
  * Bruits de cartes et valse de café, tous fabriqués par le jeu : aucun fichier son.
  */
 (function () {
   var B = window.Belote, S = B.Son = {}, ctx = null, sortie, musique, bruit, coupe = false, muet = false, pas = 0, prochain = 0;
-  B.versions['6_Son'] = '1.15';
+  B.versions['6_Son'] = '1.16';
   function brancher(c) {
     ctx = c;
     sortie = ctx.createDynamicsCompressor();

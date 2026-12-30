@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.15 - 29/12/2026
+ * 8_Jeu - v1.16 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, N = B.Note, Q = B.Paroles, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.15';
-  B.versions['8_Jeu'] = '1.15';
+  B.VERSION = '1.16';
+  B.versions['8_Jeu'] = '1.16';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, noteur = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -120,7 +120,7 @@
   function lancerOuvrier() {
     function un(perdu) {
       try {
-        var o = new Worker('4_Ouvrier_v1.15.js');
+        var o = new Worker('4_Ouvrier_v1.16.js');
         o.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
         o.onerror = function () {
           perdu();
@@ -373,9 +373,14 @@
   /** Une réplique, avec le visage qui va avec, et la réponse de l'autre. */
   function repliquer(x) {
     var moi = fil;
-    T.dire(x.p, phrase(x.p, x.quoi, undefined, x.a, x.c), 2.3);
-    T.humeur(x.p, x.humeur, 2.3);
-    if (x.reponse) T.attendre(1.2).then(function () { if (moi === fil && !pause && ecranNom === 'table') repliquer(Object.assign({ a: x.p }, x.reponse)); });
+    // Le temps de lire et de rire : une longue phrase reste plus longtemps
+    var t = phrase(x.p, x.quoi, undefined, x.a, x.c), s = 1.6 + t.length * 0.032;
+    T.dire(x.p, t, s);
+    T.humeur(x.p, x.humeur, s);
+    T.envoler(x.p, { colere: '💢', rire: '😂', boude: '🌧️', content: '' }[x.humeur] || '');
+    if (x.humeur === 'colere' && ambiance() > 1 && Q.explose(P.persos[x.p])) T.trembler();
+    if (x.reponse) T.attendre(1.6).then(function () { if (moi === fil && !pause && ecranNom === 'table') repliquer(Object.assign({ a: x.p }, x.reponse)); });
+    return s;
   }
   /**
    * Après chaque pli : le partenaire réagit au choix du joueur, ou la table commente ce que tout le monde a vu.
@@ -410,6 +415,16 @@
       repliquer({ p: 1 + Math.floor(Math.random() * 3), quoi: 'attente', humeur: 'pense', a: 0 });
     });
   }
+  /** Un appui, au doigt, à la manette ou au clavier : pour passer une scène. */
+  function unAppui() {
+    return new Promise(function (ok) {
+      function fait() {
+        ['click', 'keyup'].forEach(function (e) { window.removeEventListener(e, fait, true); });
+        ok();
+      }
+      ['click', 'keyup'].forEach(function (e) { window.addEventListener(e, fait, true); });
+    });
+  }
   /** Fin de donne : une petite scène à la table, avant les comptes. */
   async function scene(d) {
     var f = d.fini, l, a = ambiance(), prise = (d.avisPrises || []).filter(function (x) { return x.genre === 'erreur'; })[0], i;
@@ -419,8 +434,8 @@
     else l = Q.surDonne({ preneur: d.preneur, resultat: f.resultat, capot: f.capot }, P.persos, a);
     if (!l.length) return;
     for (i = 0; i < l.length; i++) {
-      repliquer(l[i]);
-      await souffler(i < l.length - 1 ? 1 : 1.7);
+      prise = repliquer(l[i]);
+      await tenir(Promise.race([T.attendre(i < l.length - 1 ? Math.min(2.4, prise * 0.7) : prise - 0.6), unAppui()]));
     }
     T.taire();
   }
@@ -1003,7 +1018,7 @@
     }
     // La note de la dernière donne se termine peut-être encore
     if (revue) await tenir(Promise.race([revue, T.attendre(4)]));
-    var notee = J.NIVEAUX[niveau].aide < 2 && P.notes && N.assez(P.notes[0], 90) ? P.notes : null, a = ambiance(), rival = Math.random() < 0.5 ? 1 : 3;
+    var notee = J.NIVEAUX[niveau].aide < 2 && P.notes && N.assez(P.notes[0], 90) ? P.notes : null, a = ambiance(), rival = Q.explose(P.persos[1]) ? 1 : Q.explose(P.persos[3]) ? 3 : Math.random() < 0.5 ? 1 : 3;
     if (!P.rangee) {
       P.rangee = true;
       M.finir(bien ? 'gagné' : 'perdu', P.score.join(' à ') + ' avec ' + personne(2) + ', ' + P.donnes + ' donnes' + (notee ? ', note ' + N.ecrire(N.sur20(notee[0])) + ', ' + notee[0].beaux + ' beaux, ' + notee[0].erreurs + ' erreurs' : ''));

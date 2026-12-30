@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.15 - 29/12/2026
+ * 3_Joueurs - v1.16 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.15';
+  B.versions['3_Joueurs'] = '1.16';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -18,7 +18,7 @@
     firmin: { nom: 'Firmin', style: 'À l\'humeur', phrase: 'Prudent un jour, fonceur le lendemain.', seuil: 0, humeur: 13, envie: 3, feinte: 0.6 },
     lucette: { nom: 'Lucette', style: 'Calcul', phrase: 'Elle compte tous les atouts.', seuil: 3, humeur: 2, envie: 1, feinte: 0.9 },
     aure: { nom: 'Aure', style: 'Aventure', phrase: 'Très risqué : l\'aventure avant tout !', seuil: -16, humeur: 6, envie: 4.5, feinte: 0.85 },
-    fredo: { nom: 'Fredo', style: 'Mesuré', phrase: 'Toujours la bonne mesure.', seuil: 5, humeur: 1.5, envie: 1.5, feinte: 0.6 },
+    fredo: { nom: 'Fredo', style: 'Mesuré', phrase: 'Joue avec mesure. Perd sans aucune mesure !', seuil: 5, humeur: 1.5, envie: 1.5, feinte: 0.6 },
     suze: { nom: 'Tata Suze', style: 'Audace', phrase: 'Elle ose, mais pas n\'importe quand.', seuil: -6, humeur: 4, envie: 2.5, feinte: 0.7 },
     papi: { nom: 'Papi', style: 'Expert', phrase: 'Soixante ans de belote. Il voit tout.', seuil: 0, humeur: 1, envie: 0.7, feinte: 1.0, expert: true },
     // Invités surprise : ils arrivent quand le joueur a gagné assez de parties
