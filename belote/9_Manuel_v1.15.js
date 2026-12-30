@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.14 - 29/12/2026
+ * 9_Manuel - v1.15 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.14';
+  B.versions['9_Manuel'] = '1.15';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -385,6 +385,37 @@
     gros = l.filter(function (c) { return (c & 7) !== 2; });
     return gros.length ? { carte: gros[0], regle: na > 1 && R.points(gros[0], A) ? 'grosse' : 'aider' } : null;
   };
+  /** Ce que vaut une attaque à l'atout pour un défenseur qui a la main : { na, nd, tours, maitre, gagnantes, libre }, ou null si la question ne se pose pas. */
+  X.force = function (v) {
+    var A = v.atout, atouts = v.main >>> 8 * A & COULEUR, na = nb(atouts), o, dehors, m, s, t, g = 0, adv = [v.place + 1 & 3, v.place + 3 & 3];
+    if (v.pli.length || !na || nb(v.main) === na || (v.preneur & 1) === (v.place & 1)) return null;
+    o = lire(v);
+    dehors = COULEUR & ~(o.tombees >>> 8 * A) & ~atouts;
+    if (!dehors || o.vide[adv[0]] >> A & 1 && o.vide[adv[1]] >> A & 1) return null;
+    // Les cartes qui gagneront à côté, une fois les atouts tombés
+    for (s = 0; s < 4; s++) if (s !== A) for (t = o.tombees, m = maitresse(s, t, A); m >= 0 && v.main >>> m & 1; m = maitresse(s, t, A)) {
+      g++;
+      t |= 1 << m;
+    }
+    return { na: na, nd: nb(dehors), tours: v.plis.filter(function (p) { return p.cartes[0] >> 3 === A; }).length, maitre: !!(v.main >>> maitresse(A, o.tombees, A) & 1), gagnantes: g, seul: o.vide[adv[0]] >> A & 1 || o.vide[adv[1]] >> A & 1 ? 1 : 0, partenaire: o.vide[v.place + 2 & 3] >> A & 1, pli: v.plis.length + 1 };
+  };
+  /**
+   * En défense, attaquer à l'atout (idée de Nicolas) : avec assez d'atouts, ou des cartes gagnantes à côté, un petit atout fait tomber ceux des preneurs et garde les gros.
+   * +12 points en moyenne quand la règle s'applique (outils/belote/atout_attaque.cjs). Partir du plus fort alors qu'il n'est pas maître en fait perdre une trentaine.
+   * @return {{carte: number, regle: string}|null}
+   */
+  X.attaquer = function (v) {
+    var f = X.force(v), l;
+    if (!f) return null;
+    l = R.cartes(v.main).filter(function (c) { return c >> 3 === v.atout; }).sort(function (x, y) { return R.force(y, v.atout) - R.force(x, v.atout); });
+    if (f.pli > 6) return null;
+    if (!f.maitre && !f.tours && (f.na > 3 || f.na === 3 && f.gagnantes) && (!f.seul || f.partenaire)) return { carte: l[l.length - 1], regle: 'attaquer' };
+    // Le partenaire n'en a plus : les trois qui restent sont chez les preneurs, un petit les use
+    if (!f.maitre && f.tours && f.partenaire && !f.seul && f.na > 1 && f.nd === 3) return { carte: l[l.length - 1], regle: 'attaquer' };
+    // Il n'en reste qu'un, plus faible que le mien : le faire tomber avant de jouer mes cartes gagnantes
+    if (f.maitre && f.na > 1 && f.nd === 1 && f.gagnantes) return { carte: l[0], regle: 'attaquerFort' };
+    return null;
+  };
   /** À l'inverse, quand ne jamais partir atout : plus d'atout en face, ou un seul atout alors que le preneur n'a pas voulu en jouer. */
   X.atoutInterdit = function (v) {
     var A = v.atout, atouts = v.main >>> 8 * A & COULEUR, o, dehors;
@@ -395,6 +426,8 @@
     return v.preneur !== v.place && o.refus && nb(atouts) < 2 && !(atouts >> 4 & 1) && !v.plis.some(function (t) { return t.cartes[0] >> 3 === A; });
   };
   X.TEXTES = {
+    attaquer: 'Tu as de quoi les user : un petit atout fait tomber les leurs.',
+    attaquerFort: 'Il ne leur en reste qu\'un : fais-le tomber, puis joue tes cartes gagnantes.',
     ruse: 'Ruse : ils te croiront sans atout, et tu couperas plus tard.',
     tirer: 'Vous avez pris : pars atout, le plus fort.',
     debusquer: 'Pars petit atout : fais sortir le valet.',

@@ -1,11 +1,11 @@
 /**
- * 11_Note - v1.14 - 30/12/2026
+ * 11_Note - v1.15 - 30/12/2026
  * La note du joueur, sur 20 : la qualité de ses choix, jamais la chance ni le résultat. Chaque carte est comparée à la meilleure,
  * avec ce qu'il pouvait savoir à ce moment-là. 0 : des cartes au hasard. 20 : toujours la meilleure.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, X = B.Manuel, N = B.Note = {};
-  B.versions['11_Note'] = '1.14';
+  B.versions['11_Note'] = '1.15';
   /**
    * Le calcul seul, en vrais points, sans les habitudes du manuel : comparé à 300 donnes jouées jusqu'au bout pour chaque choix, il est bien plus juste
    * que la note qui sert à choisir une carte (outils/belote/juge.cjs). Il se trompe encore d'environ
@@ -50,7 +50,7 @@
     perte = plus - a.valeurs[i];
     r = { enjeu: Math.min(N.PLAFOND, plus - moyenne(a.valeurs)) };
     // Suivre une règle sûre n'est jamais une faute, même quand le calcul préfère autre chose
-    regle = X.atoutAJouer(v, habitudes);
+    regle = X.atoutAJouer(v, habitudes) || X.attaquer(v);
     k = regle ? regle.carte : X.asTroisieme(v);
     if (k < 0) k = X.couperRoi(v);
     as = k < 0 && J.garderAs(v);

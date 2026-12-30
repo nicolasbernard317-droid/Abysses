@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.14 - 29/12/2026
+ * 8_Jeu - v1.15 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, N = B.Note, Q = B.Paroles, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.14';
-  B.versions['8_Jeu'] = '1.14';
+  B.VERSION = '1.15';
+  B.versions['8_Jeu'] = '1.15';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, noteur = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -120,7 +120,7 @@
   function lancerOuvrier() {
     function un(perdu) {
       try {
-        var o = new Worker('4_Ouvrier_v1.14.js');
+        var o = new Worker('4_Ouvrier_v1.15.js');
         o.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
         o.onerror = function () {
           perdu();
@@ -1363,7 +1363,7 @@
       ['Les cartes', 'À l\'atout, du plus fort au plus faible : valet 20, neuf 14, as 11, dix 10, roi 4, dame 3, huit, sept. Dans les autres couleurs : as 11, dix 10, roi 4, dame 3, valet 2, neuf, huit, sept.'],
       ['Jouer', 'Tu dois fournir la couleur demandée. Si tu n\'en as pas, tu coupes à l\'atout, sauf si ton partenaire gagne le pli. À l\'atout, il faut monter si tu peux.'],
       ['En plus', 'Le dernier pli vaut 10 points. Roi et dame d\'atout dans la même main : belote, 20 points, si tu l\'annonces avant de poser. Tous les plis : capot, 252 points.'],
-      ['Bien jouer : l\'atout', 'Tu as pris avec 4 atouts ou plus ? Pars atout, avec le plus fort : on ne pourra plus couper tes as. Pas le plus fort ? Pars petit. Avec 2 ou 3 atouts, garde-les : joue tes as, puis coupe. En défense, ne joue jamais atout.'],
+      ['Bien jouer : l\'atout', 'Tu as pris avec 4 atouts ou plus ? Pars atout, avec le plus fort : on ne pourra plus couper tes as. Pas le plus fort ? Pars petit. Avec 2 ou 3 atouts, garde-les : joue tes as, puis coupe. En défense, laisse l\'atout tranquille, sauf avec quatre atouts, ou trois et un as à côté : pars d\'un petit.'],
       ['Bien jouer : les points', 'Le pli est à vous ? Donne des points. Tu as l\'as et le dix ? L\'as d\'abord : un point de plus. Ils sont maîtres ? Donne ta plus petite. Ne pars jamais d\'un dix si l\'as n\'est pas tombé.'],
       ['Bien jouer : les appels', 'Tu n\'as plus la couleur, et ton partenaire gagne ? Jette un petit 7, 8 ou 9 dans la couleur où tu as l\'as : il saura où jouer. Jeter l\'as montre le dix.'],
       ['Ta note', 'Chaque carte est comparée à la meilleure, avec ce que tu pouvais savoir. La note sur 20 regarde tes choix, pas ta chance : on peut perdre et avoir 18. Une carte soufflée par « ? » ne compte pas.']
