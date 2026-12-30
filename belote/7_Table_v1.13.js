@@ -1,11 +1,11 @@
 /**
- * 7_Table - v1.12 - 29/12/2026
+ * 7_Table - v1.13 - 29/12/2026
  * Ce qu'on voit et ce qu'on touche : tapis, cartes, places, bulles, commandes. Aucune règle du jeu ici.
  * Places à l'écran : 0 en bas, 1 à gauche, 2 en haut (le partenaire), 3 à droite.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin, S = B.Son, T = B.Table = { vitesse: 1 };
-  B.versions['7_Table'] = '1.12';
+  B.versions['7_Table'] = '1.13';
   var cafe = document.getElementById('cafe'), G = {}, els = [], sieges = [], bulles = [], horloge = 0, attentes = [], actif = null, main = null, minuteurs = {};
   function creer(balise, attributs, parent) {
     var e = document.createElement(balise);
@@ -53,8 +53,7 @@
     var W = window.innerWidth, H = window.innerHeight, haut = H > W * 1.05, k = {};
     G = { W: W, H: H, haut: haut };
     if (haut) {
-      G.cw = Math.min(W * 0.235, H * 0.128);
-      G.pas = Math.min(G.cw * 0.86, (W - G.cw - 14) / 7);
+      G.cw = Math.min(W * 0.26, H * 0.14);
       G.tw = Math.min(W * 0.2, H * 0.115);
       G.cx = W / 2;
       G.cy = H * 0.415;
@@ -62,8 +61,7 @@
       G.sieges = [[W / 2, H], [G.sg * 0.68, G.cy - G.sg * 0.1], [W / 2, H * 0.165], [W - G.sg * 0.68, G.cy - G.sg * 0.1]];
       G.ex = G.tw * 0.86;
     } else {
-      G.cw = Math.min(H * 0.205, W * 0.118);
-      G.pas = Math.min(G.cw * 0.9, W * 0.76 / 8);
+      G.cw = Math.min(H * 0.232, W * 0.13);
       G.tw = Math.min(H * 0.15, W * 0.1);
       G.cx = W / 2;
       G.cy = H * 0.455;
@@ -90,25 +88,32 @@
     }
     var m = Math.max(8, Math.min(W, H) * 0.015), r = Math.max(46, Math.min(W, H) * 0.074), yb = haut ? G.my - G.ch * 0.5 - r - 92 : H - r - m;
     T.score.style.left = T.score.style.top = m + 'px';
+    // Le dernier pli, en bas à gauche : sur une ligne debout, en carré couché. On garde les plus grandes cartes.
+    var fond = haut ? yb + r : H - m, dw;
+    if (haut) dw = Math.max(36, Math.min((W - 2 * m - 2 * r - 74) / 4, (fond - G.cy - G.th * 0.62 - 36) / 1.533, G.cw * 0.8));
+    else dw = Math.max(26, Math.min(Math.max((fond - G.cy - G.sg * 0.5 - 116) / 2 / 1.533, Math.min((G.sieges[1][0] - G.sg * 0.5 - 46 - m) / 2, (fond - m - Math.max(70, T.score.offsetHeight) - 70) / 2 / 1.533)), G.cw * 0.6));
+    T.dernierPli.classList.toggle('carre', !haut);
     T.dernierPli.style.left = m + 'px';
-    T.dernierPli.style.top = m + T.score.offsetHeight + Math.max(6, H * 0.012) + 'px';
-    document.documentElement.style.setProperty('--dw', Math.max(20, Math.min(H * (haut ? 0.031 : 0.056), W * 0.085)) + 'px');
+    T.dernierPli.style.bottom = H - fond + 'px';
+    document.documentElement.style.setProperty('--dw', dw.toFixed(1) + 'px');
+    // Ma main : toute la place libre, entre le dernier pli et les boutons
+    G.gauche = haut ? 7 : m + 2 * dw + Math.max(38, H * 0.062);
+    G.droite = haut ? W - 7 : W - m - r * 1.75 - 8;
     T.atout.style.right = m + 'px';
     T.atout.style.top = haut ? m + r + 10 + 'px' : m + r + 12 + 'px';
     T.boutonPause.style.right = m + 'px';
     T.boutonPause.style.top = m + 'px';
     T.boutonConseil.style.right = m + 'px';
     T.boutonConseil.style.top = yb + 'px';
-    T.boutonSignaler.style.right = m + 'px';
-    T.boutonSignaler.style.top = yb - r - Math.max(10, H * 0.02) + 'px';
+    T.boutonSignaler.style.right = (haut ? m + r + 10 : m) + 'px';
+    T.boutonSignaler.style.top = (haut ? yb : yb - r - Math.max(10, H * 0.02)) + 'px';
     T.message.style.top = T.choix.style.top = 'auto';
     T.message.style.bottom = H - G.my + G.ch * 0.5 + (haut ? 22 : 8) + G.ch * 0.09 + 'px';
     T.choix.style.bottom = H - G.my + G.ch * 0.5 + (haut ? 22 : 8) + 'px';
     T.boutonBelote.style.right = m + 'px';
-    T.boutonBelote.style.top = yb - 2 * (r + Math.max(10, H * 0.02)) + 'px';
-    T.jetonMoi.style.left = m + 'px';
-    T.jetonMoi.style.top = yb + 'px';
+    T.boutonBelote.style.top = yb - (haut ? 1 : 2) * (r + Math.max(10, H * 0.02)) + 'px';
     T.jetonMoi.style.fontSize = Math.max(20, r * 0.5) + 'px';
+    T.bougerJeton();
     cafe.classList.toggle('haut', haut);
     if (T.redessiner) T.redessiner();
   };
@@ -138,8 +143,9 @@
     }
     return l.sort(function (a, b) { return presentes.indexOf(a >> 3) - presentes.indexOf(b >> 3) || R.force(b, atout) - R.force(a, atout); });
   };
+  /** Moins il reste de cartes, plus elles s'écartent : moins de risques de toucher la voisine. */
   function placeMain(i, n, leve) {
-    var x = G.W / 2 + (i - (n - 1) / 2) * G.pas, c = i - (n - 1) / 2;
+    var pas = Math.min(G.cw * 1.06, (G.droite - G.gauche - G.cw) / Math.max(1, n - 1)), demi = ((n - 1) * pas + G.cw) / 2, c = i - (n - 1) / 2, x = Math.max(G.gauche + demi, Math.min(G.droite - demi, G.W / 2)) + c * pas;
     return [x, G.my + c * c * G.ch * 0.004 - (leve ? G.ch * 0.13 : 0), c * 1.3];
   }
   /** Montre la main du joueur. */
@@ -175,6 +181,26 @@
   T.dos = function (p, n) {
     var d = p && sieges[p].querySelector('.dos-mini');
     if (d && d.childNodes.length !== n) d.innerHTML = Array(n + 1).join('<u class="dos"></u>');
+  };
+  /** Mon jeton : à sa place, ou posé sur le coin du dernier pli. */
+  T.bougerJeton = function () {
+    var d = T.dernierPli, j = T.jetonMoi.style;
+    j.left = d.hidden ? d.style.left : d.offsetLeft + d.offsetWidth - 14 + 'px';
+    j.top = d.hidden ? T.boutonConseil.style.top : d.offsetTop - 14 + 'px';
+  };
+  /** La carte retournée, prise : montrée en grand, puis elle part chez celui qui l'a prise. */
+  T.grandir = function (c) {
+    els[c].classList.add('prise');
+    poser(els[c], G.cx, G.haut ? G.cy : G.H * 0.42, G.tw * (G.haut ? 1.75 : 1.5) / G.cw, 0, 21);
+  };
+  T.donnerCarte = function (c, p) {
+    els[c].classList.remove('prise');
+    if (p) poser(els[c], G.sieges[p][0], G.sieges[p][1], 0.22, 0, 21);
+  };
+  /** Dans ma main, la carte reçue brille un instant. */
+  T.briller = function (c) {
+    els[c].classList.add('prise');
+    setTimeout(function () { els[c].classList.remove('prise'); }, 1800);
   };
   T.retournee = function (c) {
     if (c === null) {
@@ -260,10 +286,10 @@
   /** Le dernier pli, en petit, toujours visible. gagnant : rang de la carte qui l'emporte. */
   T.ecrirePli = function (pli, nom) {
     T.dernierPli.hidden = !pli;
-    if (!pli) return;
+    if (!pli) return T.bougerJeton();
     var g = pli.gagnant - pli.entame + 4 & 3;
     T.dernierPli.innerHTML = '<span>Dernier pli : ' + nom + '</span><div>' + pli.cartes.map(function (c, k) { return '<i class="c' + c + (k === g ? ' gagne' : '') + '"></i>'; }).join('') + '</div>';
-    T.dernierPli.style.top = T.score.offsetTop + T.score.offsetHeight + Math.max(6, G.H * 0.012) + 'px';
+    T.bougerJeton();
   };
   T.ecrireAtout = function (s, nom) {
     T.atout.hidden = s < 0;
@@ -336,11 +362,15 @@
     ok(c);
   }
   function carteSous(e) {
-    var n = T.mainAffichee.length, i = Math.round((e.clientX - G.W / 2) / G.pas + (n - 1) / 2 - (1 - G.pas / G.cw) * G.cw / G.pas / 2 + 0), haut = G.my - G.ch * 0.72;
-    if (e.clientY < haut || e.clientX < placeMain(0, n)[0] - G.cw * 0.6 || e.clientX > placeMain(n - 1, n)[0] + G.cw * 0.6) return -1;
+    var n = T.mainAffichee.length, x = e.clientX, i, d, mieux;
+    if (e.clientY < G.my - G.ch * 0.72 || x < placeMain(0, n)[0] - G.cw * 0.6 || x > placeMain(n - 1, n)[0] + G.cw * 0.6) return -1;
     // Une carte cachée en partie par sa voisine : c'est la partie visible qui compte
-    for (i = n - 1; i >= 0; i--) if (e.clientX >= placeMain(i, n)[0] - G.cw / 2) return i;
-    return 0;
+    for (i = n - 1; i > 0; i--) if (x >= placeMain(i, n)[0] - G.cw / 2) break;
+    if (!main || e.pointerType === 'mouse' || main.permises >>> T.mainAffichee[i] & 1) return i;
+    // Le doigt au bord d'une carte interdite, tout près d'une carte permise : c'est elle qu'il voulait
+    d = Math.max(10, G.cw * 0.14);
+    mieux = i && x - (placeMain(i, n)[0] - G.cw / 2) < d ? i - 1 : i < n - 1 && placeMain(i + 1, n)[0] - G.cw / 2 - x < d ? i + 1 : i;
+    return main.permises >>> T.mainAffichee[mieux] & 1 ? mieux : i;
   }
   var tenue = false;
   T.brancher = function () {

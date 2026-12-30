@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.12 - 29/12/2026
+ * 8_Jeu - v1.13 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.12';
-  B.versions['8_Jeu'] = '1.12';
+  B.VERSION = '1.13';
+  B.versions['8_Jeu'] = '1.13';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -113,7 +113,7 @@
   };
   function lancerOuvrier() {
     try {
-      ouvrier = new Worker('4_Ouvrier_v1.12.js');
+      ouvrier = new Worker('4_Ouvrier_v1.13.js');
       ouvrier.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
       ouvrier.onerror = function () {
         ouvrier = null;
@@ -339,6 +339,7 @@
       arreterPause();
     });
   };
+  function article(c) { return ((c & 7) === 7 ? 'l\'' : (c & 7) === 5 ? 'la ' : 'le ') + R.nom(c); }
   function preneurDit(d) { return d.preneur ? echapper(personne(d.preneur)) : 'Toi'; }
   function personne(p) { return p ? J.PERSOS[P.persos[p]].nom : joueur ? joueur.nom : 'Robot'; }
 
@@ -486,10 +487,17 @@
     T.tour(-1);
     jeton(d);
     T.ecrireAtout(d.atout, preneurDit(d));
-    await souffler(1);
-    // Le talon : la retournée au preneur, puis le reste
-    T.retournee(null);
+    // La carte prise : en grand, le temps de la lire, puis elle part chez le preneur
+    c = d.retourne;
+    T.grandir(c);
+    message((p ? echapper(personne(p)) + ' prend ' : 'Tu prends ') + (d.atout === c >> 3 ? '' : 'à ' + R.COULEURS[d.atout] + ' et reçoi' + (p ? 't ' : 's ')) + article(c));
+    await souffler(1.9);
+    T.donnerCarte(c, p);
     S.effet('donner');
+    if (p) await souffler(0.4);
+    message('');
+    T.retournee(null);
+    if (!p) T.briller(c);
     T.montrerMain(d.mains[0], d.atout, [T.geometrie().cx, T.geometrie().cy]);
     dosDe(d);
     T.ecrireScore(P.score, enDonne(d), objectif(d));
@@ -1092,7 +1100,20 @@
   }
   T.surPause = basculerPause;
   // Signaler un pli mal joué : la carte, puis la raison. Tout va dans le journal, avec la donne entière
-  var RAISONS = ['Il fallait jouer atout', 'Il ne fallait pas jouer atout', 'Carte trop forte', 'Il fallait donner des points', 'Il n\'a pas écouté mon appel', 'Autre raison'];
+  var RAISONS = ['Il fallait jouer atout', 'Il ne fallait pas jouer atout', 'Carte trop forte', 'Il fallait donner des points', 'Il n\'a pas écouté mon appel'];
+  /** Un mot écrit par le joueur, dans le journal. Une ligne y tient 110 caractères : un long texte en prend plusieurs. */
+  function noterMot(pli, texte) {
+    var debut = 'Mot : donne ' + P.donnes + ', pli ' + pli + ' : ', mots = String(texte).replace(/\s+/g, ' ').replace(/\//g, ',').trim().slice(0, 300).split(' '), ligne = '';
+    mots.forEach(function (m) {
+      m = m.slice(0, 70);
+      if (ligne && (debut + ligne + ' ' + m).length > 108) {
+        M.noter(debut + ligne);
+        ligne = m;
+      } else ligne += (ligne ? ' ' : '') + m;
+    });
+    if (ligne) M.noter(debut + ligne);
+    return !!ligne;
+  }
   function signaler(plis) {
     var l = [], d = P.donne;
     plis.forEach(function (n) {
@@ -1100,12 +1121,27 @@
       t.cartes.forEach(function (c, k) { if (t.entame + k & 3) l.push({ pli: n + 1, carte: c, place: t.entame + k & 3 }); });
     });
     if (!l.length) return panneau({ titre: 'Rien à signaler', haut: '<p>Attends qu\'une carte soit jouée.</p>', boutons: [{ nom: 'D\'accord' }] });
-    return panneau({ titre: 'Quelle carte était mal jouée ?', grille: 'plis', boutons: l.map(function (x) { return { html: '<i class="carton c' + x.carte + '"></i>' + echapper(personne(x.place)) + '<small>Pli ' + x.pli + '</small>' }; }).concat({ nom: 'Annuler' }), choisi: 0 }).then(function (i) {
-      var x = l[i];
+    var tout = plis.length === 1 ? [{ nom: 'Tout le pli' }] : [];
+    return panneau({ titre: 'Quelle carte était mal jouée ?', grille: 'plis', boutons: l.map(function (x) { return { html: '<i class="carton c' + x.carte + '"></i>' + echapper(personne(x.place)) + '<small>Pli ' + x.pli + '</small>' }; }).concat(tout, { nom: 'Annuler' }), choisi: 0 }).then(function (i) {
+      var x = l[i] || (tout.length && i === l.length ? { pli: plis[0] + 1 } : null), zone;
       if (!x) return null;
-      return panneau({ titre: 'Pourquoi ?', haut: '<p>' + echapper(personne(x.place)) + ' : ' + R.nom(x.carte) + '</p>', boutons: RAISONS.map(function (n) { return { nom: n }; }), choisi: RAISONS.length - 1 }).then(function (k) {
+      return panneau({ id: 'pourquoi', titre: 'Pourquoi ?', haut: '<p>' + (x.carte === undefined ? 'Pli ' + x.pli : echapper(personne(x.place)) + ' : ' + R.nom(x.carte)) + '</p><textarea id="mot" rows="3" maxlength="300" enterkeyhint="done" placeholder="Écris ici, avec tes mots"></textarea>', boutons: [{ nom: 'Envoyer' }].concat(RAISONS.map(function (n) { return { nom: n }; })), choisi: 0, pret: function (v) {
+        zone = v.querySelector('textarea');
+        ['keydown', 'keyup', 'keypress'].forEach(function (e) {
+          zone.addEventListener(e, function (t) {
+            // Pendant qu'on écrit, les lettres ne sont pas des touches du jeu
+            t.stopPropagation();
+            if (e === 'keydown' && (t.key === 'Enter' || t.key === 'Escape')) {
+              t.preventDefault();
+              zone.blur();
+            }
+          });
+        });
+      } }).then(function (k) {
         if (k < 0) return null;
-        M.noter('Mal joué : donne ' + P.donnes + ', pli ' + x.pli + ', ' + personne(x.place) + ', ' + R.nom(x.carte) + ' : ' + RAISONS[k].toLowerCase());
+        if (x.carte !== undefined) M.noter('Mal joué : donne ' + P.donnes + ', pli ' + x.pli + ', ' + personne(x.place) + ', ' + R.nom(x.carte) + (k ? ' : ' + RAISONS[k - 1].toLowerCase() : ''));
+        else if (k) M.noter('Mal joué : donne ' + P.donnes + ', pli ' + x.pli + ' : ' + RAISONS[k - 1].toLowerCase());
+        noterMot(x.pli, zone.value);
         P.signaux = (P.signaux || 0) + 1;
         sauver();
         S.effet('fait');
@@ -1125,7 +1161,7 @@
       P.signaux = (P.signaux || 0) + 1;
       sauver();
       S.effet('fait');
-      message('Pli ' + n + ' signalé ! Quelle carte ? Encore 👎');
+      message('Pli ' + n + ' signalé ! Pour écrire un mot : encore 👎');
       return;
     }
     detailler(n - 1);

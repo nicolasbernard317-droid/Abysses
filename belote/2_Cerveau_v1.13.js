@@ -1,5 +1,5 @@
 /**
- * 2_Cerveau - v1.12 - 29/12/2026
+ * 2_Cerveau - v1.13 - 29/12/2026
  * Comment l'ordinateur joue. Il ne reçoit qu'une « vue » : ses cartes et ce qui s'est passé devant tout le monde.
  * 1. Il imagine des répartitions possibles des cartes cachées, et garde surtout celles qui collent avec les prises et les cartes jouées.
  * 2. Il essaie chaque carte permise dans chacune, et calcule jusqu'au bout les derniers plis.
@@ -7,7 +7,7 @@
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau = {};
-  B.versions['2_Cerveau'] = '1.12';
+  B.versions['2_Cerveau'] = '1.13';
   var POINTS = R.POINTS, FORCE = R.FORCE, SUP = R.SUP, compter = R.compter;
   var NT = C.NT = 31, ND = C.ND = 14;
   // Poids appris sur des milliers de donnes jouées entre ordinateurs (outils/belote/apprendre.cjs)
@@ -157,74 +157,112 @@
 
   // Fin de donne calculée exactement, cartes ouvertes. Valeur : points encore à prendre par le camp 0.
   var TAILLE = 1 << 15, cle = new Int32Array(TAILLE), cle2 = new Int32Array(TAILLE), bas = new Int16Array(TAILLE), hautV = new Int16Array(TAILLE), monde = 0;
+  // Une place par profondeur pour les cartes à essayer : rien à créer pendant la recherche
+  var essais = new Int32Array(33 * 8), rangs = new Int32Array(33 * 8);
+  // Valeur et rang de chaque carte pour l'atout du moment, à plat : l'atout passe au-dessus de tout
+  var VALEUR = new Int32Array(32), RANG = new Int32Array(32), PLUS = new Int32Array(32), atoutRegle = -1;
+  function regler() {
+    if (atoutRegle === atout) return;
+    atoutRegle = atout;
+    for (var c = 0; c < 32; c++) {
+      VALEUR[c] = points(c);
+      RANG[c] = force(c) + (c >> 3 === atout ? 100 : 0);
+      // Les cartes de la même couleur qui battent celle-ci
+      PLUS[c] = SUP[c >> 3 === atout ? 1 : 0][force(c) + 1] << 8 * (c >> 3);
+    }
+  }
+  /** Dernier pli : plus aucun choix, il se compte d'un coup. */
+  function dernierPli(p) {
+    var g = p, i, q, c = 31 - Math.clz32(H[p]), m = c, s = VALEUR[c];
+    for (i = 1; i < 4; i++) {
+      q = p + i & 3;
+      c = 31 - Math.clz32(H[q]);
+      s += VALEUR[c];
+      if (c >> 3 === m >> 3 ? RANG[c] > RANG[m] : c >> 3 === atout) {
+        m = c;
+        g = q;
+      }
+    }
+    return g & 1 ? 0 : s + 10;
+  }
   function finir(p, alpha, beta) {
-    var idx = -1, k2 = 0, a0 = alpha, b0 = beta, m, b, c, v, meilleur, camp0 = !(p & 1), i, ordre, cartes, k;
+    var idx = -1, k2 = 0, a0 = alpha, b0 = beta, m, b, c, v, meilleur, camp0 = !(p & 1), i, k, r = 0, base, t = 0, ft = 0, s;
     if (plis === 8) return 0;
     if (!n) {
-      var r = H[0] | H[1] | H[2] | H[3];
+      if (plis === 7) return dernierPli(p);
+      r = H[0] | H[1] | H[2] | H[3];
       k2 = monde << 2 | p;
       idx = (Math.imul(r, 0x9E3779B1) ^ Math.imul(k2, 0x85EBCA6B)) >>> 17;
       if (cle[idx] === r && cle2[idx] === k2) {
-        if (bas[idx] >= beta) return bas[idx];
+        // Valeur déjà connue exactement : ne pas chercher dans une fenêtre vide, qui donnait parfois un résultat faux
+        if (bas[idx] >= hautV[idx] || bas[idx] >= beta) return bas[idx];
         if (hautV[idx] <= alpha) return hautV[idx];
         if (bas[idx] > alpha) alpha = bas[idx];
         if (hautV[idx] < beta) beta = hautV[idx];
       }
       a0 = alpha;
       b0 = beta;
+    } else {
+      t = T[maitre];
+      ft = RANG[t];
     }
     m = permises(p);
-    ordre = [];
-    cartes = [];
+    base = (plis * 4 + n) * 8;
     k = 0;
     while (m) {
       b = m & -m;
       m ^= b;
       c = 31 - Math.clz32(b);
       // Deux cartes sans valeur qui se suivent se valent
-      if (k && c === cartes[k - 1] + 1 && !points(c) && !points(c - 1) && c >> 3 === c - 1 >> 3 && force(c) === force(c - 1) + 1) continue;
-      cartes[k] = c;
-      v = points(c);
-      if (!n) v = c >> 3 === atout ? 5 + force(c) : reine(c, ~(H[0] | H[1] | H[2] | H[3]) | H[p]) ? 30 : -v;
-      else {
-        var t = T[maitre], gagne = c >> 3 === t >> 3 ? force(c) > force(t) : c >> 3 === atout;
-        v = gagne ? 20 + (n === 3 ? v : c >> 3 === atout ? -v : v) : (n - maitre) % 2 === 0 ? v : -v;
+      if (k && c === i + 1 && !VALEUR[c] && !VALEUR[c - 1] && c >> 3 === c - 1 >> 3 && RANG[c] === RANG[c - 1] + 1) continue;
+      i = c;
+      v = VALEUR[c];
+      if (!n) v = c >> 3 === atout ? RANG[c] - 95 : !(PLUS[c] & r & ~H[p]) ? 30 : -v;
+      else v = (c >> 3 === t >> 3 ? RANG[c] > ft : c >> 3 === atout) ? 20 + (n === 3 ? v : c >> 3 === atout ? -v : v) : (n - maitre) % 2 === 0 ? v : -v;
+      // Rangées de la plus prometteuse à la moins prometteuse
+      s = base + k++;
+      while (s > base && rangs[s - 1] < v) {
+        rangs[s] = rangs[s - 1];
+        essais[s] = essais[s - 1];
+        s--;
       }
-      ordre[k++] = v;
-    }
-    for (i = 1; i < k; i++) {
-      var o = ordre[i], q = cartes[i], j = i - 1;
-      while (j >= 0 && ordre[j] < o) {
-        ordre[j + 1] = ordre[j];
-        cartes[j + 1] = cartes[j];
-        j--;
-      }
-      ordre[j + 1] = o;
-      cartes[j + 1] = q;
+      rangs[s] = v;
+      essais[s] = c;
     }
     meilleur = camp0 ? -1 : 999;
+    var se = entame, sm = maitre, sh = haut, sn = n, s0 = T[0], s1 = T[1], s2 = T[2], s3 = T[3], g, pris;
     for (i = 0; i < k; i++) {
-      c = cartes[i];
-      // Jouer, chercher, remettre
-      var se = entame, sm = maitre, sh = haut, sn = n, sp = plis, s0 = T[0], s1 = T[1], s2 = T[2], s3 = T[3], p0 = P[0], p1 = P[1], f0 = F[0], f1 = F[1], sv = VIDE[p], sg = MENE[p], st = tombees, suite = poser(c, p), pris = P[0] - p0;
-      v = pris + finir(suite, alpha - pris, beta - pris);
+      c = essais[base + i];
+      // Jouer
+      if (!sn) {
+        entame = p;
+        maitre = 0;
+        haut = -1;
+      } else if (c >> 3 === t >> 3 ? RANG[c] > ft : c >> 3 === atout) maitre = sn;
+      if (RANG[c] - 100 > haut) haut = RANG[c] - 100;
+      H[p] &= ~(1 << c);
+      T[sn] = c;
+      if (sn < 3) {
+        n = sn + 1;
+        v = finir(p + 1 & 3, alpha, beta);
+      } else {
+        g = entame + maitre & 3;
+        pris = g & 1 ? 0 : VALEUR[s0] + VALEUR[s1] + VALEUR[s2] + VALEUR[c] + (plis === 7 ? 10 : 0);
+        plis++;
+        n = 0;
+        v = pris + finir(g, alpha - pris, beta - pris);
+        plis--;
+        T[0] = s0;
+        T[1] = s1;
+        T[2] = s2;
+      }
+      // Remettre
       H[p] |= 1 << c;
+      T[sn] = sn === 0 ? s0 : sn === 1 ? s1 : sn === 2 ? s2 : s3;
       entame = se;
       maitre = sm;
       haut = sh;
       n = sn;
-      plis = sp;
-      T[0] = s0;
-      T[1] = s1;
-      T[2] = s2;
-      T[3] = s3;
-      P[0] = p0;
-      P[1] = p1;
-      F[0] = f0;
-      F[1] = f1;
-      VIDE[p] = sv;
-      MENE[p] = sg;
-      tombees = st;
       if (camp0) {
         if (v > meilleur) meilleur = v;
         if (v > alpha) alpha = v;
@@ -235,8 +273,8 @@
       if (alpha >= beta) break;
     }
     if (idx >= 0) {
-      if (cle[idx] !== (H[0] | H[1] | H[2] | H[3]) || cle2[idx] !== k2) {
-        cle[idx] = H[0] | H[1] | H[2] | H[3];
+      if (cle[idx] !== r || cle2[idx] !== k2) {
+        cle[idx] = r;
         cle2[idx] = k2;
         bas[idx] = 0;
         hautV[idx] = 999;
@@ -273,6 +311,7 @@
   function relire(v) {
     var i, k, t, p, c, h, d;
     atout = v.atout;
+    regler();
     preneur = v.preneur;
     jouees = 0;
     for (i = 0; i < 4; i++) interdit[i] = fixe[i] = joueesPar[i] = VIDE[i] = MENE[i] = 0;
@@ -588,6 +627,7 @@
   C.derouler = function (d, hasard) {
     var i, q;
     atout = d.atout;
+    regler();
     preneur = d.preneur;
     for (i = 0; i < 4; i++) {
       H[i] = d.mains[i];
@@ -603,6 +643,7 @@
     return l.map(function (c) {
       var i, q;
       atout = d.atout;
+      regler();
       preneur = d.preneur;
       monde = monde + 1 & 0xffffff;
       for (i = 0; i < 4; i++) {

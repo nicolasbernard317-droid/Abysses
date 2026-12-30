@@ -1,5 +1,5 @@
 /**
- * 1_Regles - v1.12 - 29/12/2026
+ * 1_Regles - v1.13 - 29/12/2026
  * Règles de la belote classique, sans affichage : distribution, prise, cartes permises, points, annonces, codage d'une donne.
  * Carte : couleur * 8 + rang. Couleurs : 0 pique, 1 cœur, 2 carreau, 3 trèfle. Rangs : 7 8 9 10 V D R A.
  * Main : un entier, un bit par carte. Places : 0 le joueur, puis dans le sens du jeu ; 0 et 2 jouent ensemble.
@@ -7,8 +7,8 @@
  */
 (function (racine) {
   var B = racine.Belote = racine.Belote || {}, R = B.Regles = {};
-  B.VERSION = '1.12';
-  B.versions = { '1_Regles': '1.12' };
+  B.VERSION = '1.13';
+  B.versions = { '1_Regles': '1.13' };
   R.COULEURS = ['pique', 'cœur', 'carreau', 'trèfle'];
   R.RANGS = ['7', '8', '9', '10', 'V', 'D', 'R', 'A'];
   R.NOMS = ['sept', 'huit', 'neuf', 'dix', 'valet', 'dame', 'roi', 'as'];
