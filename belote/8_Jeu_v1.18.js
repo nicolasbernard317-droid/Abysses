@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.17 - 29/12/2026
+ * 8_Jeu - v1.18 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, N = B.Note, Q = B.Paroles, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.17';
-  B.versions['8_Jeu'] = '1.17';
+  B.VERSION = '1.18';
+  B.versions['8_Jeu'] = '1.18';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, noteur = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -120,7 +120,7 @@
   function lancerOuvrier() {
     function un(perdu) {
       try {
-        var o = new Worker('4_Ouvrier_v1.17.js');
+        var o = new Worker('4_Ouvrier_v1.18.js');
         o.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
         o.onerror = function () {
           perdu();
@@ -536,7 +536,10 @@
         await souffler(0.4 + Math.random() * 0.5);
       } else c = await demanderPrise(d, niveau);
       w = d.tour;
-      if (!p && !robot) jugerPrise(d, c);
+      if (!p && !robot) {
+        d.cinq = d.mains[0];
+        jugerPrise(d, c);
+      }
       r = R.parler(d, c);
       sauver();
       if (p) {
@@ -802,8 +805,8 @@
   }
   /** Une ligne par donne dans le journal, avec la donne entière : de quoi la rejouer et améliorer les ordinateurs. */
   function noterDonne(d) {
-    var f = d.fini;
-    M.noter('Donne ' + P.donnes + ' [' + R.coder(d) + '] ' + J.NIVEAUX[P.niveau].nom + ', ' + (d.preneur ? personne(d.preneur) + ' prend' : 'prise') + ', ' + f.resultat + ', nous ' + f.marque[0] + ', eux ' + f.marque[1] + (d.muette ? ', belote oubliée' : ''));
+    var f = d.fini, cinq = d.cinq && d.depart ? R.cartes(d.depart[0]).reduce(function (x, c, i) { return x | (d.cinq >>> c & 1) << i; }, 0) : 0;
+    M.noter('Donne ' + P.donnes + ' [' + R.coder(d) + '] ' + J.NIVEAUX[P.niveau].nom + ', ' + (d.preneur ? personne(d.preneur) + ' prend' : 'prise') + ', ' + f.resultat + ', nous ' + f.marque[0] + ', eux ' + f.marque[1] + (d.muette ? ', belote oubliée' : '') + (cinq ? ', main ' + (256 + cinq).toString(16).slice(1) : ''));
   }
   function apprendre(d) {
     var id = joueur.id, moi = P;

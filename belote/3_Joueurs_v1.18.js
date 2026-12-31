@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.17 - 29/12/2026
+ * 3_Joueurs - v1.18 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.17';
+  B.versions['3_Joueurs'] = '1.18';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -97,6 +97,8 @@
     // En défense, mais en force : attaquer à l'atout
     g = B.Manuel.attaquer(v);
     if (g) return { carte: g.carte, regle: g.regle };
+    g = B.Manuel.sauverAtout(v);
+    if (g >= 0) return { carte: g, regle: 'sauver' };
     // L'as en troisième, derrière son partenaire : une base, pour tous
     g = B.Manuel.asTroisieme(v);
     if (g >= 0) return { carte: g, regle: 'troisieme' };
@@ -258,6 +260,8 @@
     if (g) return { carte: g.carte, raison: J.raison(v, g.carte, habitudes) };
     g = B.Manuel.attaquer(v);
     if (g) return { carte: g.carte, raison: B.Manuel.TEXTES[g.regle] };
+    g = B.Manuel.sauverAtout(v);
+    if (g >= 0) return { carte: g, raison: B.Manuel.TEXTES.sauver };
     g = B.Manuel.asTroisieme(v);
     if (g >= 0) return { carte: g, raison: B.Manuel.TEXTES.troisieme };
     g = B.Manuel.couperRoi(v);

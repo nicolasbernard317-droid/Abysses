@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.17 - 29/12/2026
+ * 9_Manuel - v1.18 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.17';
+  B.versions['9_Manuel'] = '1.18';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -416,6 +416,28 @@
     if (f.maitre && f.na > 1 && f.nd === 1 && f.gagnantes) return { carte: l[0], regle: 'attaquerFort' };
     return null;
   };
+  /**
+   * Obligé de couper, avec deux atouts en tout : mettre le gros à l'abri dans ce pli, s'il peut encore se faire prendre (remarque de Nicolas).
+   * En défense : le neuf, le dix, et l'as si le valet et le neuf sont dehors. Dans le camp du preneur : le dix seulement, en dernier.
+   * Environ +10 points en défense (outils/belote/sauver_neuf.cjs). Avec trois atouts, rien de prouvé : pas de règle.
+   * @return {number} La carte, ou -1
+   */
+  X.sauverAtout = function (v) {
+    var A = v.atout, n = v.pli.length, l, t, dehors, gros, dessus, defense = (v.preneur & 1) !== (v.place & 1);
+    if (!n || v.pli[0] >> 3 === A || v.plis.length > 4 || nb(v.main >>> 8 * A & COULEUR) !== 2) return -1;
+    l = R.cartes(R.permises(v.main, v.pli, A));
+    if (l.length !== 2 || l[0] >> 3 !== A || l[1] >> 3 !== A) return -1;
+    l.sort(function (x, y) { return R.points(y, A) - R.points(x, A); });
+    gros = l[0];
+    if (R.points(gros, A) < 10 || R.maitre(v.pli.concat(gros), A) !== n) return -1;
+    t = lire(v).tombees | v.main;
+    v.pli.forEach(function (c) { t |= 1 << c; });
+    dehors = R.cartes(COULEUR & ~(t >>> 8 * A)).map(function (c) { return 8 * A + c; });
+    dessus = dehors.filter(function (c) { return R.force(c, A) > R.force(gros, A); }).length;
+    if (!dessus) return -1;
+    if (defense) return (gros & 7) === 7 && dessus < 2 ? -1 : gros;
+    return (gros & 7) === 3 && n === 3 ? gros : -1;
+  };
   /** À l'inverse, quand ne jamais partir atout : plus d'atout en face, ou un seul atout alors que le preneur n'a pas voulu en jouer. */
   X.atoutInterdit = function (v) {
     var A = v.atout, atouts = v.main >>> 8 * A & COULEUR, o, dehors;
@@ -426,6 +448,7 @@
     return v.preneur !== v.place && o.refus && nb(atouts) < 2 && !(atouts >> 4 & 1) && !v.plis.some(function (t) { return t.cartes[0] >> 3 === A; });
   };
   X.TEXTES = {
+    sauver: 'Mets ton gros atout à l\'abri : plus tard, il se ferait prendre.',
     attaquer: 'Tu as de quoi les user : un petit atout fait tomber les leurs.',
     attaquerFort: 'Il ne leur en reste qu\'un : fais-le tomber, puis joue tes cartes gagnantes.',
     ruse: 'Ruse : ils te croiront sans atout, et tu couperas plus tard.',

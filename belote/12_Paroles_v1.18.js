@@ -1,12 +1,12 @@
 /**
- * 12_Paroles - v1.17 - 30/12/2026
+ * 12_Paroles - v1.18 - 30/12/2026
  * Ce que disent les personnages : ils râlent, chambrent, boudent, félicitent. Chacun a son caractère, et le joueur choisit l'ambiance.
  * Dans les phrases : @ la couleur d'atout, {n} celui à qui on parle, {c} une carte. Aucun mot ne suppose si le joueur est un garçon ou une fille.
  * Mots bretons vérifiés : Ma Doué benniget (mon Dieu béni), torr-penn (casse-tête), reuz (du bruit), partir en riboul (faire la fête), pok (bisou), kenavo (au revoir), bilig (plaque à crêpes).
  */
 (function (racine) {
   var B = racine.Belote, Q = B.Paroles = {};
-  B.versions['12_Paroles'] = '1.17';
+  B.versions['12_Paroles'] = '1.18';
   Q.AMBIANCES = ['calme', 'taquine', 'grande gueule'];
   /** Chance de parler quand une occasion se présente, selon l'ambiance. */
   var ENVIE = [0.35, 0.5, 0.8];
