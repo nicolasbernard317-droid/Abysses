@@ -1,10 +1,10 @@
 /**
- * 10_Stats - v1.18 - 29/12/2026
+ * 10_Stats - v1.19 - 29/12/2026
  * Les statistiques de chaque joueur : comptées donne après donne, puis écrites en pages courtes. Aucun affichage direct ici.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, J = B.Joueurs, N = B.Note, X = B.Stats = {};
-  B.versions['10_Stats'] = '1.18';
+  B.versions['10_Stats'] = '1.19';
   var FORME = 20, CODES = 80;
   function camp() { return { jouees: 0, gagnees: 0, donnes: 0, nous: 0, eux: 0, prises: 0, faites: 0 }; }
   /** Fiche vide d'un joueur. */
@@ -92,7 +92,7 @@
   /** La note du joueur : les dernières donnes, et la note de chaque partie. Le compte d'avant la v1.14 se trompait souvent d'erreurs : il repart de zéro. */
   X.note = function (s) {
     if (!s.note) {
-      s.note = { total: N.vide(), recentes: [], parties: [], anciennes: null };
+      s.note = { total: N.vide(), recentes: [], parties: [], anciennes: null, juge: 2 };
       s.relues = s.erreurs = s.parfaites = 0;
     }
     return s.note;
@@ -101,6 +101,10 @@
   /** Ajoute les choix d'une donne. ancienne : jouée avant la note, elle passe devant les autres. */
   X.noter = function (s, t, ancienne) {
     var n = X.note(s);
+    if (n.refaites) {
+      n.refaites[ancienne ? 'unshift' : 'push'](t);
+      if (ancienne) return;
+    }
     if (ancienne) {
       if (n.recentes.length < RECENTES) n.recentes.unshift(t);
       return;
@@ -110,6 +114,21 @@
     s.relues++;
     s.erreurs += t.erreurs;
     if (!t.erreurs) s.parfaites++;
+  };
+  /** Le juge de la v1.19 est bien plus juste : les vingt dernières donnes sont relues avec lui. L'ancienne note reste affichée jusqu'à la fin de la relecture. */
+  X.relire = function (s) {
+    var n = X.note(s);
+    if (n.juge === 2) {
+      if (n.refaites && n.anciennes && !n.anciennes.length) {
+        n.recentes = n.refaites.slice(-RECENTES);
+        delete n.refaites;
+      }
+      return;
+    }
+    n.juge = 2;
+    if (s.niveaux[0].donnes || !s.codes.length) return;
+    n.refaites = [];
+    n.anciennes = s.codes.slice(-20);
   };
   X.noterPartie = function (s, t, date, cle) {
     var n = X.note(s);

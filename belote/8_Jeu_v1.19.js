@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.18 - 29/12/2026
+ * 8_Jeu - v1.19 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, N = B.Note, Q = B.Paroles, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.18';
-  B.versions['8_Jeu'] = '1.18';
+  B.VERSION = '1.19';
+  B.versions['8_Jeu'] = '1.19';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, noteur = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -93,7 +93,7 @@
   // Réflexion à côté de la page. Sans elle, ou si elle tarde, la page réfléchit elle-même
   function reflechir(type, m) {
     return new Promise(function (ok) {
-      var id = ++compteur, qui = type === 'carte' || type === 'conseil' ? ouvrier : noteur, secours = setTimeout(function () { fin(null); }, type === 'noter' ? 20000 : 5000);
+      var id = ++compteur, qui = type === 'carte' || type === 'conseil' || type === 'conseilPrise' ? ouvrier : noteur, secours = setTimeout(function () { fin(null); }, type === 'noter' ? m.fond ? 40000 : 20000 : type === 'juger' || type === 'jugerPrise' ? 15000 : 5000);
       function fin(r) {
         clearTimeout(secours);
         delete attenduOuvrier[id];
@@ -114,13 +114,15 @@
     },
     revue: function (m) { return { memoire: J.apprendre(m.memoire || J.nouvelleMemoire(), m.donne, 0) }; },
     // Sans l'autre fil, on ne note que l'essentiel : la page doit rester fluide
-    juger: function () { return { avis: null }; },
+    juger: function () { return { avis: null, secours: true }; },
+    jugerPrise: function (m) { return { avis: N.prise(m.vue, m.couleur) }; },
+    conseilPrise: function (m) { return J.conseilPrise(m.vue); },
     noter: function (m) { return { secours: true, notes: m.places.map(function () { return []; }) }; }
   };
   function lancerOuvrier() {
     function un(perdu) {
       try {
-        var o = new Worker('4_Ouvrier_v1.18.js');
+        var o = new Worker('4_Ouvrier_v1.19.js');
         o.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
         o.onerror = function () {
           perdu();
@@ -388,7 +390,7 @@
    */
   function reagir(d, t, avis) {
     var moi = fil, n = d.plis.length, a = ambiance();
-    Promise.race([avis || Promise.resolve(null), T.attendre(0.7).then(function () { return null; })]).then(function (r) {
+    Promise.race([avis || Promise.resolve(null), T.attendre(1.2).then(function () { return null; })]).then(function (r) {
       if (moi !== fil || pause || ecranNom !== 'table' || P.donne !== d || d.plis.length !== n || d.pli.length) return;
       var ami = P.persos[2], q;
       if (r && r.genre === 'beau' && Math.random() < 0.8) {
@@ -610,8 +612,13 @@
       }), fermer = T.activer(bs, niveau.aide === 2 ? l.findIndex(function (o) { return o.c === marque; }) : l.length - 1, null, { y: function () { if (T.surConseil) T.surConseil(); } });
       fermerPrise = fermer;
       T.surConseil = niveau.aide ? function () {
-        z.firstChild.innerHTML = '★ ' + raisonPrise(conseil);
+        var dit = z.firstChild;
+        if (dit.dataset.vu) return;
+        dit.dataset.vu = 1;
+        dit.innerHTML = '…';
+        d.prisesConseillees = (d.prisesConseillees || []).concat(d.tour);
         compterStats(function (s) { s.conseils++; });
+        reflechir('conseilPrise', { vue: C.vue(d, 0), habitudes: habitudes() }).then(function (r) { dit.innerHTML = '★ ' + raisonPrise(r); });
       } : null;
     }));
   }
@@ -699,21 +706,36 @@
   }
   /** Juge une prise. Si elle est douteuse, ses cinq cartes vont au journal : de quoi la rejouer pour la note revue. */
   function jugerPrise(d, c) {
-    var a = N.prise(C.vue(d, 0), c), nom = function (x) { return ['7', '8', '9', '10', 'V', 'D', 'R', 'A'][x & 7] + '♠♥♦♣'.charAt(x >> 3); };
-    if (!a) return;
-    d.avisPrises = (d.avisPrises || []).concat(a);
-    if (a.perte) M.noter('Prise à revoir : donne ' + P.donnes + ', tour ' + (d.tour + 1) + ', donneur ' + d.donneur + ', ' + (c < 0 ? 'passe' : 'prend à ' + R.COULEURS[c]) + ', retourne ' + nom(d.retourne) + ', ' + R.cartes(d.mains[0]).map(nom).join(' '));
+    var v = C.vue(d, 0), donne = P.donnes, tour = d.tour, nom = function (x) { return ['7', '8', '9', '10', 'V', 'D', 'R', 'A'][x & 7] + '♠♥♦♣'.charAt(x >> 3); };
+    // Un choix soufflé ne compte pas
+    if (d.prisesConseillees && d.prisesConseillees.indexOf(tour) >= 0) return;
+    v.paroles = v.paroles.slice();
+    attendre(reflechir('jugerPrise', { vue: v, couleur: c, habitudes: habitudes() }).then(function (r) {
+      var a = r.avis;
+      if (!a) return;
+      d.avisPrises = (d.avisPrises || []).concat(a);
+      if (a.perte) M.noter('Prise à revoir : donne ' + donne + ', tour ' + (tour + 1) + ', donneur ' + d.donneur + ', ' + (c < 0 ? 'passe' : 'prend à ' + R.COULEURS[c]) + ', retourne ' + nom(d.retourne) + ', ' + R.cartes(v.main).map(nom).join(' '));
+    }));
+  }
+  /** Les jugements pas encore rendus : la note de la donne les attend. */
+  var enAttente = [];
+  function attendre(p) {
+    enAttente.push(p);
+    p.then(function () { enAttente.splice(enAttente.indexOf(p), 1); });
+    return p;
   }
   /** Fait juger une carte par l'autre fil, pendant que la partie continue. Le résultat reste dans la donne. */
   function juger(d, p, c) {
     var v = C.vue(d, p), n = d.plis.length;
     if (R.cartes(R.permises(v.main, v.pli, v.atout)).length < 2) return null;
     if (!p && d.conseille === n) return null;
-    return reflechir('juger', { vue: v, carte: c, habitudes: habitudes() }).then(function (r) {
+    // Ses cartes à lui sont rejouées jusqu'au bout : la note doit être juste
+    return attendre(reflechir('juger', { vue: v, carte: c, habitudes: habitudes(), fond: !p && J.NIVEAUX[P.niveau].aide < 2 }).then(function (r) {
+      if (r.secours) return null;
       d.avis = d.avis || {};
       (d.avis[p] = d.avis[p] || {})[n] = r.avis;
       return r.avis;
-    });
+    }));
   }
   async function direAnnonces(d) {
     for (var k = 1; k <= 4; k++) {
@@ -823,7 +845,7 @@
   /** Les notes de la table pour cette donne : ce qui n'a pas été jugé en jouant l'est maintenant. */
   function noter(d, partie, id) {
     var aide = J.NIVEAUX[partie.niveau].aide > 1, h = habitudes();
-    return reflechir('noter', { donne: JSON.parse(JSON.stringify(d)), places: [0, 1, 2, 3], avis: d.avis || {}, habitudes: h }).then(function (r) {
+    return Promise.all(enAttente.slice()).then(function () { return reflechir('noter', { donne: JSON.parse(JSON.stringify(d)), places: [0, 1, 2, 3], avis: d.avis || {}, habitudes: h }); }).then(function (r) {
       if (r.secours) return partie.remarques = [];
       var t = r.notes.map(function (l) { return l.reduce(N.ajouter, N.vide()); }), souffles = d.conseilles || [], miens = r.notes[0].filter(function (x) { return souffles.indexOf(x.pli) < 0; });
       t[0] = miens.reduce(N.ajouter, N.vide());
@@ -844,13 +866,15 @@
     var s = stats && stats.joueurs[id], n = s && X.note(s), code;
     if (robot || !n || !noteur) return;
     // Mélangées à des donnes avec la bonne carte montrée, elles ne diraient rien de sûr
+    X.relire(s);
     if (!n.anciennes) n.anciennes = s.niveaux[0].donnes ? [] : s.codes.slice(-20);
     if (!n.anciennes.length || ecranNom === 'table') return;
     code = n.anciennes[n.anciennes.length - 1];
-    reflechir('noter', { code: code, places: [0], habitudes: J.habitudes(memoire.joueurs[id]) }).then(function (r) {
+    reflechir('noter', { code: code, places: [0], fond: true, habitudes: J.habitudes(memoire.joueurs[id]) }).then(function (r) {
       if (stats.joueurs[id] !== s || n.anciennes[n.anciennes.length - 1] !== code) return;
       n.anciennes.pop();
       if (!r.secours && r.notes[0].length) X.noter(s, r.notes[0].reduce(N.ajouter, N.vide()), true);
+      X.relire(s);
       ecrire(STATS, stats);
       setTimeout(function () { rattraper(id); }, 60);
     });

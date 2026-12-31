@@ -1,8 +1,8 @@
 /**
- * 4_Ouvrier - v1.18 - 29/12/2026
+ * 4_Ouvrier - v1.19 - 29/12/2026
  * Réfléchit à côté de la page, pour que l'image reste fluide. Lancé deux fois : l'un joue, l'autre note. Il ne reçoit qu'une vue : jamais les cartes cachées pendant la donne.
  */
-importScripts('1_Regles_v1.18.js', '2_Cerveau_v1.18.js', '9_Manuel_v1.18.js', '3_Joueurs_v1.18.js', '11_Note_v1.18.js');
+importScripts('1_Regles_v1.19.js', '2_Cerveau_v1.19.js', '9_Manuel_v1.19.js', '3_Joueurs_v1.19.js', '11_Note_v1.19.js');
 var J = Belote.Joueurs, N = Belote.Note, R = Belote.Regles;
 var TACHES = {
   carte: function (m) { return J.jouer(m.vue, m.o); },
@@ -10,11 +10,13 @@ var TACHES = {
   // La façon de jouer du joueur est retenue
   revue: function (m) { return { memoire: J.apprendre(m.memoire || J.nouvelleMemoire(), m.donne, 0) }; },
   // Une carte vient d'être posée : était-ce la bonne, avec ce que ce joueur pouvait savoir ?
-  juger: function (m) { return { avis: N.carte(m.vue, m.carte, m.habitudes) }; },
+  juger: function (m) { return { avis: N.carte(m.vue, m.carte, m.habitudes, m.fond) }; },
+  jugerPrise: function (m) { return { avis: N.prise(m.vue, m.couleur, m.habitudes, true) }; },
+  conseilPrise: function (m) { return N.conseilPrise(m.vue, m.habitudes, 1500); },
   // Donne finie : les choix pas encore jugés. m.code : une ancienne donne, sans ses paroles
   noter: function (m) {
     var d = m.donne || R.decoder(m.code);
-    return { notes: m.places.map(function (p) { return N.donne(d, p, m.habitudes, m.avis && m.avis[p]); }) };
+    return { notes: m.places.map(function (p) { return N.donne(d, p, m.habitudes, m.avis && m.avis[p], m.fond); }) };
   }
 };
 onmessage = function (e) {

@@ -1,10 +1,10 @@
 /**
- * 5_Dessin - v1.18 - 29/12/2026
+ * 5_Dessin - v1.19 - 29/12/2026
  * Cartes et personnages, dessinés par le jeu en images vectorielles : nets sur un téléphone comme sur une télé.
  */
 (function () {
   var B = window.Belote, R = B.Regles, D = B.Dessin = {};
-  B.versions['5_Dessin'] = '1.18';
+  B.versions['5_Dessin'] = '1.19';
   var ROUGE = '#c8102e', NOIR = '#14213d';
   D.FORMES = [
     'M50 6C40 26 10 40 10 64c0 15 12 23 23 23 6 0 11-2 14-6-1 8-4 13-9 17h24c-5-4-8-9-9-17 3 4 8 6 14 6 11 0 23-8 23-23C90 40 60 26 50 6z',

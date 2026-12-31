@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.18 - 29/12/2026
+ * 9_Manuel - v1.19 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.18';
+  B.versions['9_Manuel'] = '1.19';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -366,6 +366,11 @@
     tours = v.plis.filter(function (t) { return t.cartes[0] >> 3 === A; }).length;
     l = R.cartes(v.main).filter(function (c) { return c >> 3 === A; }).sort(function (x, y) { return R.force(y, A) - R.force(x, A); });
     g = !(dehors & R.SUP[1][R.force(l[0], A) + 1]);
+    // Deux atouts pour finir, et rien de gagnant à protéger à côté : ils feront leurs plis tout seuls
+    if (tours && na === 2 && !gagnantes(v, o)) {
+      if (v.preneur !== v.place && nd === 2) return null;
+      if (v.preneur === v.place && nd === 1 && !(dehors & R.SUP[1][R.force(l[1], A) + 1])) return null;
+    }
     if (v.preneur === v.place) {
       un = sans[v.place + 1 & 3] || sans[v.place + 3 & 3];
       // Avec deux atouts après un premier tour, on s'adapte à ce qui est tombé : les deux adversaires ont fourni, on continue ;
@@ -385,19 +390,23 @@
     gros = l.filter(function (c) { return (c & 7) !== 2; });
     return gros.length ? { carte: gros[0], regle: na > 1 && R.points(gros[0], A) ? 'grosse' : 'aider' } : null;
   };
-  /** Ce que vaut une attaque à l'atout pour un défenseur qui a la main : { na, nd, tours, maitre, gagnantes, libre }, ou null si la question ne se pose pas. */
-  X.force = function (v) {
-    var A = v.atout, atouts = v.main >>> 8 * A & COULEUR, na = nb(atouts), o, dehors, m, s, t, g = 0, adv = [v.place + 1 & 3, v.place + 3 & 3];
-    if (v.pli.length || !na || nb(v.main) === na || (v.preneur & 1) === (v.place & 1)) return null;
-    o = lire(v);
-    dehors = COULEUR & ~(o.tombees >>> 8 * A) & ~atouts;
-    if (!dehors || o.vide[adv[0]] >> A & 1 && o.vide[adv[1]] >> A & 1) return null;
-    // Les cartes qui gagneront à côté, une fois les atouts tombés
+  /** Combien de cartes gagneront à côté, une fois les atouts tombés. */
+  function gagnantes(v, o) {
+    var A = v.atout, s, t, m, g = 0;
     for (s = 0; s < 4; s++) if (s !== A) for (t = o.tombees, m = maitresse(s, t, A); m >= 0 && v.main >>> m & 1; m = maitresse(s, t, A)) {
       g++;
       t |= 1 << m;
     }
-    return { na: na, nd: nb(dehors), tours: v.plis.filter(function (p) { return p.cartes[0] >> 3 === A; }).length, maitre: !!(v.main >>> maitresse(A, o.tombees, A) & 1), gagnantes: g, seul: o.vide[adv[0]] >> A & 1 || o.vide[adv[1]] >> A & 1 ? 1 : 0, partenaire: o.vide[v.place + 2 & 3] >> A & 1, pli: v.plis.length + 1 };
+    return g;
+  }
+  /** Ce que vaut une attaque à l'atout pour un défenseur qui a la main : { na, nd, tours, maitre, gagnantes, libre }, ou null si la question ne se pose pas. */
+  X.force = function (v) {
+    var A = v.atout, atouts = v.main >>> 8 * A & COULEUR, na = nb(atouts), o, dehors, adv = [v.place + 1 & 3, v.place + 3 & 3];
+    if (v.pli.length || !na || nb(v.main) === na || (v.preneur & 1) === (v.place & 1)) return null;
+    o = lire(v);
+    dehors = COULEUR & ~(o.tombees >>> 8 * A) & ~atouts;
+    if (!dehors || o.vide[adv[0]] >> A & 1 && o.vide[adv[1]] >> A & 1) return null;
+    return { na: na, nd: nb(dehors), tours: v.plis.filter(function (p) { return p.cartes[0] >> 3 === A; }).length, maitre: !!(v.main >>> maitresse(A, o.tombees, A) & 1), gagnantes: gagnantes(v, o), seul: o.vide[adv[0]] >> A & 1 || o.vide[adv[1]] >> A & 1 ? 1 : 0, partenaire: o.vide[v.place + 2 & 3] >> A & 1, pli: v.plis.length + 1 };
   };
   /**
    * En défense, attaquer à l'atout (idée de Nicolas) : avec assez d'atouts, ou des cartes gagnantes à côté, un petit atout fait tomber ceux des preneurs et garde les gros.
@@ -445,6 +454,8 @@
     o = lire(v);
     dehors = COULEUR & ~(o.tombees >>> 8 * A) & ~atouts;
     if (!dehors || o.vide[v.place + 1 & 3] >> A & 1 && o.vide[v.place + 3 & 3] >> A & 1) return true;
+    // Le partenaire du preneur, deux atouts, deux dehors, rien de gagnant à côté : 8 points de mieux en les gardant (outils/belote/dernier_atout.cjs)
+    if (v.preneur !== v.place && nb(atouts) === 2 && nb(dehors) === 2 && v.plis.some(function (t) { return t.cartes[0] >> 3 === A; }) && !gagnantes(v, o)) return true;
     return v.preneur !== v.place && o.refus && nb(atouts) < 2 && !(atouts >> 4 & 1) && !v.plis.some(function (t) { return t.cartes[0] >> 3 === A; });
   };
   X.TEXTES = {
