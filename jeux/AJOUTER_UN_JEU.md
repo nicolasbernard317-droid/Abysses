@@ -18,7 +18,7 @@ Pour des enfants : mêmes touches partout, rien à garder appuyé, jamais de sor
 2. Le charger en premier dans la page, avant le code du jeu : `<script src="manette.js"></script>`. Avec un projet à compiler : le placer dans le dossier `public` et ajouter la ligne dans la page source, pour ne pas la perdre à la prochaine publication.
 3. Jeu rangé dans le dossier d'un autre dépôt : mettre `data-jeu="nom-du-jeu"` sur la balise `html`, pour que son journal et ses parties restent à part.
 4. L'ajouter à la liste des fichiers gardés hors ligne du jeu.
-5. Faire une capture de 960 x 540, la poser dans ce dossier, et ajouter une ligne dans `JEUX` (`jeux/index.html`), puis l'image dans la liste de `jeux/sw.js` en changeant `VERSION`.
+5. Poser une vignette de 800 x 500 dans ce dossier (`v-nom.jpg` : le héros du jeu, sans titre ni consigne, lisible aussi coupée en carré au centre), ajouter une ligne dans `JEUX` (`jeux/index.html`) avec son rayon, puis l'image dans la liste de `jeux/sw.js` en changeant `VERSION`.
 
 ## Ce que le jeu doit respecter
 

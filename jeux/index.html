@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v2.9 - 01/01/2027
+  Mes jeux - v3.0 - 01/01/2027
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : suivre AJOUTER_UN_JEU.md, dans ce dossier.
 -->
@@ -15,22 +15,32 @@
 <link rel="icon" type="image/png" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
 <style>
+@font-face{font-family:Baloo;font-weight:800;src:url(baloo-800.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:800;src:url(nunito-800.woff2) format("woff2");font-display:swap}
 :root{--bandeau:#00205b;--bandeau-clair:#0077c8;--entite:#7cc4fa;--pastille:#163a7a;--pastille-bord:#3d65a8;--accent:#005596;--fond:#e9edf2;--carte:#fff;--bordure:#cbd2d9;--texte:#102a43;--texte-clair:#52667a;--vert:#2e7d32;--orange:#a85400;--orange-vif:#e07a00}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;min-height:100%;color:#fff;background:var(--bandeau);font-family:"Segoe UI",Roboto,Arial,sans-serif;overflow-x:hidden}
-#fond{position:fixed;inset:-60px;z-index:-1;background-size:cover;background-position:center;filter:blur(38px) brightness(.45) saturate(1.2)}
-header{display:flex;align-items:center;gap:16px;padding:clamp(16px,3.4vh,40px) clamp(16px,4vw,72px) 0}
-h1{margin:0;font-size:clamp(28px,4.4vw,64px);line-height:1.1;letter-spacing:-.5px}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;color:#fff;background:linear-gradient(165deg,#003f95,var(--bandeau) 58%,#001437);font-family:"Segoe UI",Roboto,Arial,sans-serif;overflow-x:hidden}
+#fond{position:fixed;inset:-60px;z-index:-1;background-size:cover;background-position:center;filter:blur(44px) brightness(.5) saturate(1.3);opacity:.38}
+header{display:flex;align-items:center;gap:16px;padding:clamp(10px,2.2vh,28px) clamp(14px,4vw,72px) 0}
+h1{margin:0;font:800 clamp(28px,min(4.4vw,6.4vh),64px)/1 Baloo,"Segoe UI",Arial,sans-serif}
 #ouvrirParents{margin-left:auto;min-height:44px;padding:8px 18px;border:1px solid var(--pastille-bord);border-radius:30px;color:#fff;background:var(--pastille);font-family:inherit;font-weight:600;font-size:clamp(16px,1.3vw,22px);cursor:pointer}
-main{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-content:center;gap:clamp(18px,2.6vw,44px);padding:clamp(18px,3vh,40px) clamp(16px,4vw,72px)}
-.jeu{display:flex;flex-direction:column;color:#fff;text-decoration:none;background:var(--bandeau);border-radius:18px;outline:3px solid var(--pastille-bord);transition:transform .16s;overflow:hidden;-webkit-tap-highlight-color:transparent}
-.jeu img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
-.jeu div{padding:clamp(12px,1.4vw,24px);display:flex;flex-direction:column;gap:6px}
-.jeu b{font-size:clamp(22px,2.2vw,38px);line-height:1.15}
-.jeu span{font-size:clamp(16px,1.35vw,23px);line-height:1.35;color:#dcebfb}
-.jeu:focus{transform:scale(1.05);outline:7px solid var(--orange-vif)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:clamp(8px,1.8vh,22px);padding:clamp(8px,1.6vh,22px) clamp(12px,4vw,72px)}
+/* Un rayon par famille de jeux. --n : nombre de jeux du rayon, --r : rangées sur téléphone */
+.rayon{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:clamp(5px,1vh,12px)}
+.rayon h2{margin:0;font:800 clamp(18px,3vh,36px)/1.1 Baloo,"Segoe UI",Arial,sans-serif;color:var(--entite)}
+.rang{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:clamp(8px,1.6vw,28px)}
+.jeu{position:relative;display:block;min-height:0;color:#fff;text-decoration:none;background:var(--bandeau);border-radius:clamp(16px,2.6vmin,28px);outline:3px solid #ffffff3b;outline-offset:-1px;overflow:hidden;transition:transform .16s;animation:arrive .45s backwards ease-out;animation-delay:calc(var(--i)*45ms);-webkit-tap-highlight-color:transparent}
+@keyframes arrive{from{opacity:0;transform:translateY(18px)}}
+.jeu img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.jeu div{position:absolute;left:0;right:0;bottom:0;padding:clamp(26px,5.4vh,64px) clamp(10px,1.3vw,24px) clamp(7px,1.2vh,16px);background:linear-gradient(transparent,rgba(0,24,70,.72) 46%,rgba(0,24,70,.94))}
+.jeu b{display:block;font:800 clamp(18px,min(2.5vw,4.3vh),46px)/1.05 Baloo,"Segoe UI",Arial,sans-serif;text-wrap:balance}
+.jeu span{display:block;margin-top:.15em;font:800 clamp(14px,min(1.45vw,2.6vh),27px)/1.2 Nunito,"Segoe UI",Arial,sans-serif;color:#dcebfb}
+.jeu i{position:absolute;left:clamp(7px,.9vw,16px);top:clamp(7px,.9vw,16px);padding:.22em .7em;border-radius:2em;font:800 clamp(13px,min(1.2vw,2.2vh),23px)/1.25 Nunito,"Segoe UI",Arial,sans-serif;color:#2b1600;background:#ffb547}
+.jeu i.neuf{color:#fff;background:#1f7a3d}
+.jeu:focus{transform:scale(1.035);outline:clamp(5px,.9vmin,9px) solid var(--orange-vif);z-index:1}
+.jeu:focus img{transform:scale(1.07)}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px 30px;padding:0 clamp(16px,4vw,72px) clamp(16px,3vh,34px);font-size:clamp(17px,1.5vw,26px);color:#fff}
 kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);background:var(--entite);border-radius:20px;padding:1px 14px;margin-right:8px}
 #etat{margin-left:auto;color:var(--entite)}
@@ -54,38 +64,27 @@ kbd{display:inline-block;font:inherit;font-weight:700;color:var(--bandeau);backg
 #code{text-align:center}
 #code canvas{width:min(66vh,92vw);image-rendering:pixelated;border-radius:8px}
 .large{overflow-x:auto}
-/* --jeux, --colonnes : donnés par le script. Écran couché : deux rangées dès six jeux */
-@media(orientation:landscape) and (min-width:560px){
-main{grid-template-columns:repeat(var(--colonnes),minmax(0,1fr));gap:clamp(12px,2.6vh,36px) clamp(12px,2vw,36px);padding-top:clamp(10px,2vh,30px);padding-bottom:clamp(10px,2vh,30px)}
-.jeu img{aspect-ratio:auto;height:25vh}
-.jeu div{padding:clamp(6px,1.3vh,16px) clamp(12px,1.4vw,24px);gap:2px}
-.jeu b{font-size:clamp(16px,min(calc(7.4vw/var(--colonnes)),4.2vh),44px)}
-.jeu span{font-size:clamp(14px,min(calc(5.1vw/var(--colonnes)),2.8vh),28px);line-height:1.25}
-.jeu:focus{transform:scale(1.03)}
+/* Debout : deux jeux par rangée, le dernier prend toute la largeur s'il est seul */
+@media(orientation:portrait){
+main{padding:8px 14px 12px}
+.rayon{flex-grow:var(--r)}
+.rang{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.3vh,18px)}
+.jeu:last-child:nth-child(odd){grid-column:1/-1}
+.jeu b{font-size:clamp(18px,min(5.2vw,3vh),42px)}
+.jeu span{font-size:clamp(14px,min(3.7vw,2vh),25px)}
+.jeu i{font-size:clamp(13px,1.7vh,20px)}
+.jeu:focus{transform:none}
 }
-/* Téléphone debout : une ligne par jeu, tout tient sur l'écran */
-@media(orientation:portrait) and (max-width:700px){
-main{grid-template-columns:minmax(0,1fr);gap:clamp(8px,1.6dvh,14px);padding:10px 16px;align-content:center}
-.jeu{flex-direction:row;align-items:stretch;border-radius:14px}
-.jeu img{width:44%;height:clamp(44px,calc((100dvh - 190px)/var(--jeux) - 16px),150px);aspect-ratio:auto}
-.jeu div{flex:1;justify-content:center;min-width:0;padding:4px 14px;gap:2px}
-.jeu b{font-size:clamp(18px,5.4vw,24px);line-height:1.1}
-.jeu span{font-size:15px;line-height:1.2}
-.jeu:focus{transform:none;outline-width:5px}
-}
-/* Petit téléphone debout : seulement les noms */
-@media(orientation:portrait) and (max-width:700px) and (max-height:620px){.jeu span{display:none}}
-@media(orientation:portrait) and (max-width:700px) and (max-height:720px){.jeu span{display:none}}
-/* Téléphone couché : colonnes basses */
+@media(orientation:portrait) and (max-height:760px){.jeu span{display:none}.jeu div{padding-top:22px}.rayon h2{font-size:17px}}
+/* Téléphone couché : deux rangées, sans les titres */
 @media(orientation:landscape) and (max-height:480px){
-header{padding:10px 18px 0}
-body{height:100vh;height:100dvh;min-height:0;overflow:hidden}
-.jeu{min-height:0}
-main{min-height:0;gap:12px 14px;padding:8px 18px;grid-auto-rows:minmax(0,1fr);align-content:stretch}
-.jeu img{flex:1;min-height:0;height:0;aspect-ratio:auto}
-.jeu div{padding:4px 10px;gap:2px}
-.jeu b{white-space:nowrap;font-size:clamp(13px,calc(7.6vw/var(--colonnes)),22px)}
-.jeu span{display:none}
+body{height:100vh;height:100dvh;overflow:hidden}
+header{padding:8px 16px 0}
+h1{font-size:24px}
+main{gap:9px;padding:8px 16px}
+.rayon h2,.jeu span{display:none}
+.jeu div{padding-top:20px}
+.jeu b{font-size:clamp(15px,2.3vw,21px)}
 }
 @media(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:480px){
 footer{padding-bottom:10px}
@@ -135,29 +134,39 @@ footer span:not(#etat){display:none}
 <script src="partage.js"></script>
 <script>
 (function () {
-  // Un jeu par ligne : nom, adresse, image, phrase courte
+  // Un jeu par ligne : nom, adresse, vignette, phrase courte, rayon ; jeu : son nom au journal ; neuf : date d'arrivée
+  var RAYONS = ['Ça bouge !', 'Au calme'];
   var JEUX = [
-    { nom: 'Super pain d\'épices', lien: '../../super-pain-d-epices/', image: 'super-pain-d-epices.jpg', texte: 'Sauve les animaux !' },
-    { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'orbite-zero.jpg', texte: 'Pilote ton vaisseau !', commun: true },
-    { nom: 'Abysses', lien: '../', image: 'abysses.jpg', texte: 'Joue au flipper sous la mer !' },
-    { nom: 'Les Deux Rives', lien: '../deux-rives/', image: 'deux-rives.jpg', texte: 'Vikings contre Anglais !' },
-    { nom: 'Belote du café', lien: '../belote/', image: 'belote.jpg', texte: 'À la table des habitués !' },
-    { nom: 'Sudoku', lien: '../sudoku/', image: 'sudoku.jpg', texte: 'Des grilles à l\'infini !' },
-    { nom: 'Bulles de Nacre', lien: '../bulles/', image: 'bulles.jpg', texte: 'Libère les perles !' }
+    { nom: 'Super pain d\'épices', lien: '../../super-pain-d-epices/', image: 'v-super-pain-d-epices.jpg', texte: 'Sauve les animaux !', rayon: 0 },
+    { nom: 'Orbite Zéro', lien: '../../orbite-zero/', image: 'v-orbite-zero.jpg', texte: 'Pilote ton vaisseau !', rayon: 0, commun: true },
+    { nom: 'Abysses', lien: '../', image: 'v-abysses.jpg', texte: 'Le flipper sous la mer !', rayon: 0 },
+    { nom: 'Les Deux Rives', lien: '../deux-rives/', image: 'v-deux-rives.jpg', texte: 'Vikings contre Anglais !', rayon: 0 },
+    { nom: 'Belote du café', lien: '../belote/', image: 'v-belote.jpg', texte: 'À la table des habitués !', rayon: 1 },
+    { nom: 'Sudoku', lien: '../sudoku/', image: 'v-sudoku.jpg', texte: 'Des grilles à l\'infini !', rayon: 1, jeu: 'sudoku', neuf: '2027-01-01' },
+    { nom: 'Bulles de Nacre', lien: '../bulles/', image: 'v-bulles.jpg', texte: 'Libère les perles !', rayon: 1, jeu: 'bulles', neuf: '2027-01-01' }
   ];
-  var VERSION = 'v2.9', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
+  var VERSION = 'v3.0', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
   function $(id) { return document.getElementById(id); }
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { memoire.sansSession = true; }
   try { sessionStorage.removeItem('mj-robot'); } catch (e) { memoire.sansSession = true; }
 
-  document.documentElement.style.setProperty('--jeux', JEUX.length);
-  document.documentElement.style.setProperty('--colonnes', JEUX.length > 5 ? Math.ceil(JEUX.length / 2) : JEUX.length);
+  var rayons = RAYONS.map(function (nom, k) {
+    var l = document.createElement('section'), n = JEUX.filter(function (j) { return j.rayon === k; }).length;
+    l.className = 'rayon';
+    l.style.cssText = '--n:' + n + ';--r:' + Math.ceil(n / 2);
+    l.innerHTML = '<h2>' + nom.replace(/ !/g, '\u00a0!') + '</h2><div class="rang"></div>';
+    $('jeux').appendChild(l);
+    return l.lastChild;
+  });
+  /** Jamais joué ici, et arrivé depuis moins de six semaines. */
+  function nouveau(j) { return j.neuf && !(lireJournal()[j.jeu] || {}).parties && Date.now() - new Date(j.neuf) < 42 * 864e5; }
   JEUX.forEach(function (j, i) {
     var a = document.createElement('a');
     a.className = 'jeu';
     a.href = j.lien;
-    a.innerHTML = '<img alt="" src="' + j.image + '"><div><b>' + j.nom + '</b><span>' + j.texte.replace(/ !/g, '\u00a0!') + '</span></div>';
+    a.style.setProperty('--i', i);
+    a.innerHTML = '<img alt="" src="' + j.image + '">' + (i === memoire.dernier ? '<i>Dernier joué</i>' : nouveau(j) ? '<i class="neuf">Nouveau</i>' : '') + '<div><b>' + j.nom + '</b><span>' + j.texte.replace(/ !/g, '\u00a0!') + '</span></div>';
     a.addEventListener('focus', function () { $('fond').style.backgroundImage = 'url(' + j.image + ')'; });
     a.addEventListener('mouseenter', function () { a.focus({ preventScroll: true }); });
     a.addEventListener('click', function (e) {
@@ -177,7 +186,7 @@ footer span:not(#etat){display:none}
       // Page restée sur place (réseau coupé) : on rend la main
       setTimeout(arriver, 13000);
     });
-    $('jeux').appendChild(a);
+    rayons[j.rayon].appendChild(a);
     var r = document.createElement('button');
     r.type = 'button';
     r.textContent = j.nom;
@@ -189,18 +198,23 @@ footer span:not(#etat){display:none}
     });
     $('robots').appendChild(r);
   });
-  var cartes = [].slice.call($('jeux').children);
+  var cartes = [].slice.call(document.querySelectorAll('.jeu'));
   function rang() { return Math.max(0, cartes.indexOf(document.activeElement)); }
   function viser(i) {
     cartes[i].focus({ preventScroll: true });
     cartes[i].scrollIntoView({ block: 'center' });
   }
-  /** Passe à la carte voisine, en ligne ou en colonne selon la largeur de l'écran. */
+  /** Passe à la carte voisine : la plus proche dans cette direction ; au bout d'une rangée, la suivante. */
   function bouger(sens, vertical) {
-    var i = rang(), parLigne = cartes.filter(function (c) { return Math.abs(c.offsetTop - cartes[i].offsetTop) < 9; }).length, n = i + sens * (vertical ? parLigne : 1);
-    if (cartes[n]) viser(n);
-    else if (!vertical) viser((n + cartes.length) % cartes.length);
-    else if (sens > 0 && cartes[i].offsetTop < cartes[cartes.length - 1].offsetTop) viser(cartes.length - 1);
+    var i = rang(), r = cartes[i].getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, m = -1, note = Infinity;
+    if (!vertical) return viser((i + sens + cartes.length) % cartes.length);
+    cartes.forEach(function (c, k) {
+      var q = c.getBoundingClientRect(), dy = (q.top + q.height / 2 - y) * sens, dx = x > q.left && x < q.right ? 0 : Math.abs(q.left + q.width / 2 - x);
+      if (dy < q.height * 0.4 || dy * 3 + dx >= note) return;
+      note = dy * 3 + dx;
+      m = k;
+    });
+    if (m >= 0) viser(m);
   }
 
   // Coin des parents

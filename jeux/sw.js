@@ -1,9 +1,9 @@
 /**
- * sw - v2.9 - 01/01/2027
+ * sw - v3.0 - 01/01/2027
  * Garde la bibliothèque sur l'appareil. La version en ligne passe toujours d'abord, la copie sert sans réseau.
  */
-var VERSION = 'bibliotheque-v2.10';
-var FICHIERS = ['./', 'index.html', 'manette.js', 'robot.js', 'synchro.js', 'mesures.html', 'partage.js', 'qrcode-2.0.4.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'abysses.jpg', 'belote.jpg', 'bulles.jpg', 'deux-rives.jpg', 'orbite-zero.jpg', 'sudoku.jpg', 'super-pain-d-epices.jpg'];
+var VERSION = 'bibliotheque-v3.0';
+var FICHIERS = ['./', 'index.html', 'manette.js', 'robot.js', 'synchro.js', 'mesures.html', 'partage.js', 'qrcode-2.0.4.js', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'baloo-800.woff2', 'nunito-800.woff2', 'v-abysses.jpg', 'v-belote.jpg', 'v-bulles.jpg', 'v-deux-rives.jpg', 'v-orbite-zero.jpg', 'v-sudoku.jpg', 'v-super-pain-d-epices.jpg'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FICHIERS); }).then(function () { return self.skipWaiting(); }));
 });
