@@ -451,6 +451,12 @@
     window.SudokuJeu.robot({ niveau: n === undefined ? 2 : n });
   }
 
+  // Mosaïque : tableaux et parties sans fin, à tour de rôle
+  function piloterMosaique() {
+    var n = { debutant: 0, moyen: 1, expert: 2 }[window.niveauRobot];
+    window.MosaiqueJeu.robot({ niveau: n === undefined ? 2 : n });
+  }
+
   // Bulles de Nacre : niveau après niveau, puis un tour de mode sans fin
   function piloterBulles() {
     var n = { debutant: 0, moyen: 1 }[window.niveauRobot];
@@ -461,6 +467,7 @@
   else if (window.BeloteJeu) piloterBelote();
   else if (window.SudokuJeu) piloterSudoku();
   else if (window.BullesJeu) piloterBulles();
+  else if (window.MosaiqueJeu) piloterMosaique();
   else if (jeu === 'orbite-zero' && window.orbite) piloterVaisseau();
   else if (window.Flipper) piloterFlipper();
   else if (window.jeu) piloterPlateforme();

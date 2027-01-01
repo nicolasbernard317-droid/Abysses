@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Mes jeux - v3.0 - 01/01/2027
+  Mes jeux - v3.1 - 01/01/2027
   Bibliothèque des jeux, à la manette, au clavier, à la souris ou au doigt.
   Ajouter un jeu : suivre AJOUTER_UN_JEU.md, dans ce dossier.
 -->
@@ -143,9 +143,10 @@ footer span:not(#etat){display:none}
     { nom: 'Les Deux Rives', lien: '../deux-rives/', image: 'v-deux-rives.jpg', texte: 'Vikings contre Anglais !', rayon: 0 },
     { nom: 'Belote du café', lien: '../belote/', image: 'v-belote.jpg', texte: 'À la table des habitués !', rayon: 1 },
     { nom: 'Sudoku', lien: '../sudoku/', image: 'v-sudoku.jpg', texte: 'Des grilles à l\'infini !', rayon: 1, jeu: 'sudoku', neuf: '2027-01-01' },
-    { nom: 'Bulles de Nacre', lien: '../bulles/', image: 'v-bulles.jpg', texte: 'Libère les perles !', rayon: 1, jeu: 'bulles', neuf: '2027-01-01' }
+    { nom: 'Bulles de Nacre', lien: '../bulles/', image: 'v-bulles.jpg', texte: 'Libère les perles !', rayon: 1, jeu: 'bulles', neuf: '2027-01-01' },
+    { nom: 'Mosaïque', lien: '../mosaique/', image: 'v-mosaique.jpg', texte: 'Pose les carreaux !', rayon: 1, jeu: 'mosaique', neuf: '2027-01-01' }
   ];
-  var VERSION = 'v3.0', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
+  var VERSION = 'v3.1', CLE = 'bibliotheque-jeux', JOURNAL = 'journal-jeux', memoire = {}, parti = false, vus = {};
   function $(id) { return document.getElementById(id); }
   try { memoire = JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { memoire = {}; }
   try { sessionStorage.setItem('mes-jeux', '1'); } catch (e) { memoire.sansSession = true; }
