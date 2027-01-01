@@ -1,13 +1,13 @@
 /**
- * 6_Jeu - v1.1 - 01/01/2027
+ * 6_Jeu - v1.2 - 01/01/2027
  * Le jeu : joueurs, grilles en cours, stylo, petites notes, essai au crayon gris, aide expliquée, résultats, impression.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, encours: [grille], finies: [résultat], jours: { "2027-01-01": secondes }, reglages } } }
  * Une grille : { cle, depart, solution, niveau, jour, source, v: chiffres, g: gris ou non, n: petites notes, e: écartés par l'aide, temps, erreurs, idees, essais, histo, rang, vue }
  */
 (function () {
   var J = window.Sudoku, G = J.Grille, S = J.Son, P = J.Papier, E = J.Ecran, M = window.MesJeux, app = document.getElementById('app');
-  J.VERSION = '1.1';
-  J.versions['6_Jeu'] = '1.1';
+  J.VERSION = '1.2';
+  J.versions['6_Jeu'] = '1.2';
   var CLE = 'sudoku:sauvegardes', RESERVE = 'sudoku:reserve', INACTIF = 180;
   var joueur = null, fiche = null, grille = null, mode = 'stylo', ici = 40, foyer = null, ecran = '', plateau = null, idee = null, tour = null, montre = [], verrou = 0, touche = 0, robot = null, fermerJeu = null, ouvrier = null, attendus = {}, compteur = 0, tempsDit = 0, menu = null;
   var donnees = lire(CLE);
@@ -115,7 +115,7 @@
     var a = E.creer('main', { id: 'accueil' }, app), h = '<header><h1>Sudoku</h1><button type="button" class="nom" data-x="joueur">' + E.icone('joueur') + '<span>' + E.echapper(joueur.nom) + '</span></button></header><div class="haut">';
     if (l[0]) h += '<button type="button" class="bt fort reprendre" data-x="reprendre"><span>Reprendre ma grille<small>' + titreGrille(l[0]) + ', encore ' + reste(l[0]) + (reste(l[0]) > 1 ? ' cases' : ' case') + '</small></span></button>';
     h += '<div class="paire"><button type="button" class="bt jour" data-x="jour">' + E.icone('jour') + '<span>Grille du jour<small>' + (fait ? 'Faite en ' + E.minutes(fait) : 'Niveau ' + G.JOURS[new Date().getDay()]) + '</small></span></button>';
-    h += l.length > 1 ? '<button type="button" class="bt" data-x="encours">' + '<span>Mes autres grilles<small>' + (l.length - 1) + ' en cours</small></span></button>' : '';
+    h += l.length ? '<button type="button" class="bt" data-x="encours">' + '<span>Mes grilles<small>' + l.length + ' en cours</small></span></button>' : '';
     h += '</div></div><section><h2>Nouvelle grille</h2><div class="niveaux">' + G.NIVEAUX.map(function (n, i) { return '<button type="button" class="niveau n' + (i < 3 ? 1 : i < 7 ? 2 : 3) + (i + 1 === conseille ? ' conseille' : '') + '" data-n="' + (i + 1) + '"><b>' + (i + 1) + '</b><span>' + n.nom + '</span></button>'; }).join('') + '</div></section><nav>';
     [['imprimer', 'Imprimer'], ['resultats', 'Résultats'], ['plus', 'Plus']].forEach(function (x) { h += '<button type="button" class="bt petit" data-x="' + x[0] + '">' + E.icone(x[0]) + '<span>' + x[1] + '</span></button>'; });
     a.innerHTML = h + '</nav>';
@@ -124,7 +124,7 @@
       if (!b) return;
       S.effet('oui');
       if (b.dataset.n) return commencer(+b.dataset.n);
-      ({ joueur: quiJoue, reprendre: function () { ouvrir(l[0]); }, jour: grilleDuJour, encours: mesGrilles, imprimer: papier, resultats: function () { resultats(0); }, plus: plus })[b.dataset.x]();
+      ({ joueur: quiJoue, reprendre: function () { ouvrir(l[0]); }, jour: grilleDuJour, encours: function () { mesGrilles(); }, imprimer: papier, resultats: function () { resultats(0); }, plus: plus })[b.dataset.x]();
     });
     menu = E.activer(a, { choisi: a.querySelector('[data-x=reprendre]') || a.querySelector('.conseille'), retour: quitter });
     setTimeout(remplirReserve, 1200);
@@ -173,9 +173,70 @@
       else if (i === 4) quitter();
     });
   }
-  function mesGrilles() {
-    var l = fiche.encours.slice().sort(function (a, b) { return b.date < a.date ? -1 : 1; });
-    E.panneau({ titre: 'Mes grilles en cours', classe: 'defile', colonnes: 2, boutons: l.slice(0, 20).map(function (g) { return { nom: titreGrille(g), detail: 'Encore ' + reste(g) + ', ' + E.minutes(g.temps) }; }) }).then(function (i) { if (i >= 0) ouvrir(l[i]); });
+  function ilYA(date) {
+    var a = new Date(date), b = new Date(), n = Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5);
+    return !(n > 0) ? 'Aujourd\'hui' : n === 1 ? 'Hier' : n < 60 ? 'Il y a ' + n + ' jours' : 'Il y a ' + Math.round(n / 30) + ' mois';
+  }
+  /**
+   * Les grilles commencées, six par page, la plus récente en premier.
+   * @param {number} [page] À partir de 0
+   * @param {Object[]} [choix] Grilles cochées : on est en train d'effacer
+   * @param {string} [vise] Bouton choisi à l'ouverture
+   */
+  function mesGrilles(page, choix, vise) {
+    var l = fiche.encours.slice().sort(function (a, b) { return b.date < a.date ? -1 : 1; }), pages = Math.ceil(l.length / 6), vues, suite, tous;
+    if (!l.length) return accueil();
+    page = ((page || 0) + pages) % pages;
+    vues = l.slice(page * 6, page * 6 + 6);
+    suite = choix ? [['tout', { nom: 'Tout choisir' }], ['effacer', { nom: 'Effacer', fort: true }]] : [['mode', { nom: 'Effacer des grilles', large: true }]];
+    if (pages > 1) suite.push(['avant', { nom: 'Avant' }], ['apres', { nom: 'Après' }]);
+    function cle(i) { return i < vues.length ? 'grille' : suite[i - vues.length][0]; }
+    function montrer() {
+      vues.forEach(function (g, i) {
+        tous[i].classList.toggle('coche', choix.indexOf(g) >= 0);
+        tous[i].setAttribute('aria-pressed', choix.indexOf(g) >= 0);
+      });
+      tous[vues.length].querySelector('span').textContent = choix.length === l.length ? 'Ne rien choisir' : 'Tout choisir';
+      tous[vues.length + 1].querySelector('span').textContent = 'Effacer' + (choix.length ? ' (' + choix.length + ')' : '');
+      tous[vues.length + 1].classList.toggle('eteint', !choix.length);
+    }
+    E.panneau({
+      id: 'mesgrilles', classe: choix ? 'choix' : '', titre: (choix ? 'Lesquelles effacer ?' : 'Mes grilles en cours') + (pages > 1 ? ' <small>' + (page + 1) + ' sur ' + pages + '</small>' : ''), colonnes: 2,
+      choisi: Math.max(0, suite.findIndex(function (x) { return x[0] === vise; }) + (suite.some(function (x) { return x[0] === vise; }) ? vues.length : 0)),
+      boutons: vues.map(function (g) { return { nom: g.jour ? 'Grille du ' + g.jour.slice(8) + '/' + g.jour.slice(5, 7) : titreGrille(g), detail: ilYA(g.date) + ', reste ' + reste(g) }; }).concat(suite.map(function (x) { return x[1]; })),
+      pret: function (v, finir, b) {
+        tous = b;
+        if (choix) montrer();
+      },
+      rester: function (i) {
+        if (!choix) return false;
+        var c = cle(i), k = c === 'grille' ? choix.indexOf(vues[i]) : 0;
+        if (c === 'grille') {
+          if (k >= 0) choix.splice(k, 1);
+          else choix.push(vues[i]);
+        } else if (c === 'tout') choix = choix.length === l.length ? [] : l.slice();
+        else return c === 'effacer' && !choix.length;
+        montrer();
+        return true;
+      }
+    }).then(function (i) {
+      if (i < 0) return choix ? mesGrilles(page, null, 'mode') : accueil();
+      var c = cle(i);
+      if (c === 'grille') ouvrir(vues[i]);
+      else if (c === 'mode') mesGrilles(page, []);
+      else if (c === 'avant' || c === 'apres') mesGrilles(page + (c === 'avant' ? -1 : 1), choix, c);
+      else effacerGrilles(choix, page);
+    });
+  }
+  function effacerGrilles(choix, page) {
+    var n = choix.length;
+    E.panneau({ titre: n > 1 ? 'Effacer ' + n + ' grilles ?' : 'Effacer cette grille ?', haut: '<p>C\'est définitif. Tes résultats et tes records restent.</p>', colonnes: 2, boutons: [{ nom: 'Non', fort: true }, { nom: 'Oui, effacer' }] }).then(function (i) {
+      if (i !== 1) return mesGrilles(page, choix);
+      fiche.encours = fiche.encours.filter(function (g) { return choix.indexOf(g) < 0; });
+      sauver();
+      accueil();
+      if (fiche.encours.length) mesGrilles(0);
+    });
   }
 
   // Commencer, reprendre
@@ -1222,7 +1283,7 @@
       return;
     }
     try {
-      ouvrier = new Worker('2_Ouvrier_v1.1.js');
+      ouvrier = new Worker('2_Ouvrier_v1.2.js');
       ouvrier.onmessage = function (e) { if (attendus[e.data.id]) attendus[e.data.id](e.data.grille); };
       ouvrier.onerror = function () {
         ouvrier = null;

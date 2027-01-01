@@ -1,5 +1,5 @@
 /**
- * 1_Grille - v1.1 - 01/01/2027
+ * 1_Grille - v1.2 - 01/01/2027
  * Le moteur du sudoku : fabriquer une grille à solution unique, la résoudre comme un humain, en tirer son niveau et l'aide expliquée.
  * Une grille est une liste de 81 chiffres, 0 pour une case vide, ligne par ligne. Les candidats sont des masques : le bit 1 pour le chiffre 1, jusqu'au bit 9.
  * Tout est entier et tiré d'une graine : la même graine donne la même grille sur tous les appareils (grille du jour).
@@ -7,7 +7,7 @@
 (function (racine) {
   var S = racine.Sudoku = racine.Sudoku || {}, G = S.Grille = {};
   S.versions = S.versions || {};
-  S.versions['1_Grille'] = '1.1';
+  S.versions['1_Grille'] = '1.2';
   var TOUT = 1022;
   // Unités : 0 à 8 les lignes, 9 à 17 les colonnes, 18 à 26 les carrés
   var U = [], DE = [], VOIS = [], VOIT = [];

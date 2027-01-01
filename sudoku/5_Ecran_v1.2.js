@@ -1,10 +1,10 @@
 /**
- * 5_Ecran - v1.1 - 01/01/2027
+ * 5_Ecran - v1.2 - 01/01/2027
  * Ce qu'on voit et ce qu'on touche : panneaux, boutons, grille, clavier et manette. Aucune règle du jeu ici.
  */
 (function () {
   var J = window.Sudoku, G = J.Grille, S = J.Son, E = J.Ecran = {}, M = window.MesJeux;
-  J.versions['5_Ecran'] = '1.1';
+  J.versions['5_Ecran'] = '1.2';
   E.creer = function (balise, o, parent) {
     var e = document.createElement(balise);
     Object.keys(o || {}).forEach(function (k) {
@@ -75,6 +75,11 @@
       var q = b.getBoundingClientRect(), dx = q.left + q.width / 2 - cx, dy = q.top + q.height / 2 - cy, avance = x ? dx * x : dy * y;
       // Il faut vraiment avancer : le bord du voisin doit dépasser le nôtre
       if (x ? (x > 0 ? q.left < r.right - 6 : q.right > r.left + 6) : (y > 0 ? q.top < r.bottom - 6 : q.bottom > r.top + 6)) return;
+      // Pile en face, même si le bouton est plus large que le nôtre : aucun écart à compter
+      if (x ? cy > q.top && cy < q.bottom : cx > q.left && cx < q.right) {
+        if (x) dy = 0;
+        else dx = 0;
+      }
       var cote = x ? Math.max(0, q.top - r.bottom, r.top - q.bottom) * 3 + Math.abs(dy) * 0.6 : Math.max(0, q.left - r.right, r.left - q.right) * 3 + Math.abs(dx) * 0.6, s = avance + cote;
       if (s < note) {
         note = s;
