@@ -1,10 +1,10 @@
 /**
- * 5_Ecran - v1.2 - 01/01/2027
+ * 5_Ecran - v1.3 - 01/01/2027
  * Ce qu'on voit et ce qu'on touche : panneaux, boutons, grille, clavier et manette. Aucune règle du jeu ici.
  */
 (function () {
   var J = window.Sudoku, G = J.Grille, S = J.Son, E = J.Ecran = {}, M = window.MesJeux;
-  J.versions['5_Ecran'] = '1.2';
+  J.versions['5_Ecran'] = '1.3';
   E.creer = function (balise, o, parent) {
     var e = document.createElement(balise);
     Object.keys(o || {}).forEach(function (k) {
@@ -210,18 +210,18 @@
     return {
       e: g,
       cases: cases,
-      /** l : pour chaque case { v, n: masque des petites notes, c: classes, barre: masque des notes barrées, vif: masque des notes vives } */
+      /** l : pour chaque case { v, n: masque des petites notes, c: classes, barre: masque des notes barrées, vif: masque des notes vives, deja: masque des chiffres déjà essayés } */
       montrer: function (l) {
         for (var k = 0; k < 81; k++) {
-          var x = l[k], cle = [x.v || '', x.v ? 0 : x.n || 0, x.c || '', x.barre || 0, x.vif || 0].join('|');
+          var x = l[k], cle = [x.v || '', x.v ? 0 : x.n || 0, x.c || '', x.barre || 0, x.vif || 0, x.v ? 0 : x.deja || 0].join('|');
           if (cle === etats[k]) continue;
           etats[k] = cle;
           var base = 'case' + (k % 9 === 2 || k % 9 === 5 ? ' d' : '') + (Math.floor(k / 9) === 2 || Math.floor(k / 9) === 5 ? ' b' : ''), t = '';
           cases[k].className = base + (x.c ? ' ' + x.c : '') + (cases[k].classList.contains('onde') ? ' onde' : '');
           if (x.v) t = '<b>' + x.v + '</b>';
-          else if (x.n) {
+          else if (x.n || x.deja) {
             t = '<i>';
-            for (var d = 1; d < 10; d++) t += '<u' + (x.barre >> d & 1 ? ' class="barre"' : x.vif & x.n & 1 << d ? ' class="vif"' : '') + '>' + (x.n >> d & 1 ? d : '') + '</u>';
+            for (var d = 1; d < 10; d++) t += '<u' + (x.barre >> d & 1 ? ' class="barre"' : x.deja >> d & 1 ? ' class="deja"' : x.vif & x.n & 1 << d ? ' class="vif"' : '') + '>' + ((x.n | x.deja) >> d & 1 ? d : '') + '</u>';
             t += '</i>';
           }
           cases[k].innerHTML = t;

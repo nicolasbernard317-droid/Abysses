@@ -1,11 +1,11 @@
 /**
- * 4_Papier - v1.2 - 01/01/2027
+ * 4_Papier - v1.3 - 01/01/2027
  * Les grilles sur du papier : des pages A4, à imprimer ou à garder en PDF. Le PDF est écrit par le jeu, sans réseau.
  * Une page est une liste de dessins, en points (595 x 842) : ['t', x, y, taille, texte, centré, gras, gris] ou ['l', x1, y1, x2, y2, épaisseur, gris].
  */
 (function () {
   var J = window.Sudoku, P = J.Papier = {}, L = 595, H = 842;
-  J.versions['4_Papier'] = '1.2';
+  J.versions['4_Papier'] = '1.3';
   // Largeur des lettres de Helvetica gras, en millièmes : de quoi centrer un texte
   var LARGES = { ' ': 278, i: 278, l: 278, j: 278, I: 278, t: 333, f: 333, r: 389, '.': 278, ',': 278, '\'': 238, ':': 333, '-': 333, m: 889, w: 778, M: 833, W: 944 };
   function largeur(t, taille) { return String(t).split('').reduce(function (s, c) { return s + (LARGES[c] || (/[A-Z]/.test(c) ? 700 : 560)); }, 0) * taille / 1000; }

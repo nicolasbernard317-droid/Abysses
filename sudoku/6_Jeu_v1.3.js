@@ -1,13 +1,13 @@
 /**
- * 6_Jeu - v1.2 - 01/01/2027
+ * 6_Jeu - v1.3 - 01/01/2027
  * Le jeu : joueurs, grilles en cours, stylo, petites notes, essai au crayon gris, aide expliquée, résultats, impression.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, encours: [grille], finies: [résultat], jours: { "2027-01-01": secondes }, reglages } } }
- * Une grille : { cle, depart, solution, niveau, jour, source, v: chiffres, g: gris ou non, n: petites notes, e: écartés par l'aide, temps, erreurs, idees, essais, histo, rang, vue }
+ * Une grille : { cle, depart, solution, niveau, jour, source, v: chiffres, g: gris ou non, n: petites notes, e: écartés par l'aide, t: chiffres déjà essayés puis gommés, temps, erreurs, idees, essais, histo, rang, vue }
  */
 (function () {
   var J = window.Sudoku, G = J.Grille, S = J.Son, P = J.Papier, E = J.Ecran, M = window.MesJeux, app = document.getElementById('app');
-  J.VERSION = '1.2';
-  J.versions['6_Jeu'] = '1.2';
+  J.VERSION = '1.3';
+  J.versions['6_Jeu'] = '1.3';
   var CLE = 'sudoku:sauvegardes', RESERVE = 'sudoku:reserve', INACTIF = 180;
   var joueur = null, fiche = null, grille = null, mode = 'stylo', ici = 40, foyer = null, ecran = '', plateau = null, idee = null, tour = null, montre = [], verrou = 0, touche = 0, robot = null, fermerJeu = null, ouvrier = null, attendus = {}, compteur = 0, tempsDit = 0, menu = null;
   var donnees = lire(CLE);
@@ -88,7 +88,7 @@
 
   function vide(x) { return Array.from({ length: 81 }, function () { return x; }); }
   function faireGrille(x) {
-    var g = { cle: Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), depart: G.coder(x.depart), solution: G.coder(x.solution), niveau: x.niveau, v: x.depart.slice(), g: vide(0), n: vide(0), e: vide(0), temps: 0, erreurs: 0, idees: 0, essais: 0, verifs: 0, histo: [], rang: 0, date: new Date().toISOString() };
+    var g = { cle: Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), depart: G.coder(x.depart), solution: G.coder(x.solution), niveau: x.niveau, v: x.depart.slice(), g: vide(0), n: vide(0), e: vide(0), t: vide(0), temps: 0, erreurs: 0, idees: 0, essais: 0, verifs: 0, histo: [], rang: 0, date: new Date().toISOString() };
     if (x.jour) g.jour = x.jour;
     if (x.source) g.source = x.source;
     return g;
@@ -309,6 +309,7 @@
     vider();
     ecran = g.saisie ? 'saisie' : 'jeu';
     grille = g;
+    if (!g.t) g.t = vide(0);
     mode = 'stylo';
     foyer = null;
     montre = [];
@@ -375,7 +376,7 @@
   function dessiner() {
     if (!grille || !plateau) return;
     if (idee) return dessinerIdee();
-    var g = grille, r = fiche ? fiche.reglages : REGLAGES, chocs = G.conflits(g.v), d = verrou || g.v[ici], coince = null, l = [], k, compte = vide(0);
+    var g = grille, r = fiche ? fiche.reglages : REGLAGES, chocs = G.conflits(g.v), d = verrou || g.v[ici], coince = null, debut = g.saisie ? -1 : departEssai(), l = [], k, compte = vide(0);
     if (!g.saisie && r.coince && gris() && !chocs.length) coince = impasse(g.v);
     for (k = 0; k < 81; k++) {
       var v = g.v[k], x = [];
@@ -386,8 +387,9 @@
       if (chocs.indexOf(k) >= 0) x.push('choc');
       if (coince && coince.cases.indexOf(k) >= 0) x.push('morte');
       if (montre.indexOf(k) >= 0 || v && !g.g[k] && !g.saisie && r.erreurs === 'suite' && v !== bonne(k)) x.push('faux');
+      if (k === debut) x.push('depart');
       if (k === ici && !foyer) x.push('ici');
-      l.push({ v: v, n: notesVues(k), c: x.join(' '), vif: d ? 1 << d : 0 });
+      l.push({ v: v, n: notesVues(k), c: x.join(' '), vif: d ? 1 << d : 0, deja: g.t[k] });
     }
     plateau.montrer(l);
     [].forEach.call(document.querySelectorAll('#pave [data-d]'), function (b) {
@@ -404,6 +406,17 @@
     if (coince) dire(coince.texte, 60);
     else if (chocs.length) direChoc(chocs);
     else if (/^Ça coince|^Il y a déjà/.test(document.getElementById('message').textContent)) dire('');
+  }
+  /** La case d'où l'essai en cours est parti, ou -1 : le plus ancien des chiffres gris encore là. */
+  function departEssai() {
+    var g = grille, m = -1, vus = {}, i, l, k;
+    if (!gris()) return -1;
+    for (i = g.rang - 1; i >= 0; i--) {
+      l = g.histo[i].filter(function (x) { return x[1] === 'g' && g.g[x[0]] && !vus[x[0]]; });
+      l.forEach(function (x) { vus[x[0]] = 1; if (x[3]) m = x[0]; });
+    }
+    for (k = 0; m < 0 && k < 81; k++) if (g.g[k] && g.v[k]) m = k;
+    return m;
   }
   /** L'essai est-il déjà perdu ? Une case où rien ne va, ou un chiffre qui n'a plus de place. */
   function impasse(v) {
@@ -501,6 +514,7 @@
     if (g.v[k] === d && !!g.g[k] === (m === 'essai')) return gommer();
     avant = completes();
     if (m === 'essai' && !gris()) g.essais++;
+    var deja = m === 'essai' && !gris() && g.t[k] >> d & 1;
     l = [[k, 'v', g.v[k], d], [k, 'g', g.g[k], m === 'essai' ? 1 : 0]];
     if (m === 'stylo' && !g.saisie) rangerNotes(l, k, d);
     geste(l);
@@ -515,6 +529,11 @@
       }
     }
     dessiner();
+    if (deja) {
+      S.effet('non');
+      plateau.secouer(k);
+      dire('Attention, tu as déjà essayé le ' + d + ' ici', 12);
+    }
     feter(avant, k);
     if (!g.saisie && !reste(g)) pleine();
   }
@@ -541,7 +560,7 @@
     var g = grille, k = ici;
     if (!g || idee) return;
     if (!g.saisie && fixe(k)) return;
-    if (g.v[k] ? geste([[k, 'v', g.v[k], 0], [k, 'g', g.g[k], 0]]) : geste([[k, 'n', g.n[k], 0]])) S.effet('gomme');
+    if (g.v[k] ? geste([[k, 'v', g.v[k], 0], [k, 'g', g.g[k], 0]]) : geste([[k, 'n', g.n[k], 0], [k, 't', g.t[k], 0]])) S.effet('gomme');
     dessiner();
   }
   function annuler(sens) {
@@ -578,12 +597,16 @@
       dessiner();
     },
     gommerEssai: function () {
-      var l = [];
+      var d = departEssai(), c = grille.v[d], l = [];
+      if (d < 0) return;
+      // On laisse une trace au départ : le chiffre essayé, barré
+      l.push([d, 't', grille.t[d], grille.t[d] | 1 << c]);
       for (var k = 0; k < 81; k++) if (grille.g[k] && grille.v[k]) l.push([k, 'v', grille.v[k], 0], [k, 'g', 1, 0]);
       geste(l);
+      ici = d;
       S.effet('gomme');
-      dire('Essai gommé, le stylo n\'a pas bougé');
       dessiner();
+      dire('Essai gommé. Tu étais parti d\'ici, avec le ' + c, 20);
     },
     garderEssai: function () {
       var l = [], faux = G.conflits(grille.v).length;
@@ -1114,7 +1137,7 @@
       ['Le but', '<p>Chaque ligne, chaque colonne et chaque carré de neuf cases contient tous les chiffres de 1 à 9, une seule fois.</p>'],
       ['Le stylo', ex('<b class="stylo">7</b>') + '<p>Pour les chiffres sûrs. Touche une case, puis un chiffre. Le même chiffre encore une fois le gomme.</p>'],
       ['Les petites notes', ex('<i>1 · 4 · 9</i>') + '<p>Pour se souvenir de ce qui est possible dans une case. « Tout noter » les remplit d\'un coup.</p>'],
-      ['L\'essai au crayon gris', ex('<b class="gris">5</b><b class="gris">2</b>') + '<p>Tu hésites ? Essaie en gris et continue. Si ça coince, « Gommer l\'essai » efface tout le gris d\'un coup. Si ça marche, « Garder » le passe au stylo.</p>'],
+      ['L\'essai au crayon gris', ex('<b class="gris">5</b><b class="gris">2</b>') + '<p>Tu hésites ? Essaie en gris et continue. Si ça coince, « Gommer l\'essai » efface tout le gris, et le chiffre essayé reste barré dans sa case de départ. Si ça marche, « Garder » le passe au stylo.</p>'],
       ['Une idée', ex(E.icone('idee')) + '<p>L\'aide montre d\'abord où regarder, puis pourquoi, puis la réponse. Celle-là ne te plaît pas ? « Idée suivante » en montre une autre.</p>'],
       ['Annuler', ex(E.icone('annuler')) + '<p>On peut revenir en arrière autant qu\'on veut, même le lendemain. « Vérifier » dit si tout est juste.</p>'],
       ['À la manette', '<p>A : écrire un chiffre. B : gommer. X : annuler. Y : une idée, puis la suivante. L et R : stylo, notes ou essai. Start : pause.</p><p>Au clavier : les flèches, les chiffres, S, N et E pour changer de crayon.</p>'],
@@ -1276,6 +1299,10 @@
     }
   };
 
+  /** Le robot entre tout seul, sans demander qui joue. */
+  function enRobot() {
+    try { return sessionStorage.getItem('mj-robot') === 'oui'; } catch (e) { return false; }
+  }
   function demarrer() {
     var faux = Object.keys(J.versions).filter(function (k) { return J.versions[k] !== J.VERSION; }), info = document.getElementById('charge'), d = M.dernierJoueur(), connu;
     if (faux.length) {
@@ -1283,7 +1310,7 @@
       return;
     }
     try {
-      ouvrier = new Worker('2_Ouvrier_v1.2.js');
+      ouvrier = new Worker('2_Ouvrier_v1.3.js');
       ouvrier.onmessage = function (e) { if (attendus[e.data.id]) attendus[e.data.id](e.data.grille); };
       ouvrier.onerror = function () {
         ouvrier = null;
@@ -1297,7 +1324,7 @@
     if (connu) {
       entrer(d.id, connu.nom);
       arrivee();
-    } else quiJoue();
+    } else if (!enRobot()) quiJoue();
     J.pret = true;
   }
   window.addEventListener('pagehide', sauver);

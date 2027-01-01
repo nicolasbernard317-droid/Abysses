@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<!--
+  Bulles de Nacre - v1.0 - 01/01/2027
+  Des bulles à éclater, des perles à libérer, des niveaux à l'infini, sans publicité. Au doigt, à la souris, au clavier ou à la manette.
+  Versions
+  v1.0 : première version. Promenade de plage en plage, trois difficultés, mode sans fin, oursins, rochers, brume, glace, méduses, bulle magique, idée, trésors.
+-->
+<html lang="fr" data-jeu="bulles">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#ddeff0">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Bulles de Nacre</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<style>
+@font-face{font-family:Baloo;font-weight:800;src:url(baloo-800.woff2) format("woff2");font-display:block}
+@font-face{font-family:Nunito;font-weight:800;src:url(nunito-800.woff2) format("woff2");font-display:block}
+:root{--fond:#ddeff0;--papier:#fff;--encre:#0f4450;--doux:#4a6b73;--fort:#c8432c;--fort2:#fff;--or:#f2b01e;--or2:#3a2600;--bleu:#2d6fa8;--t:clamp(16px,2.9vmin,34px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--fond);overscroll-behavior:none}
+body{font:800 var(--t)/1.25 Nunito,"Segoe UI",Roboto,Arial,sans-serif;color:var(--encre);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;padding:0;background:var(--papier);cursor:pointer;touch-action:manipulation}
+h1,h2,h3{font-family:Baloo,"Arial Rounded MT Bold",Arial,sans-serif;font-weight:800;margin:0;line-height:1.1}
+p{margin:0}
+.ic{width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.touches .vise{outline:max(4px,.55vmin) solid var(--or);outline-offset:2px;box-shadow:0 0 0 max(7px,1vmin) var(--encre)}
+.bt{min-height:max(54px,7.6vmin);padding:.45em .8em;border-radius:max(16px,2.2vmin);display:flex;align-items:center;justify-content:center;gap:.55em;text-align:center;font-size:1.08em;line-height:1.15}
+.bt small{display:block;margin-top:.12em;font-size:max(14px,.8em);color:var(--doux)}
+.bt.fort{background:var(--fort);color:var(--fort2);font:800 1.4em/1.1 Baloo,Arial,sans-serif}
+.bt.fort small{color:inherit;font:800 max(14px,.62em)/1.2 Nunito,Arial,sans-serif}
+.bt.large{grid-column:1/-1}
+button:active{filter:brightness(.94)}
+button:disabled{cursor:default}
+button:focus{outline:0}
+.touches .vise:focus{outline:max(4px,.55vmin) solid var(--or)}
+#app{height:100%}
+#charge{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px}
+.rond{flex:none;width:clamp(46px,7.4vmin,84px);height:clamp(46px,7.4vmin,84px);border-radius:max(15px,2vmin);background:var(--encre);color:#fff;display:flex;align-items:center;justify-content:center}
+.etoiles{display:inline-flex;gap:.08em}
+.etoiles svg{width:1.1em;height:1.1em;fill:#c9d8dc}
+.etoiles .oui{fill:var(--or)}
+
+#carte{height:100%;max-width:max(620px,64vh);margin:auto;display:flex;flex-direction:column;gap:clamp(7px,1.3vh,16px);padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#carte header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#carte h1{font-size:clamp(20px,min(4.6vh,6.3vw),60px);white-space:nowrap}
+.nom{min-height:46px;padding:0 14px;border-radius:16px;display:flex;align-items:center;gap:7px;min-width:0}
+.nom span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#promenade{position:relative;flex:1;min-height:0;border-radius:26px;overflow:hidden;background:#5fb3c2}
+#paysage{position:absolute;inset:0;width:100%;height:100%}
+.postale{position:absolute;border:5px solid #fff;border-radius:8px;box-shadow:0 4px 12px rgba(15,68,80,.4);transform:rotate(-3deg)}
+#enseigne{position:absolute;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:8px;z-index:1}
+#enseigne b{flex:1;min-width:0;padding:.25em .4em;border-radius:16px;background:var(--papier);text-align:center;font:800 1.25em/1.05 Baloo,Arial,sans-serif;white-space:nowrap}
+#enseigne small{display:block;font:800 max(14px,.66em)/1.15 Nunito,Arial,sans-serif;color:var(--doux)}
+#enseigne .rond:disabled{opacity:.35}
+.etape{position:absolute;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);border-radius:50%;border:max(3px,.06em) solid #fff;background:var(--fort);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(15,68,80,.35)}
+.etape b{font:800 calc(var(--d)*.46)/1 Baloo,Arial,sans-serif;transform:translateY(4%)}
+.etape.fait{background:var(--bleu)}
+.etape.loin{background:#e6eef0;color:#4a6b73}
+.etape.grand{border-color:var(--or);border-width:max(5px,.1em)}
+.etape.choisie{box-shadow:0 0 0 max(4px,.5vmin) var(--encre),0 4px 12px rgba(15,68,80,.5);transform:scale(1.1);z-index:1}
+.etape .etoiles{position:absolute;left:50%;bottom:-.62em;transform:translateX(-50%);padding:.05em .3em;border-radius:1em;background:#fff;font-size:max(13px,calc(var(--d)*.25))}
+#fiche{display:flex;flex-direction:column;gap:clamp(7px,1.2vh,14px);padding:clamp(10px,1.8vh,22px) 14px;border-radius:26px;background:var(--papier)}
+#fiche .ligne{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#fiche h2{font-size:clamp(24px,3.6vh,46px)}
+#fiche nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#fiche nav .bt{background:var(--fond)}
+.petit{padding:.3em;gap:.35em;font-size:1em}
+@media(orientation:landscape){#carte{max-width:min(97vw,190vh);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);grid-template-rows:auto minmax(0,1fr);column-gap:2vw}#carte header{grid-column:2;flex-direction:column;align-items:stretch}#carte .nom{justify-content:center}#carte h1{font-size:clamp(20px,min(6.4vh,3.7vw),74px);text-align:center}#promenade{grid-column:1;grid-row:1/3}#fiche{align-self:stretch;justify-content:center}#fiche .ligne{flex-direction:column;align-items:center;gap:2px;text-align:center}#fiche nav{grid-template-columns:1fr}#fiche{font-size:max(15px,1.16em);gap:clamp(7px,2vh,24px)}#fiche h2{font-size:clamp(22px,6.6vh,76px)}#enseigne{font-size:max(15px,1.15em)}}
+@media(max-height:480px){#carte{gap:6px;padding-top:6px;padding-bottom:6px}.nom{min-height:38px}#fiche{padding:8px 10px;gap:6px}#fiche .bt{min-height:42px;padding:.15em .5em}#fiche nav{gap:6px}#fiche nav .petit{min-height:36px}#fiche nav small{display:inline;margin-left:.4em}#enseigne b{font-size:17px}#enseigne small{display:inline;margin-left:.5em}#enseigne .rond{width:42px;height:42px}}
+@media(orientation:portrait) and (max-height:720px){.petit .ic{display:none}#fiche .bt{min-height:46px;padding-top:.2em;padding-bottom:.2em}}
+
+#jeu{position:fixed;inset:0;overflow:hidden;background:#bfe6ee}
+#decor,#toile{position:absolute;inset:0;width:100%;height:100%;display:block}
+#toile{touch-action:none}
+#jeu header{position:absolute;left:0;top:0;width:var(--cote);padding:12px;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,18px);pointer-events:none}
+#jeu header>*{pointer-events:auto}
+#jeu.debout header{width:100%;padding:max(8px,env(safe-area-inset-top)) 8px 0;flex-direction:row;gap:8px}
+#but,#niv{min-height:clamp(46px,7.4vmin,84px);padding:.2em .7em;border-radius:max(15px,2vmin);background:var(--papier);display:flex;align-items:center;justify-content:center;gap:.4em;font:800 clamp(18px,3vmin,38px)/1.05 Baloo,Arial,sans-serif;text-align:center}
+.debout #but{flex:1;white-space:nowrap}
+.debout #niv{white-space:nowrap}
+.perle{flex:none;width:1.25em;height:1.25em;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff 0 18%,#f7e4ec 42%,#cdb9da 100%);box-shadow:0 0 0 2px #cdb9da}
+#gauche,#droite{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;width:min(calc(var(--flanc) - 14px),150px)}
+#gauche{left:8px}
+#droite{right:8px}
+#jeu:not(.debout) #gauche,#jeu:not(.debout) #droite{width:min(calc(var(--cote) - 24px),220px)}
+#jeu:not(.debout) #gauche{left:calc((var(--cote) - min(var(--cote) - 24px,220px))/2)}
+#jeu:not(.debout) #droite{right:calc((var(--cote) - min(var(--cote) - 24px,220px))/2)}
+#gauche button,#droite button,#compte{position:relative;overflow:hidden;min-height:clamp(60px,min(10.5vh,calc(var(--u)*1.62)),150px);border-radius:max(18px,2.4vmin);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;font-size:clamp(14px,2.5vmin,28px);line-height:1.1}
+@media(orientation:landscape){#gauche button,#droite button,#compte{min-height:clamp(62px,14vh,190px);font-size:clamp(14px,3.2vmin,36px)}#jeu #but,#jeu #niv{font-size:clamp(16px,4vmin,46px)}#jeu .vignette{width:clamp(28px,7vmin,80px)!important;height:clamp(28px,7vmin,80px)!important}}
+#gauche em,#droite em{font-style:normal;position:relative}
+#gauche span{display:flex;position:relative}
+#jeu .vignette{width:clamp(28px,5.4vmin,64px)!important;height:clamp(28px,5.4vmin,64px)!important}
+#jauge{position:absolute;left:0;right:0;bottom:0;background:#ffe48a;transition:height .25s}
+[data-x=magique]:not(.prete) .vignette{filter:grayscale(1);opacity:.55}
+.prete{box-shadow:0 0 0 4px var(--or),0 0 18px var(--or);animation:prete 1.3s infinite}
+@keyframes prete{50%{box-shadow:0 0 0 7px var(--or),0 0 26px var(--or)}}
+.eteint{opacity:.45}
+#droite .ic{width:clamp(26px,4.4vmin,54px);height:clamp(26px,4.4vmin,54px)}
+[data-x=idee]{background:var(--or)!important;color:var(--or2)}
+#compte{background:var(--encre);color:#fff}
+#compte b{font:800 clamp(28px,5.2vmin,66px)/.95 Baloo,Arial,sans-serif;transform:translateY(5%)}
+#compte.peu{background:var(--fort)}
+#compte em{text-align:center}
+kbd{display:none;position:absolute;right:5px;top:5px;min-width:1.5em;padding:.08em .3em;border-radius:.5em;background:var(--encre);color:#fff;font:800 .85em/1.3 Nunito,Arial,sans-serif;text-align:center}
+.manette kbd{display:block}
+@media(max-height:480px){#jeu header{padding:8px 6px}#but,#niv{min-height:38px;font-size:16px;padding:.1em .5em}#gauche button,#droite button,#compte{min-height:62px}#jeu:not(.debout) header{width:calc(var(--cote) - 4px)}}
+
+.voile{position:fixed;inset:0;z-index:40;background:var(--fond);overflow:auto;touch-action:pan-y;display:flex;padding:max(62px,env(safe-area-inset-top)) 14px 14px}
+.boite{margin:auto;width:min(100%,max(400px,92vmin));max-width:900px;display:flex;flex-direction:column;gap:clamp(10px,2vh,24px);text-align:center}
+.boite h2{font-size:clamp(28px,5.4vmin,68px)}
+.boite p{font-size:clamp(17px,2.9vmin,34px);line-height:1.35}
+.liste{display:grid;gap:clamp(8px,1.5vmin,18px)}
+.arriere{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:2;min-height:46px;padding:0 16px;border-radius:14px;font-size:max(16px,2.4vmin)}
+.bas{color:var(--doux);font-size:max(15px,.9em)}
+#fini,#manque,.lecon{background:rgba(191,226,234,.86);padding-top:14px}
+#manque .boite,.lecon .boite{padding:clamp(16px,3vh,34px) clamp(14px,3vmin,34px);border-radius:28px;background:var(--fond);width:min(100%,max(340px,84vmin))}
+.bravo{display:flex;flex-direction:column;align-items:center;gap:4px;padding:clamp(12px,2.4vh,28px) 10px;border-radius:26px;background:var(--encre);color:#fff}
+.trois{font-size:clamp(44px,9vmin,104px)}
+.trois svg{fill:#ffffff2e}
+.trois .oui{animation:gagne .6s backwards ease-out}
+.trois svg:nth-child(1){animation-delay:.3s}.trois svg:nth-child(2){animation-delay:.62s;transform:translateY(-12%)}.trois svg:nth-child(3){animation-delay:.94s}
+@keyframes gagne{0%{transform:scale(0) rotate(-120deg)}70%{transform:scale(1.3) rotate(8deg)}}
+.offert{display:flex;align-items:center;gap:14px;margin-top:6px;padding:8px 20px;border-radius:20px;background:#fff;color:var(--encre);font:800 1.3em/1.1 Baloo,Arial,sans-serif;animation:gagne .7s 1.2s backwards ease-out}
+.tuiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tuiles.quatre{grid-template-columns:repeat(2,1fr)}
+.tuiles div{padding:.6em .3em;border-radius:20px;background:var(--papier);font-size:max(15px,.95em);line-height:1.2}
+.tuiles b{display:block;font:800 clamp(25px,4.6vmin,56px)/1.05 Baloo,Arial,sans-serif;white-space:nowrap}
+.exemple{display:flex;justify-content:center}
+.lecon .vignette{width:clamp(74px,14vmin,150px)!important;height:clamp(74px,14vmin,150px)!important}
+.vitrine{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.vitrine div{padding:.4em .1em;border-radius:16px;background:var(--papier);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:clamp(13px,2.5vmin,28px);line-height:1.1}
+.vitrine svg{width:min(70%,9vmin);height:auto;filter:brightness(0);opacity:.13}
+.vitrine .eu svg{filter:none;opacity:1}
+.vitrine div:not(.eu){color:var(--doux)}
+@media(max-height:480px){.voile{padding:8px 12px}.voile:has(.arriere){padding-top:52px}#fini,#manque,.lecon{padding-top:8px}.boite{max-width:94vw;width:94vw;gap:7px}#manque .boite,.lecon .boite{width:min(94vw,560px);padding:12px}.boite h2{font-size:22px}.boite p{font-size:16px}.bt{min-height:44px;padding:.2em .6em}.bt.fort{font-size:1.2em}#fini .boite{display:grid;grid-template-columns:1fr 1fr;align-items:center}#fini .bravo{grid-row:1/3}#fini .tuiles,#fini .liste{grid-column:2}#fini .offert{padding:2px 12px;font-size:17px}#fini .offert svg{width:40px;height:40px}#pause .liste,#options .liste{grid-template-columns:repeat(4,1fr)!important}.tuiles.quatre{grid-template-columns:repeat(4,1fr)}.tuiles div{padding:.3em .2em}#tresors .boite{gap:5px}#tresors .vitrine{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}#tresors .vitrine svg{width:80%}.trois{font-size:38px}.lecon .vignette{width:60px!important;height:60px!important}}
+@media(orientation:landscape) and (min-height:481px){#fini .boite{max-width:min(94vw,150vh);width:auto;display:grid;grid-template-columns:1fr 1fr;gap:2.4vmin 3vmin;align-items:center}#fini .bravo{grid-row:1/3}#fini .tuiles,#fini .liste{grid-column:2}#pause .boite,#options .boite,#tresors .boite{width:min(94vw,130vmin)}#tresors .tuiles{grid-template-columns:repeat(4,1fr)}}
+@media(orientation:landscape) and (min-height:481px) and (max-height:620px){#tresors,#pause{padding-top:16px}}
+@media(prefers-reduced-motion:reduce){.prete,.trois .oui,.offert{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="charge">La marée monte…</div>
+<script src="manette.js"></script>
+<script src="1_Regles_v1.0.js"></script>
+<script src="3_Son_v1.0.js"></script>
+<script src="4_Dessin_v1.0.js"></script>
+<script src="5_Ecran_v1.0.js"></script>
+<script src="6_Jeu_v1.0.js"></script>
+</body>
+</html>

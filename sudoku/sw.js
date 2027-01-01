@@ -1,9 +1,9 @@
 /**
- * sw - v1.2 - 01/01/2027
+ * sw - v1.3 - 01/01/2027
  * Garde le jeu sur l'appareil pour y jouer sans réseau. À chaque nouvelle version du jeu, changer VERSION et la liste.
  */
-var VERSION = 'sudoku-v1.2';
-var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'baloo-800.woff2', 'baloo-600.woff2', 'nunito-800.woff2', 'manette.js', '1_Grille_v1.2.js', '2_Ouvrier_v1.2.js', '3_Son_v1.2.js', '4_Papier_v1.2.js', '5_Ecran_v1.2.js', '6_Jeu_v1.2.js'];
+var VERSION = 'sudoku-v1.3';
+var FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-192.png', 'icone-512.png', 'baloo-800.woff2', 'baloo-600.woff2', 'nunito-800.woff2', 'manette.js', '1_Grille_v1.3.js', '2_Ouvrier_v1.3.js', '3_Son_v1.3.js', '4_Papier_v1.3.js', '5_Ecran_v1.3.js', '6_Jeu_v1.3.js'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
     return c.addAll(FICHIERS.map(function (f) { return new Request(f, { cache: 'reload' }); }));

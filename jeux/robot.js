@@ -1,5 +1,5 @@
 /**
- * robot - v1.4 - 01/01/2027
+ * robot - v1.5 - 01/01/2027
  * Joueur automatique des jeux de la bibliothèque. Chargé par manette.js, seulement quand le robot est demandé.
  * Un pilote par jeu. Les sauvegardes sont en lecture seule pendant qu'il joue.
  */
@@ -451,9 +451,16 @@
     window.SudokuJeu.robot({ niveau: n === undefined ? 2 : n });
   }
 
+  // Bulles de Nacre : niveau après niveau, puis un tour de mode sans fin
+  function piloterBulles() {
+    var n = { debutant: 0, moyen: 1 }[window.niveauRobot];
+    window.BullesJeu.robot({ niveau: n === undefined ? 2 : n });
+  }
+
   if (window.DeuxRives) piloterConquete();
   else if (window.BeloteJeu) piloterBelote();
   else if (window.SudokuJeu) piloterSudoku();
+  else if (window.BullesJeu) piloterBulles();
   else if (jeu === 'orbite-zero' && window.orbite) piloterVaisseau();
   else if (window.Flipper) piloterFlipper();
   else if (window.jeu) piloterPlateforme();
