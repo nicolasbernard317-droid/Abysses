@@ -1,10 +1,10 @@
 /**
- * 5_Ecran - v1.0 - 01/01/2027
+ * 5_Ecran - v1.1 - 01/01/2027
  * Ce qu'on voit et ce qu'on touche : panneaux, boutons, grille, clavier et manette. Aucune règle du jeu ici.
  */
 (function () {
   var J = window.Sudoku, G = J.Grille, S = J.Son, E = J.Ecran = {}, M = window.MesJeux;
-  J.versions['5_Ecran'] = '1.0';
+  J.versions['5_Ecran'] = '1.1';
   E.creer = function (balise, o, parent) {
     var e = document.createElement(balise);
     Object.keys(o || {}).forEach(function (k) {

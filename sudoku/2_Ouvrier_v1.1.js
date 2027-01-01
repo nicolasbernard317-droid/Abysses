@@ -1,8 +1,8 @@
 /**
- * 2_Ouvrier - v1.0 - 01/01/2027
+ * 2_Ouvrier - v1.1 - 01/01/2027
  * Fabrique les grilles à côté de la page, pour que l'image reste fluide.
  */
-importScripts('1_Grille_v1.0.js');
+importScripts('1_Grille_v1.1.js');
 var G = Sudoku.Grille;
 onmessage = function (e) {
   var m = e.data, r;

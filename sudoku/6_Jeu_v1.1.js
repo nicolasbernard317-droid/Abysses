@@ -1,15 +1,15 @@
 /**
- * 6_Jeu - v1.0 - 01/01/2027
+ * 6_Jeu - v1.1 - 01/01/2027
  * Le jeu : joueurs, grilles en cours, stylo, petites notes, essai au crayon gris, aide expliquée, résultats, impression.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, encours: [grille], finies: [résultat], jours: { "2027-01-01": secondes }, reglages } } }
  * Une grille : { cle, depart, solution, niveau, jour, source, v: chiffres, g: gris ou non, n: petites notes, e: écartés par l'aide, temps, erreurs, idees, essais, histo, rang, vue }
  */
 (function () {
   var J = window.Sudoku, G = J.Grille, S = J.Son, P = J.Papier, E = J.Ecran, M = window.MesJeux, app = document.getElementById('app');
-  J.VERSION = '1.0';
-  J.versions['6_Jeu'] = '1.0';
+  J.VERSION = '1.1';
+  J.versions['6_Jeu'] = '1.1';
   var CLE = 'sudoku:sauvegardes', RESERVE = 'sudoku:reserve', INACTIF = 180;
-  var joueur = null, fiche = null, grille = null, mode = 'stylo', ici = 40, foyer = null, ecran = '', plateau = null, idee = null, montre = [], verrou = 0, touche = 0, robot = null, fermerJeu = null, ouvrier = null, attendus = {}, compteur = 0, tempsDit = 0, menu = null;
+  var joueur = null, fiche = null, grille = null, mode = 'stylo', ici = 40, foyer = null, ecran = '', plateau = null, idee = null, tour = null, montre = [], verrou = 0, touche = 0, robot = null, fermerJeu = null, ouvrier = null, attendus = {}, compteur = 0, tempsDit = 0, menu = null;
   var donnees = lire(CLE);
   if (!donnees || !donnees.emplacements) donnees = { version: 2, emplacements: {} };
 
@@ -612,24 +612,51 @@
     g = grille.v.map(function (v, k) { return grille.g[k] ? 0 : v; });
     c = G.candidats(g);
     grille.e.forEach(function (m, k) { c[k] &= ~m; });
-    r = G.coup(g, c);
-    if (!r) return;
-    grille.idees++;
-    montrerIdee(r, g, c);
+    // Rien n'a bougé depuis la dernière fois : on revoit la même idée, sans la compter deux fois
+    if (!tour || tour.cle !== cleTour(g)) {
+      if (!ouvrirTour(g, c)) return;
+      grille.idees++;
+    }
+    montrerIdee();
   }
-  function montrerIdee(r, g, c) {
-    var z = document.getElementById('idee'), a = document.getElementById('jeu');
+  function cleTour(g) { return grille.cle + g.join('') + grille.e.join(); }
+  /** Les idées possibles sur cette grille, de la plus simple à la plus dure, cherchées une par une. */
+  function ouvrirTour(g, c) {
+    var r = G.coup(g, c);
+    tour = r && { cle: cleTour(g), g: g, c: c, liste: [r], rang: 0, jusque: Math.max(r.rang, G.NIVEAUX[(grille.niveau || 10) - 1].rang[1]) };
+    return tour;
+  }
+  function ideeSuivante() {
+    if (!idee) return;
+    vivant();
+    var t = tour, r = t.fini || t.rang + 1 < t.liste.length ? null : G.coup(t.g, t.c, t.jusque, t.liste);
+    if (r) t.liste.push(r);
+    else if (t.rang + 1 === t.liste.length) t.fini = true;
+    if (t.liste.length === 1) {
+      S.effet('non');
+      document.querySelector('#idee p').innerHTML = E.lier('C\'est la seule idée pour le moment.');
+      return;
+    }
+    t.rang = (t.rang + 1) % t.liste.length;
+    montrerIdee(true);
+  }
+  function montrerIdee(suivante) {
+    var r = tour.liste[tour.rang], z = document.getElementById('idee'), a = document.getElementById('jeu');
     if (idee && idee.fermer) idee.fermer();
-    idee = { r: r, g: g, c: c, etape: 1 };
+    idee = { r: r, g: tour.g, c: tour.c, etape: 1 };
     a.classList.add('aide');
     z.hidden = false;
-    z.innerHTML = '<div class="tete">' + E.icone('idee') + '<div><small></small><h2></h2></div></div><p></p><button type="button" class="bt fort"></button><button type="button" class="bt">Fermer, je cherche encore</button>';
-    z.querySelector('small').textContent = r.nom;
+    z.innerHTML = '<div class="tete">' + E.icone('idee') + '<div><small></small><h2></h2></div></div><p></p><button type="button" class="bt fort"></button><div class="duo"><button type="button" class="bt" data-i="suivante">Idée suivante</button><button type="button" class="bt" data-i="fermer">Fermer</button></div>';
+    z.querySelector('small').textContent = r.nom + (tour.rang ? ', idée ' + (tour.rang + 1) : '');
     z.querySelector('h2').innerHTML = E.lier(r.ou);
     var b = z.querySelectorAll('button');
     b[0].addEventListener('click', avancerIdee);
-    b[1].addEventListener('click', function () { S.effet('non'); fermerIdee(); });
-    idee.fermer = E.activer(z, { choisi: b[0], retour: fermerIdee });
+    b[1].addEventListener('click', ideeSuivante);
+    b[2].addEventListener('click', function () { S.effet('non'); fermerIdee(); });
+    idee.fermer = E.activer(z, { choisi: b[suivante ? 1 : 0], retour: fermerIdee, ordre: function (t) {
+      if (t === 'y') ideeSuivante();
+      return t === 'y';
+    } });
     S.effet('idee');
     ecrireIdee();
   }
@@ -669,8 +696,7 @@
     });
     geste(l);
     G.appliquer(i.g, i.c, r);
-    r = G.coup(i.g, i.c);
-    if (r) montrerIdee(r, i.g, i.c);
+    if (ouvrirTour(i.g, i.c)) montrerIdee();
     else fermerIdee();
   }
   function fermerIdee() {
@@ -1028,9 +1054,9 @@
       ['Le stylo', ex('<b class="stylo">7</b>') + '<p>Pour les chiffres sûrs. Touche une case, puis un chiffre. Le même chiffre encore une fois le gomme.</p>'],
       ['Les petites notes', ex('<i>1 · 4 · 9</i>') + '<p>Pour se souvenir de ce qui est possible dans une case. « Tout noter » les remplit d\'un coup.</p>'],
       ['L\'essai au crayon gris', ex('<b class="gris">5</b><b class="gris">2</b>') + '<p>Tu hésites ? Essaie en gris et continue. Si ça coince, « Gommer l\'essai » efface tout le gris d\'un coup. Si ça marche, « Garder » le passe au stylo.</p>'],
-      ['Une idée', ex(E.icone('idee')) + '<p>L\'aide montre d\'abord où regarder, puis pourquoi, puis la réponse. Tu peux t\'arrêter dès que tu as vu.</p>'],
+      ['Une idée', ex(E.icone('idee')) + '<p>L\'aide montre d\'abord où regarder, puis pourquoi, puis la réponse. Celle-là ne te plaît pas ? « Idée suivante » en montre une autre.</p>'],
       ['Annuler', ex(E.icone('annuler')) + '<p>On peut revenir en arrière autant qu\'on veut, même le lendemain. « Vérifier » dit si tout est juste.</p>'],
-      ['À la manette', '<p>A : écrire un chiffre. B : gommer. X : annuler. Y : une idée. L et R : stylo, notes ou essai. Start : pause.</p><p>Au clavier : les flèches, les chiffres, S, N et E pour changer de crayon.</p>'],
+      ['À la manette', '<p>A : écrire un chiffre. B : gommer. X : annuler. Y : une idée, puis la suivante. L et R : stylo, notes ou essai. Start : pause.</p><p>Au clavier : les flèches, les chiffres, S, N et E pour changer de crayon.</p>'],
       ['Les techniques', '<div class="techniques">' + [['Une seule place', 'un chiffre ne va que dans une case de la ligne ou du carré.'], ['Un seul chiffre possible', 'les huit autres sont déjà pris autour.'], ['Chiffre aligné', 'dans un carré, il ne va que sur une ligne : on le retire du reste de la ligne.'], ['Paire, trio', 'deux cases pour deux chiffres : ils ne vont nulle part ailleurs.'], ['Rectangle', 'un chiffre tombe sur les mêmes deux colonnes dans deux lignes.'], ['Essai', 'on suppose, on suit, et si ça coince, c\'était faux.']].map(function (t) { return '<p><b>' + t[0] + '</b> : ' + t[1] + '</p>'; }).join('') + '</div>']
     ];
     function page(k) {
@@ -1196,7 +1222,7 @@
       return;
     }
     try {
-      ouvrier = new Worker('2_Ouvrier_v1.0.js');
+      ouvrier = new Worker('2_Ouvrier_v1.1.js');
       ouvrier.onmessage = function (e) { if (attendus[e.data.id]) attendus[e.data.id](e.data.grille); };
       ouvrier.onerror = function () {
         ouvrier = null;

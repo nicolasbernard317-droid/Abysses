@@ -1,5 +1,5 @@
 /**
- * 1_Grille - v1.0 - 01/01/2027
+ * 1_Grille - v1.1 - 01/01/2027
  * Le moteur du sudoku : fabriquer une grille à solution unique, la résoudre comme un humain, en tirer son niveau et l'aide expliquée.
  * Une grille est une liste de 81 chiffres, 0 pour une case vide, ligne par ligne. Les candidats sont des masques : le bit 1 pour le chiffre 1, jusqu'au bit 9.
  * Tout est entier et tiré d'une graine : la même graine donne la même grille sur tous les appareils (grille du jour).
@@ -7,7 +7,7 @@
 (function (racine) {
   var S = racine.Sudoku = racine.Sudoku || {}, G = S.Grille = {};
   S.versions = S.versions || {};
-  S.versions['1_Grille'] = '1.0';
+  S.versions['1_Grille'] = '1.1';
   var TOUT = 1022;
   // Unités : 0 à 8 les lignes, 9 à 17 les colonnes, 18 à 26 les carrés
   var U = [], DE = [], VOIS = [], VOIT = [];
@@ -183,12 +183,19 @@
     }
     return l;
   }
+  // Idées déjà montrées, à ne pas proposer de nouveau : cases remplies et chiffres écartés
+  var vues = null;
+  function garder(r) {
+    if (!vues) return r;
+    return r.pose ? vues.cases[r.pose.k] ? null : r : r.retire.some(function (x) { return x[1] & ~vues.notes[x[0]]; }) ? r : null;
+  }
   function unique(g, c, us, nom) {
     for (var d = 1; d < 10; d++) for (var i = 0; i < us.length; i++) {
       var p = places(c, us[i], d);
       if (p.length === 1) {
         var k = p[0], b = barrages(g, us[i], k, d);
-        return { nom: nom, pose: { k: k, d: d }, zone: U[us[i]], cles: [], bloque: b, n: [d], ou: 'Cherche le ' + d + ' ' + dans(us[i]), texte: (b.length ? (b.length > 1 ? 'Les ' + d + ' en bleu barrent' : 'Le ' + d + ' en bleu barre') + ' les cases rayées. ' : '') + 'Il ne reste qu\'une place pour le ' + d + '.' };
+        var t = garder({ nom: nom, pose: { k: k, d: d }, zone: U[us[i]], cles: [], bloque: b, n: [d], ou: 'Cherche le ' + d + ' ' + dans(us[i]), texte: (b.length ? (b.length > 1 ? 'Les ' + d + ' en bleu barrent' : 'Le ' + d + ' en bleu barre') + ' les cases rayées. ' : '') + 'Il ne reste qu\'une place pour le ' + d + '.' });
+        if (t) return t;
       }
     }
     return null;
@@ -206,7 +213,7 @@
         // Un groupe aligné dans un carré vide aussi la ligne
         DE[l[j][0]].forEach(function (v) { if (v !== u && l[j].every(function (k) { return DE[k].indexOf(v) >= 0; })) U[v].forEach(function (k) { if (c[k] && l[j].indexOf(k) < 0 && cibles.indexOf(k) < 0) cibles.push(k); }); });
         var r = retirer(c, cibles, m);
-        if (r.length) return { nom: nom, retire: r, zone: U[u], cles: l[j], bloque: [], n: chiffres(m), ou: 'Regarde les petites notes ' + dans(u), texte: (n === 2 ? 'Ces deux cases' : 'Ces ' + (n === 3 ? 'trois' : 'quatre') + ' cases') + ' prennent ' + les(chiffres(m)) + '. On peut les retirer des cases voisines.' };
+        if (r.length && (r = garder({ nom: nom, retire: r, zone: U[u], cles: l[j], bloque: [], n: chiffres(m), ou: 'Regarde les petites notes ' + dans(u), texte: (n === 2 ? 'Ces deux cases' : 'Ces ' + (n === 3 ? 'trois' : 'quatre') + ' cases') + ' prennent ' + les(chiffres(m)) + '. On peut les retirer des cases voisines.' }))) return r;
       }
     }
     return null;
@@ -218,7 +225,7 @@
         var cases = U[u].filter(function (k) { return l[j].some(function (d) { return c[k] >> d & 1; }); });
         if (cases.length !== n) continue;
         var m = l[j].reduce(function (s, d) { return s | 1 << d; }, 0), r = retirer(c, cases, TOUT & ~m);
-        if (r.length) return { nom: nom, retire: r, zone: U[u], cles: cases, bloque: [], n: l[j], ou: 'Cherche ' + les(l[j]) + ' ' + dans(u), texte: 'L' + les(l[j]).slice(1) + ' ne vont que dans ces ' + (n === 2 ? 'deux' : 'trois') + ' cases. Elles n\'ont donc rien d\'autre.' };
+        if (r.length && (r = garder({ nom: nom, retire: r, zone: U[u], cles: cases, bloque: [], n: l[j], ou: 'Cherche ' + les(l[j]) + ' ' + dans(u), texte: 'L' + les(l[j]).slice(1) + ' ne vont que dans ces ' + (n === 2 ? 'deux' : 'trois') + ' cases. Elles n\'ont donc rien d\'autre.' }))) return r;
       }
     }
     return null;
@@ -232,7 +239,7 @@
         travers = Object.keys(travers).map(Number);
         if (travers.length !== n) continue;
         var r = retirer(c, travers.reduce(function (s, u) { return s.concat(U[u]); }, []).filter(function (k) { return cases.indexOf(k) < 0; }), 1 << d);
-        if (r.length) return { nom: nom, retire: r, zone: l[j].reduce(function (s, u) { return s.concat(U[u]); }, []), cles: cases, bloque: [], n: [d], ou: 'Suis le ' + d + ' sur ' + (sens ? 'les colonnes ' : 'les lignes ') + liste(l[j].map(function (u) { return u % 9 + 1; })), texte: 'Sur ces ' + (sens ? 'colonnes' : 'lignes') + ', le ' + d + ' tombe toujours dans ' + (sens ? 'les lignes ' : 'les colonnes ') + liste(travers.map(function (u) { return u % 9 + 1; })) + '. On le retire ailleurs ' + (sens ? 'sur ces lignes.' : 'dans ces colonnes.') };
+        if (r.length && (r = garder({ nom: nom, retire: r, zone: l[j].reduce(function (s, u) { return s.concat(U[u]); }, []), cles: cases, bloque: [], n: [d], ou: 'Suis le ' + d + ' sur ' + (sens ? 'les colonnes ' : 'les lignes ') + liste(l[j].map(function (u) { return u % 9 + 1; })), texte: 'Sur ces ' + (sens ? 'colonnes' : 'lignes') + ', le ' + d + ' tombe toujours dans ' + (sens ? 'les lignes ' : 'les colonnes ') + liste(travers.map(function (u) { return u % 9 + 1; })) + '. On le retire ailleurs ' + (sens ? 'sur ces lignes.' : 'dans ces colonnes.') }))) return r;
       }
     }
     return null;
@@ -285,7 +292,8 @@
     { id: 'derniere', nom: 'Dernière case', rang: 1, cout: 4, chercher: function (g, c) {
       for (var i = 0; i < 27; i++) {
         var u = TOUTES[i], v = U[u].filter(function (k) { return !g[k]; });
-        if (v.length === 1) return { pose: { k: v[0], d: chiffres(c[v[0]])[0] }, zone: U[u], cles: [], bloque: [], n: chiffres(c[v[0]]), ou: 'Une seule case est vide ' + dans(u), texte: 'Il ne manque que le ' + chiffres(c[v[0]])[0] + '.' };
+        var t = v.length === 1 && garder({ pose: { k: v[0], d: chiffres(c[v[0]])[0] }, zone: U[u], cles: [], bloque: [], n: chiffres(c[v[0]]), ou: 'Une seule case est vide ' + dans(u), texte: 'Il ne manque que le ' + chiffres(c[v[0]])[0] + '.' });
+        if (t) return t;
       }
       return null;
     } },
@@ -296,7 +304,8 @@
         var d = chiffres(c[k])[0], vus = {}, b = [];
         // Un témoin par chiffre, pour montrer pourquoi les huit autres sont pris
         VOIS[k].forEach(function (x) { if (g[x] && !vus[g[x]]) { vus[g[x]] = 1; b.push(x); } });
-        return { pose: { k: k, d: d }, zone: [k], cles: [], bloque: b, n: [d], ou: 'Regarde bien la case entourée', texte: b.length === 8 ? 'Sa ligne, sa colonne et son carré ont déjà les huit autres chiffres. Il ne reste que le ' + d + '.' : 'Tous les autres chiffres sont déjà écartés. Il ne reste que le ' + d + '.' };
+        var t = garder({ pose: { k: k, d: d }, zone: [k], cles: [], bloque: b, n: [d], ou: 'Regarde bien la case entourée', texte: b.length === 8 ? 'Sa ligne, sa colonne et son carré ont déjà les huit autres chiffres. Il ne reste que le ' + d + '.' : 'Tous les autres chiffres sont déjà écartés. Il ne reste que le ' + d + '.' });
+        if (t) return t;
       }
       return null;
     } },
@@ -308,7 +317,7 @@
           var u = DE[p[0]][s];
           if (!p.every(function (k) { return DE[k][s] === u; })) continue;
           var r = retirer(c, U[u].filter(function (k) { return DE[k][2] !== b; }), 1 << d);
-          if (r.length) return { retire: r, zone: U[b], cles: p, bloque: [], n: [d], ou: 'Où peut aller le ' + d + ' dans ce carré ?', texte: 'Seulement ' + dans(u) + '. Le ' + d + ' ne peut donc pas être ailleurs ' + dans(u) + '.' };
+          if (r.length && (r = garder({ retire: r, zone: U[b], cles: p, bloque: [], n: [d], ou: 'Où peut aller le ' + d + ' dans ce carré ?', texte: 'Seulement ' + dans(u) + '. Le ' + d + ' ne peut donc pas être ailleurs ' + dans(u) + '.' }))) return r;
         }
       }
       return null;
@@ -318,7 +327,7 @@
         var p = places(c, u, d);
         if (p.length < 2 || p.length > 3 || !p.every(function (k) { return DE[k][2] === DE[p[0]][2]; })) continue;
         var r = retirer(c, U[DE[p[0]][2]].filter(function (k) { return p.indexOf(k) < 0; }), 1 << d);
-        if (r.length) return { retire: r, zone: U[u], cles: p, bloque: [], n: [d], ou: 'Où peut aller le ' + d + ' ' + dans(u) + ' ?', texte: 'Seulement dans un carré. Le ' + d + ' ne peut donc pas être ailleurs dans ce carré.' };
+        if (r.length && (r = garder({ retire: r, zone: U[u], cles: p, bloque: [], n: [d], ou: 'Où peut aller le ' + d + ' ' + dans(u) + ' ?', texte: 'Seulement dans un carré. Le ' + d + ' ne peut donc pas être ailleurs dans ce carré.' }))) return r;
       }
       return null;
     } },
@@ -339,7 +348,7 @@
           var a = l[i][1 + (q & 1)], b = l[i][2 - (q & 1)], e = l[j][1 + (q >> 1)], f = l[j][2 - (q >> 1)];
           if (a === e || a === f || b === e || b === f || !VOIT[b][e]) continue;
           var r = retirer(c, voientTous(c, [a, f], d).filter(function (k) { return k !== b && k !== e; }), 1 << d);
-          if (r.length) return { retire: r, zone: U[l[i][0]].concat(U[l[j][0]]), cles: [a, b, e, f], bloque: [], n: [d], ou: 'Suis le ' + d + ' ' + dans(l[i][0]) + ', puis ' + dans(l[j][0]), texte: 'Deux places à chaque fois, et elles se touchent. L\'un des deux autres bouts est donc un ' + d + '.' };
+          if (r.length && (r = garder({ retire: r, zone: U[l[i][0]].concat(U[l[j][0]]), cles: [a, b, e, f], bloque: [], n: [d], ou: 'Suis le ' + d + ' ' + dans(l[i][0]) + ', puis ' + dans(l[j][0]), texte: 'Deux places à chaque fois, et elles se touchent. L\'un des deux autres bouts est donc un ' + d + '.' }))) return r;
         }
       }
       return null;
@@ -351,7 +360,7 @@
           var z = c[ailes[i]] & c[ailes[j]];
           if (nb(z) !== 1 || z & c[k] || (c[ailes[i]] | c[ailes[j]] | c[k]) !== (c[k] | z) || (c[ailes[i]] & c[k]) === (c[ailes[j]] & c[k])) continue;
           var d = chiffres(z)[0], r = retirer(c, voientTous(c, [ailes[i], ailes[j]], d).filter(function (x) { return x !== k; }), z);
-          if (r.length) return { retire: r, zone: [k], cles: [k, ailes[i], ailes[j]], bloque: [], n: [d], ou: 'Pars de la case entourée, avec ' + les(chiffres(c[k])), texte: 'Quel que soit son chiffre, l\'une des deux autres devient un ' + d + '. On le retire des cases qui voient les deux.' };
+          if (r.length && (r = garder({ retire: r, zone: [k], cles: [k, ailes[i], ailes[j]], bloque: [], n: [d], ou: 'Pars de la case entourée, avec ' + les(chiffres(c[k])), texte: 'Quel que soit son chiffre, l\'une des deux autres devient un ' + d + '. On le retire des cases qui voient les deux.' }))) return r;
         }
       }
       return null;
@@ -364,7 +373,7 @@
           var z = c[ailes[i]] & c[ailes[j]];
           if (nb(z) !== 1 || (c[ailes[i]] | c[ailes[j]]) !== c[k]) continue;
           var d = chiffres(z)[0], r = retirer(c, voientTous(c, [k, ailes[i], ailes[j]], d), z);
-          if (r.length) return { retire: r, zone: [k], cles: [k, ailes[i], ailes[j]], bloque: [], n: [d], ou: 'Pars de la case entourée, avec ' + les(chiffres(c[k])), texte: 'L\'une de ces trois cases est forcément un ' + d + '. On le retire des cases qui les voient toutes.' };
+          if (r.length && (r = garder({ retire: r, zone: [k], cles: [k, ailes[i], ailes[j]], bloque: [], n: [d], ou: 'Pars de la case entourée, avec ' + les(chiffres(c[k])), texte: 'L\'une de ces trois cases est forcément un ' + d + '. On le retire des cases qui les voient toutes.' }))) return r;
         }
       }
       return null;
@@ -388,10 +397,13 @@
             liens[f[0]].forEach(function (x) { if (!vu[x]) { vu[x] = 1; file.push([x, 1 - f[1]]); } });
           }
           if (cotes[0].length + cotes[1].length < 4) continue;
-          for (var s = 0; s < 2; s++) if (cotes[s].some(function (x) { return cotes[s].some(function (y) { return VOIT[x][y]; }); })) return { retire: retirer(c, cotes[s], 1 << d), zone: [], cles: cotes[1 - s], autres: cotes[s], bloque: [], n: [d], ou: 'Suis tous les ' + d + ' reliés deux par deux', texte: 'Deux cases grises se voient : elles ne peuvent pas être toutes des ' + d + '. Aucune case grise n\'en est un.' };
+          for (var s = 0; s < 2; s++) if (cotes[s].some(function (x) { return cotes[s].some(function (y) { return VOIT[x][y]; }); })) {
+            var t = garder({ retire: retirer(c, cotes[s], 1 << d), zone: [], cles: cotes[1 - s], autres: cotes[s], bloque: [], n: [d], ou: 'Suis tous les ' + d + ' reliés deux par deux', texte: 'Deux cases grises se voient : elles ne peuvent pas être toutes des ' + d + '. Aucune case grise n\'en est un.' });
+            if (t) return t;
+          }
           var r = [];
           for (var x = 0; x < 81; x++) if (c[x] >> d & 1 && cotes[0].indexOf(x) < 0 && cotes[1].indexOf(x) < 0 && cotes.every(function (l) { return l.some(function (y) { return VOIT[x][y]; }); })) r.push(x);
-          if (r.length) return { retire: retirer(c, r, 1 << d), zone: [], cles: cotes[0], autres: cotes[1], bloque: [], n: [d], ou: 'Suis tous les ' + d + ' reliés deux par deux', texte: 'Les ' + d + ' sont soit sur les cases jaunes, soit sur les grises. Une case qui voit les deux n\'en est pas un.' };
+          if (r.length && (r = garder({ retire: retirer(c, r, 1 << d), zone: [], cles: cotes[0], autres: cotes[1], bloque: [], n: [d], ou: 'Suis tous les ' + d + ' reliés deux par deux', texte: 'Les ' + d + ' sont soit sur les cases jaunes, soit sur les grises. Une case qui voit les deux n\'en est pas un.' }))) return r;
         }
       }
       return null;
@@ -404,6 +416,7 @@
         var ds = chiffres(c[l[i]]);
         if (m && ds.length > 2) break;
         for (var j = 0; j < ds.length; j++) {
+          if (!garder({ retire: [[l[i], 1 << ds[j]]] })) continue;
           var r = coince(g, c, l[i], ds[j], m ? m.suite.length - 1 : 40);
           if (r) m = { suite: r.suite, faute: r.faute, quoi: r.quoi, chiffre: r.n, unite: r.unite, k: l[i], d: ds[j] };
         }
@@ -418,8 +431,14 @@
    * @param {number[]} g La grille, sans erreur
    * @param {Uint16Array} c Candidats
    * @param {number} [jusque] Rang de technique à ne pas dépasser
+   * @param {Object[]} [montrees] Coups à ne pas proposer de nouveau
    */
-  G.coup = function (g, c, jusque) {
+  G.coup = function (g, c, jusque, montrees) {
+    vues = montrees && montrees.length ? { cases: {}, notes: new Uint16Array(81) } : null;
+    if (vues) montrees.forEach(function (r) {
+      if (r.pose) vues.cases[r.pose.k] = 1;
+      else r.retire.forEach(function (x) { vues.notes[x[0]] |= x[1]; });
+    });
     for (var i = 0; i < T.length; i++) {
       if (jusque && T[i].rang > jusque) return null;
       var r = T[i].chercher(g, c);

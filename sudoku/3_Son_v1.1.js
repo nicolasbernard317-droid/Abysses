@@ -1,10 +1,10 @@
 /**
- * 3_Son - v1.0 - 01/01/2027
+ * 3_Son - v1.1 - 01/01/2027
  * Petits bruits doux, fabriqués par le jeu : aucun fichier son.
  */
 (function () {
   var J = window.Sudoku, S = J.Son = {}, ctx = null, sortie, muet = false;
-  J.versions['3_Son'] = '1.0';
+  J.versions['3_Son'] = '1.1';
   S.reveiller = function () {
     var A = window.AudioContext || window.webkitAudioContext;
     if (!A || muet) return;
