@@ -1,12 +1,12 @@
 /**
- * 9_Manuel - v1.19 - 29/12/2026
+ * 9_Manuel - v1.20 - 29/12/2026
  * Ce que disent les manuels de belote : qui part atout, quoi charger, comment appeler. Chaque règle donne ou retire des points à une carte.
  * L'ordinateur ajoute ces points à son calcul ; le conseil et la relecture s'en servent pour expliquer.
  * Règles et sources : outils/belote/MANUEL.md
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, X = B.Manuel = {};
-  B.versions['9_Manuel'] = '1.19';
+  B.versions['9_Manuel'] = '1.20';
   var COULEUR = 255;
   function nb(m) { return R.compter(m); }
   /** La plus forte carte encore en jeu d'une couleur, ou -1. */
@@ -69,7 +69,11 @@
   };
   /** Gros atouts jetés sur un pli perdu : [{ place, carte, sous: atouts plus petits (masque de 8), chance qu'il n'en ait plus }] */
   X.gros = function (v, habitudes, lu) {
-    return (lu || lire(v)).gros.filter(function (g) { return g && g.place !== v.place; }).map(function (g) {
+    var o = lu || lire(v), reste = COULEUR & ~((o.tombees | v.main) >>> 8 * v.atout);
+    return o.gros.filter(function (g) {
+      // Les deux autres n'en ont plus et il en reste dehors : ils sont chez lui, à coup sûr
+      return g && g.place !== v.place && !(reste && [0, 1, 2, 3].every(function (p) { return p === v.place || p === g.place || o.vide[p] >> v.atout & 1; }));
+    }).map(function (g) {
       var h = habitudes && habitudes[g.place] || X.HABITUDE;
       return { place: g.place, carte: g.carte, sous: g.sous, dessus: g.dessus, chance: h.gros === undefined ? X.HABITUDE.gros : h.gros };
     });
@@ -382,7 +386,8 @@
       if (g) return { carte: l[0], regle: libre ? 'voir' : 'tirer', libre: libre, seul: !(atouts & 136) };
       return { carte: l[na - 1], regle: dehors >> 4 & 1 ? 'debusquer' : 'petitAtout' };
     }
-    if (tours) return g && na > 1 && nd > 1 ? { carte: l[0], regle: 'aider' } : null;
+    // Un seul atout, mais maître, et de quoi gagner à côté : en faire tomber deux d'un coup. 10 points de mieux (outils/belote/remarques_v120.cjs)
+    if (tours) return g && nd > 1 && (na > 1 || tours === 1 && nd > 2 && nd < 5 && gagnantes(v, o)) ? { carte: l[0], regle: na > 1 ? 'aider' : 'dernier' } : null;
     if (atouts >> 4 & 1) return { carte: l[0], regle: 'aider' };
     // Le preneur a eu la main et n'a pas joué atout : seulement avec plusieurs atouts
     if (o.refus && na < 2) return null;
@@ -447,6 +452,48 @@
     if (defense) return (gros & 7) === 7 && dessus < 2 ? -1 : gros;
     return (gros & 7) === 3 && n === 3 ? gros : -1;
   };
+  /**
+   * En défense, je joue en deuxième et je me défausse, avec l'as et le dix d'une couleur déjà entamée : donner le dix (remarque de Nicolas).
+   * Mon partenaire peut encore prendre ce pli, et le dix se ferait couper plus tard. +2 à +5 points (outils/belote/remarques_v120.cjs).
+   * Jamais en troisième, ni quand la carte menée ne peut plus être battue dans sa couleur.
+   * @return {number} Le dix, ou -1
+   */
+  X.donnerDix = function (v) {
+    var A = v.atout, d, t, m, dix = -1, use = 4, s, n;
+    if (v.pli.length !== 1 || (v.preneur & 1) === (v.place & 1) || v.plis.length > 6) return -1;
+    d = v.pli[0] >> 3;
+    if (d === A || v.main >>> 8 * d & COULEUR || v.main >>> 8 * A & COULEUR) return -1;
+    t = lire(v).tombees;
+    m = maitresse(d, t, A);
+    if (m < 0 || R.force(m, A) < R.force(v.pli[0], A)) return -1;
+    for (s = 0; s < 4; s++) if (s !== A && (v.main >>> 8 * s & 136) === 136) {
+      n = nb((t | v.main) >>> 8 * s & COULEUR);
+      if (n > use) {
+        use = n;
+        dix = s * 8 + 3;
+      }
+    }
+    return dix;
+  };
+  /**
+   * En dernier, deux cartes gagnent le pli et se valent pour la suite : poser celle qui rapporte le plus (+3 à +10 points).
+   * @param {number} x Carte que le joueur allait poser
+   * @return {number} La carte à poser à la place, ou -1
+   */
+  X.plusGrosse = function (v, x) {
+    var A = v.atout, t, m = -1;
+    if (v.pli.length !== 3 || x >> 3 === A || R.maitre(v.pli.concat(x), A) !== 3) return -1;
+    t = lire(v).tombees | v.main;
+    R.cartes(v.main).forEach(function (c) {
+      if (c >> 3 !== x >> 3 || R.points(c, A) <= R.points(m < 0 ? x : m, A) || R.maitre(v.pli.concat(c), A) !== 3) return;
+      for (var r = 0, y; r < 8; r++) {
+        y = (x & ~7) + r;
+        if (!(t >>> y & 1) && (R.force(y, A) > R.force(x, A)) !== (R.force(y, A) > R.force(c, A))) return;
+      }
+      m = c;
+    });
+    return m;
+  };
   /** À l'inverse, quand ne jamais partir atout : plus d'atout en face, ou un seul atout alors que le preneur n'a pas voulu en jouer. */
   X.atoutInterdit = function (v) {
     var A = v.atout, atouts = v.main >>> 8 * A & COULEUR, o, dehors;
@@ -477,6 +524,9 @@
     garder: 'Garde ton as : tu prendras leur dix plus tard.',
     prendre: 'Prends avec ton as : le garder ferait perdre des points.',
     aider: 'Ton partenaire a pris : joue atout pour lui.',
+    dernier: 'Ton atout est le plus fort : fais tomber les leurs, puis joue tes cartes gagnantes.',
+    dix: 'Donne ton dix : ton partenaire peut encore prendre ce pli, et tu gardes l\'as.',
+    jumelles: 'Les deux gagnent : pose celle qui vaut le plus.',
     grosse: 'Ton partenaire a pris : pars d\'un gros atout, jamais du neuf.',
     maitresse: 'Personne ne peut la battre : ramasse des points.',
     reponse: 'Ton partenaire t\'a appelé dans cette couleur.',

@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.19 - 29/12/2026
+ * 3_Joueurs - v1.20 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.19';
+  B.versions['3_Joueurs'] = '1.20';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -42,6 +42,12 @@
   /** Humeur du jour : tirée au début de chaque donne, gardée jusqu'à la fin. */
   J.humeur = function (perso) { return J.PERSOS[perso].seuil + (Math.random() + Math.random() - 1) * J.PERSOS[perso].humeur; };
 
+  /** Loin derrière et près de la fin, on ose ; bien devant, on assure. Points de main en moins ou en plus avant de prendre. */
+  J.audace = function (o) {
+    if (!o.marque || !o.cible) return 0;
+    if (o.marque[1] > o.cible * 0.8 && o.marque[1] - o.marque[0] > 120) return -5;
+    return o.marque[0] > o.cible * 0.85 && o.marque[0] - o.marque[1] > 200 ? 3 : 0;
+  };
   /** Prendre ou passer. o : { humeur, niveau, ami, marque: [nous, eux] vu du joueur, cible } Renvoie la couleur, ou -1. */
   J.parler = function (v, o) {
     var rang = (v.place - v.donneur + 3) % 4, m = -1e9, c = -1, s, e, seuil = C.SEUIL[v.tour] + o.humeur, a = J.NIVEAUX[o.niveau][o.ami ? 'ami' : 'adverse'];
@@ -52,11 +58,7 @@
         c = s;
       }
     }
-    // Loin derrière et près de la fin, on ose ; bien devant, on assure
-    if (o.marque && o.cible) {
-      if (o.marque[1] > o.cible * 0.8 && o.marque[1] - o.marque[0] > 120) seuil -= 5;
-      if (o.marque[0] > o.cible * 0.85 && o.marque[0] - o.marque[1] > 200) seuil += 3;
-    }
+    seuil += J.audace(o);
     // Les distraits jugent mal leur main
     if (a.reflexe) m += (Math.random() + Math.random() - 1) * 10 * a.reflexe;
     return m >= seuil ? c : -1;
@@ -83,7 +85,9 @@
   /** Choisit une carte. Renvoie { carte, valeurs }. */
   J.jouer = function (v, o) {
     var r = choisir(v, o), c = B.Manuel.viderCouleur(v, r.carte);
-    return c < 0 ? r : { carte: c, regle: 'vider' };
+    if (c >= 0) return { carte: c, regle: 'vider' };
+    c = B.Manuel.plusGrosse(v, r.carte);
+    return c < 0 ? r : { carte: c, regle: 'jumelles' };
   };
   function choisir(v, o) {
     var a = J.NIVEAUX[o.niveau][o.ami ? 'ami' : 'adverse'], l = R.cartes(R.permises(v.main, v.pli, v.atout)), p = J.PERSOS[o.perso], r, plus, s, x, w;
@@ -105,6 +109,9 @@
     // Notre équipe a pris, son roi peut se faire prendre : couper petit
     g = B.Manuel.couperRoi(v);
     if (g >= 0) return { carte: g, regle: 'couperRoi' };
+    // En défense, l'as et le dix d'une couleur entamée : le dix, pendant que le partenaire peut encore prendre
+    g = B.Manuel.donnerDix(v);
+    if (g >= 0) return { carte: g, regle: 'dix' };
     // L'as en main, le dix encore caché : le poser, ou le garder pour gagner davantage ? Le caractère ne joue que si c'est payant
     g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS && o.niveau > 0 && Math.random() < p.feinte ? { carte: g.bas, feinte: true } : { carte: g.as };
@@ -256,6 +263,10 @@
   };
   /** La carte à conseiller, et pourquoi. */
   J.conseiller = function (v, habitudes, mondes) {
+    var r = conseil(v, habitudes, mondes), g = B.Manuel.plusGrosse(v, r.carte);
+    return g < 0 ? r : { carte: g, raison: B.Manuel.TEXTES.jumelles };
+  };
+  function conseil(v, habitudes, mondes) {
     var g = B.Manuel.atoutAJouer(v, habitudes);
     if (g) return { carte: g.carte, raison: J.raison(v, g.carte, habitudes) };
     g = B.Manuel.attaquer(v);
@@ -266,6 +277,8 @@
     if (g >= 0) return { carte: g, raison: B.Manuel.TEXTES.troisieme };
     g = B.Manuel.couperRoi(v);
     if (g >= 0) return { carte: g, raison: B.Manuel.TEXTES.couperRoi };
+    g = B.Manuel.donnerDix(v);
+    if (g >= 0) return { carte: g, raison: B.Manuel.TEXTES.dix };
     g = J.garderAs(v);
     if (g) return g.gain >= J.GAIN_AS + 2 ? { carte: g.bas, raison: B.Manuel.TEXTES.garder } : { carte: g.as, raison: B.Manuel.TEXTES.prendre };
     g = B.Manuel.ruseAtout(v);
@@ -276,7 +289,7 @@
     g = B.Manuel.viderCouleur(v, c);
     if (g >= 0) return { carte: g, raison: B.Manuel.TEXTES.vider };
     return { carte: c, raison: J.raison(v, c, habitudes) };
-  };
+  }
   /** Conseil pour la prise : { couleur, force: 0 à 1 }. */
   J.conseilPrise = function (v) {
     var rang = (v.place - v.donneur + 3) % 4, m = -1e9, c = -1;

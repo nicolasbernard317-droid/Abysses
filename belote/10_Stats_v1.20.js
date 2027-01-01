@@ -1,10 +1,10 @@
 /**
- * 10_Stats - v1.19 - 29/12/2026
+ * 10_Stats - v1.20 - 29/12/2026
  * Les statistiques de chaque joueur : comptées donne après donne, puis écrites en pages courtes. Aucun affichage direct ici.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, J = B.Joueurs, N = B.Note, X = B.Stats = {};
-  B.versions['10_Stats'] = '1.19';
+  B.versions['10_Stats'] = '1.20';
   var FORME = 20, CODES = 80;
   function camp() { return { jouees: 0, gagnees: 0, donnes: 0, nous: 0, eux: 0, prises: 0, faites: 0 }; }
   /** Fiche vide d'un joueur. */

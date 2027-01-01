@@ -1,11 +1,11 @@
 /**
- * 11_Note - v1.19 - 30/12/2026
+ * 11_Note - v1.20 - 30/12/2026
  * La note du joueur, sur 20 : la qualité de ses choix, jamais la chance ni le résultat. Chaque carte est comparée à la meilleure,
  * avec ce qu'il pouvait savoir à ce moment-là. 0 : des cartes au hasard. 20 : toujours la meilleure.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, X = B.Manuel, N = B.Note = {};
-  B.versions['11_Note'] = '1.19';
+  B.versions['11_Note'] = '1.20';
   /**
    * Le calcul seul, en vrais points, sans les habitudes du manuel : comparé à 300 donnes jouées jusqu'au bout pour chaque choix, il est bien plus juste
    * que la note qui sert à choisir une carte (outils/belote/juge.cjs). Il se trompe encore d'environ
@@ -32,16 +32,20 @@
     if (l.length < 2) return l[0];
     g = sure(v, habitudes);
     if (g >= 0) return g;
-    if (v.plis.length < 4) return C.vite(v, C.POIDS, 0, 0.25);
-    r = C.analyser(v, { mondes: 8, fin: 3, manuel: J.MANUEL, idee: J.IDEE, habitudes: habitudes });
-    return r.cartes[r.valeurs.indexOf(Math.max.apply(null, r.valeurs))];
+    if (v.plis.length < 4) g = C.vite(v, C.POIDS, 0, 0.25);
+    else {
+      r = C.analyser(v, { mondes: 8, fin: 3, manuel: J.MANUEL, idee: J.IDEE, habitudes: habitudes });
+      g = r.cartes[r.valeurs.indexOf(Math.max.apply(null, r.valeurs))];
+    }
+    r = X.plusGrosse(v, g);
+    return r < 0 ? g : r;
   };
   /** La carte qu'une règle sûre demande, ou -1. */
   function sure(v, habitudes) {
     var g = X.atoutAJouer(v, habitudes) || X.attaquer(v), k = g ? g.carte : X.asTroisieme(v);
     if (k < 0) k = X.couperRoi(v);
     if (k < 0) k = X.sauverAtout(v);
-    return k;
+    return k < 0 ? X.donnerDix(v) : k;
   }
   function finir(d, habitudes) {
     while (!d.fini) R.jouer(d, N.vif(C.vue(d, d.main), habitudes));
@@ -246,6 +250,16 @@
       }
     });
     return { couleur: m >= 0 ? c : -1, meilleure: c, points: Math.round(C.SEUIL[0] + m / N.PENTE) };
+  };
+  /**
+   * Le partenaire du joueur prend ou passe : quand sa main est douteuse, il rejoue la donne au lieu de se fier à la formule.
+   * Son caractère compte à moitié. +3 points par main douteuse (outils/belote/prises_ordis.cjs). o : comme J.parler
+   */
+  N.parler = function (v, o, habitudes, temps) {
+    var k = J.conseilPrise(v), main = k.points - C.SEUIL[v.tour], r;
+    if (main < -25 || main > 22) return J.parler(v, o);
+    r = N.conseilPrise(v, habitudes, temps);
+    return r.points - C.SEUIL[0] >= o.humeur / 2 + J.audace(o) ? r.meilleure : -1;
   };
   /** Une prise rejouée : mains au plus, moins si c'est clair ; ecart : erreur habituelle de la formule, en points par donne. */
   N.REPARLER = { mains: 1500, mini: 200, temps: 4000, ecart: 18 };

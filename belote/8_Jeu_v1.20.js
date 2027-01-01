@@ -1,13 +1,13 @@
 /**
- * 8_Jeu - v1.19 - 29/12/2026
+ * 8_Jeu - v1.20 - 29/12/2026
  * Déroulement : menus, donnes, scores, sauvegardes, mémoire des joueurs, journal, robot et démarrage.
  * Sauvegarde : { version: 2, emplacements: { "lenny": { modifie, nom, partie, etat, medailles, gagnees, jouees }, … } }
  * Mémoire : { version: 1, joueurs: { "lenny": { donnes, prises, seuil, poids, … } } }
  */
 (function () {
   var B = window.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs, N = B.Note, Q = B.Paroles, D = B.Dessin, S = B.Son, T = B.Table, M = window.MesJeux;
-  B.VERSION = '1.19';
-  B.versions['8_Jeu'] = '1.19';
+  B.VERSION = '1.20';
+  B.versions['8_Jeu'] = '1.20';
   var CLE = 'belote:sauvegardes', REGLAGES = 'belote:reglages', MEMOIRE = 'belote:memoire', CIBLE = 1000;
   var P = null, joueur = null, emplacement = null, attente = null, robot = null, fil = 0, pause = false, gardes = [], ecranNom = '', compteur = 0, attenduOuvrier = {}, ouvrier = null, noteur = null, revue = null, conseilEnCours = false;
   var reglages = ouvrirCle(REGLAGES) || {}, sauvegardes = lire(), memoire = ouvrirCle(MEMOIRE);
@@ -93,7 +93,7 @@
   // Réflexion à côté de la page. Sans elle, ou si elle tarde, la page réfléchit elle-même
   function reflechir(type, m) {
     return new Promise(function (ok) {
-      var id = ++compteur, qui = type === 'carte' || type === 'conseil' || type === 'conseilPrise' ? ouvrier : noteur, secours = setTimeout(function () { fin(null); }, type === 'noter' ? m.fond ? 40000 : 20000 : type === 'juger' || type === 'jugerPrise' ? 15000 : 5000);
+      var id = ++compteur, qui = type === 'carte' || type === 'conseil' || type === 'conseilPrise' || type === 'parler' ? ouvrier : noteur, secours = setTimeout(function () { fin(null); }, type === 'noter' ? m.fond ? 40000 : 20000 : type === 'juger' || type === 'jugerPrise' ? 15000 : 5000);
       function fin(r) {
         clearTimeout(secours);
         delete attenduOuvrier[id];
@@ -117,12 +117,13 @@
     juger: function () { return { avis: null, secours: true }; },
     jugerPrise: function (m) { return { avis: N.prise(m.vue, m.couleur) }; },
     conseilPrise: function (m) { return J.conseilPrise(m.vue); },
+    parler: function (m) { return { couleur: J.parler(m.vue, m.o) }; },
     noter: function (m) { return { secours: true, notes: m.places.map(function () { return []; }) }; }
   };
   function lancerOuvrier() {
     function un(perdu) {
       try {
-        var o = new Worker('4_Ouvrier_v1.19.js');
+        var o = new Worker('4_Ouvrier_v1.20.js');
         o.onmessage = function (e) { if (attenduOuvrier[e.data.id]) attenduOuvrier[e.data.id](e.data); };
         o.onerror = function () {
           perdu();
@@ -534,8 +535,12 @@
       if (p || robot) {
         T.humeur(p, 'pense');
         o = { humeur: P.humeurs[p], niveau: P.niveau, ami: p === 2 || p === 0, perso: P.persos[p] || 'marcel', marque: [P.score[p & 1], P.score[1 - (p & 1)]], cible: CIBLE };
-        c = J.parler(C.vue(d, p), o);
-        await souffler(0.4 + Math.random() * 0.5);
+        // Ton partenaire pèse vraiment sa main, pendant qu'il fait mine de réfléchir
+        if (p === 2) c = (await Promise.all([reflechir('parler', { vue: C.vue(d, p), o: o, habitudes: habitudes() }), souffler(0.5)]))[0].couleur;
+        else {
+          c = J.parler(C.vue(d, p), o);
+          await souffler(0.4 + Math.random() * 0.5);
+        }
       } else c = await demanderPrise(d, niveau);
       w = d.tour;
       if (!p && !robot) {
