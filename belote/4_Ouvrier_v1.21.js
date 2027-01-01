@@ -1,8 +1,8 @@
 /**
- * 4_Ouvrier - v1.20 - 29/12/2026
+ * 4_Ouvrier - v1.21 - 29/12/2026
  * Réfléchit à côté de la page, pour que l'image reste fluide. Lancé deux fois : l'un joue, l'autre note. Il ne reçoit qu'une vue : jamais les cartes cachées pendant la donne.
  */
-importScripts('1_Regles_v1.20.js', '2_Cerveau_v1.20.js', '9_Manuel_v1.20.js', '3_Joueurs_v1.20.js', '11_Note_v1.20.js');
+importScripts('1_Regles_v1.21.js', '2_Cerveau_v1.21.js', '9_Manuel_v1.21.js', '3_Joueurs_v1.21.js', '11_Note_v1.21.js');
 var J = Belote.Joueurs, N = Belote.Note, R = Belote.Regles;
 var TACHES = {
   carte: function (m) { return J.jouer(m.vue, m.o); },

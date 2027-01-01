@@ -1,10 +1,10 @@
 /**
- * 3_Joueurs - v1.20 - 29/12/2026
+ * 3_Joueurs - v1.21 - 29/12/2026
  * Les personnages et leur caractère, les niveaux, et la mémoire : ce que l'ordinateur retient de la façon de jouer de chacun.
  */
 (function (racine) {
   var B = racine.Belote, R = B.Regles, C = B.Cerveau, J = B.Joueurs = {};
-  B.versions['3_Joueurs'] = '1.20';
+  B.versions['3_Joueurs'] = '1.21';
   /**
    * seuil : points attendus en plus (prudent) ou en moins (fonceur) avant de prendre. humeur : ce qui change d'une donne à l'autre.
    * envie : écart de points accepté pour varier son jeu. Plus il est grand, moins on devine sa carte.
@@ -29,7 +29,7 @@
   };
   J.NIVEAUX = [
     { nom: 'J\'apprends', detail: 'On te montre la bonne carte, et pourquoi.', adverse: { reflexe: 0.7 }, ami: { mondes: 40, fin: 3, temps: 300 }, aide: 2, retient: false },
-    { nom: 'Facile', detail: 'Ils jouent bien, sans tout compter. Conseil quand tu veux.', adverse: { reflexe: 0.35 }, ami: { mondes: 40, fin: 3, temps: 300 }, aide: 1, retient: false },
+    { nom: 'Facile', detail: 'Ils comptent seulement à la fin. Conseil quand tu veux.', adverse: { reflexe: 0.35, juste: 5 }, ami: { mondes: 40, fin: 3, temps: 300 }, aide: 1, retient: false },
     { nom: 'Moyen', detail: 'Ils progressent quand tu gagnes. Conseil quand tu veux.', adverse: { mondes: 10, fin: 3, temps: 350 }, ami: { mondes: 60, fin: 4, temps: 450 }, aide: 1, retient: true },
     { nom: 'Champion', detail: 'Ils comptent les cartes. Aucun conseil.', adverse: { mondes: 160, fin: 4, temps: 900 }, ami: { mondes: 160, fin: 4, temps: 900 }, aide: 0, retient: true }
   ];
@@ -119,6 +119,8 @@
     g = o.niveau > 0 && B.Manuel.ruseAtout(v);
     if (g && g.choix[0].gain >= J.GAIN_RUSE && Math.random() < p.feinte) return { carte: g.choix[0].carte, ruse: true };
     var non = autre || B.Manuel.atoutInterdit(v);
+    // D'instinct au début ; en fin de donne, on compte les cartes qui restent
+    if (a.reflexe && v.plis.length >= a.juste) a = { mondes: 12, fin: 3, temps: 250 };
     if (a.reflexe) {
       x = C.vite(v, C.POIDS, a.reflexe * (p.expert ? 0.5 : 1), 0.25);
       if (!non || x >> 3 !== v.atout) return { carte: x };
