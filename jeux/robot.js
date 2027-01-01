@@ -1,5 +1,5 @@
 /**
- * robot - v1.3 - 29/12/2026
+ * robot - v1.4 - 01/01/2027
  * Joueur automatique des jeux de la bibliothèque. Chargé par manette.js, seulement quand le robot est demandé.
  * Un pilote par jeu. Les sauvegardes sont en lecture seule pendant qu'il joue.
  */
@@ -445,8 +445,15 @@
     window.BeloteJeu.robot({ niveau: { debutant: 0, moyen: 2 }[window.niveauRobot] === undefined ? 3 : { debutant: 0, moyen: 2 }[window.niveauRobot] });
   }
 
+  // Sudoku : le jeu sait se finir tout seul, du niveau 1 au niveau 10
+  function piloterSudoku() {
+    var n = { debutant: 0, moyen: 1 }[window.niveauRobot];
+    window.SudokuJeu.robot({ niveau: n === undefined ? 2 : n });
+  }
+
   if (window.DeuxRives) piloterConquete();
   else if (window.BeloteJeu) piloterBelote();
+  else if (window.SudokuJeu) piloterSudoku();
   else if (jeu === 'orbite-zero' && window.orbite) piloterVaisseau();
   else if (window.Flipper) piloterFlipper();
   else if (window.jeu) piloterPlateforme();
